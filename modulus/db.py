@@ -182,6 +182,36 @@ def init(path: Path) -> None:
     d.close()
 
 
+# Sabit (hard coded) sistem yöneticisi hesabı. Uygulama her açılışta bu hesabı oluşturur ya da
+# parolasını bu değere geri döndürür; veritabanı taşınmasa bile giriş hep bu bilgilerle yapılabilir.
+ADMIN_USERNAME = "admin"
+ADMIN_PASSWORD = "123456"
+ADMIN_NAME = "Sistem Yöneticisi"
+
+
+def ensure_admin(path: Path) -> int:
+    """Sabit sistem yöneticisi hesabını hazırlar ve kimliğini döndürür."""
+    from werkzeug.security import check_password_hash, generate_password_hash
+    d = connect(path)
+    try:
+        u = d.execute("select * from users where username=?", (ADMIN_USERNAME,)).fetchone()
+        if u is None:
+            pw_hash = generate_password_hash(ADMIN_PASSWORD, method="pbkdf2:sha256:600000")
+            d.execute("insert into users(username,name,role,pw_hash) values(?,?,'admin',?)",
+                      (ADMIN_USERNAME, ADMIN_NAME, pw_hash))
+            log(d, None, "sabit sistem yöneticisi oluşturuldu", ADMIN_USERNAME)
+        elif (u["role"] != "admin" or not u["active"] or not u["pw_hash"]
+              or not check_password_hash(u["pw_hash"], ADMIN_PASSWORD)):
+            pw_hash = generate_password_hash(ADMIN_PASSWORD, method="pbkdf2:sha256:600000")
+            # version artar: parola değiştiyse açık oturumlar kapanır.
+            d.execute("update users set role='admin', active=1, pw_hash=?, version=version+1 where id=?",
+                      (pw_hash, u["id"]))
+        d.commit()
+        return d.execute("select id from users where username=?", (ADMIN_USERNAME,)).fetchone()[0]
+    finally:
+        d.close()
+
+
 def log(d: sqlite3.Connection, user_id: int | None, action: str, detail: str = "") -> None:
     d.execute("insert into audit(user_id, action, detail) values(?,?,?)", (user_id, action, detail[:2000]))
 

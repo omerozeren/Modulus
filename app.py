@@ -2,7 +2,7 @@
 
 Kullanım:
   python app.py --demo          örnek verilerle dener (parola sorulmaz)
-  python app.py                 gerçek kullanım (ilk açılışta sistem yöneticisi hesabı oluşturulur)
+  python app.py                 gerçek kullanım (sistem yöneticisi: admin / 123456, kodda sabit)
   python app.py --lan           aynı ağdaki hocalar da erişebilir
 Seçenekler: --port 8080  --data KLASÖR  --open (tarayıcıyı açar)
 """
@@ -63,6 +63,10 @@ def main():
     app = create_app(data, demo=a.demo)
     if a.demo:
         demo.seed(app.config["DB"], data)
+    else:
+        from modulus import db as dbm
+        dbm.ensure_admin(app.config["DB"])
+        print(f"Sistem yöneticisi: kullanıcı adı '{dbm.ADMIN_USERNAME}', parola '{dbm.ADMIN_PASSWORD}'")
     host = "0.0.0.0" if a.lan else os.getenv("HOST", "127.0.0.1")
     url = f"http://127.0.0.1:{port}"
     print(f"\nMODULUS çalışıyor: {url}")

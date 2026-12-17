@@ -1,5 +1,6 @@
 **
 !app.py
+!mock_veri_yukle.py
 !modulus/
 !modulus/**
 !static/
