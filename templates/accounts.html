@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Hesaplar{% endblock %}
+{% block body %}
+<h1>Hoca hesapları</h1>
+<p class="lead">Hesaplar stüdyo kurulurken hoca adlarından otomatik oluşur. Aynı ad sonraki dönemlerde aynı hesaba bağlanır.</p>
+{% if new %}<div class="flash"><b>{{ new[0] }}</b> için yeni parola: kullanıcı adı <code>{{ new[1] }}</code>, parola <code>{{ new[2] }}</code>. Bu bilgi bir kez gösterilir.</div>{% endif %}
+<div class="tablebox"><table><thead><tr><th>Ad</th><th>Kullanıcı adı</th><th>Koordinatörlük</th><th>Durum</th><th></th></tr></thead><tbody>
+{% for u in users %}<tr><td>{{ u.name }}</td><td><code>{{ u.username }}</code></td><td>{% for s in coord_of.get(u.id, []) %}Stüdyo {{ s }}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td><td>{{ 'Etkin' if u.active else 'Kapalı' }}</td>
+<td class="row">{% if not demo %}<form method="post" onsubmit="return confirm('Eski parola geçersiz olacak. Devam edilsin mi?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="reset"><input type="hidden" name="user_id" value="{{ u.id }}"><button class="ghost small">Parola yenile</button></form>{% endif %}
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="toggle"><input type="hidden" name="user_id" value="{{ u.id }}"><button class="ghost small">{{ 'Kapat' if u.active else 'Aç' }}</button></form></td></tr>
+{% endfor %}</tbody></table></div>
+{% endblock %}

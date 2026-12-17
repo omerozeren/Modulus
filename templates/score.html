@@ -1,0 +1,110 @@
+{% extends "base.html" %}{% block title %}Puanlama · Stüdyo {{ c.studio }}{% endblock %}
+{% macro panel_lines(p) %}{% for m in p %}<span>{% if m.guest_id %}Konuk · {% endif %}{{ m.name }}: <b>{{ m.score|round(1) }}</b></span>{% endfor %}{% endmacro %}
+{% macro review(r, is_team) %}
+{% set lv = levels(r) %}
+<article class="review {{ 'locked' if r.locked_at }}" id="r{{ r.id }}">
+<header>
+<div>
+<h3>{% if is_team %}{{ r.student_name or r.label }}{% else %}{{ r.label }}{% endif %}</h3>
+<span class="small">No {{ r.number }} · Grup {{ r.group_code }}{% if not is_team %} · {{ r.role }}{% endif %}</span>
+</div>
+<div class="row">
+{% if not is_team %}{% if r.project_url %}<a class="btn ghost small" href="{{ r.project_url }}" target="_blank" rel="noopener noreferrer">Projeyi aç</a>{% elif c.submission_url %}<a class="btn ghost small" href="{{ c.submission_url }}" target="_blank" rel="noopener noreferrer">Classroom'da {{ r.number }} numarayı aç</a>{% endif %}{% endif %}
+{% if r.absent %}<span class="chip Devamsız">Devamsız</span>{% elif r.locked_at %}<span class="chip Tamam">Kilitli · {{ r.score|round(1) }}</span>{% else %}<span class="chip Eksik">Bekliyor</span>{% endif %}
+</div>
+</header>
+{% if r.locked_at %}
+{% set p = panels.get(r.enrollment_id, []) if is_team else [] %}
+{% if p|length > 1 %}<div class="lockedvals">{{ panel_lines(p) }}<span>Fiziksel jüri notu: <b>{{ r.score|round(1) }}</b></span></div>{% endif %}
+<div class="lockedvals">{% for v in lv %}<span>{{ crit.labels[loop.index0] }}: <b>{{ v|lvl }}</b></span>{% endfor %}</div>
+{% if p|length > 1 %}<p class="small" style="margin:4px 0 0">Ölçüt düzeyleri jüri üyelerinin ortalamasıdır.</p>{% endif %}
+{% if r.note %}<p class="small" style="margin:8px 0 0">Gerekçe: {{ r.note }}</p>{% endif %}
+{% elif not r.absent and not c.closed %}
+<form method="post" action="{{ url_for('score_submit', cid=c.id, rid=r.id) }}" id="f{{ r.id }}" class="scoreform" onsubmit="return confirm('{{ 'Fiziksel jüri notu' if is_team else 'Görüş' }} kilitlenecek ve değiştirilemeyecek. Emin misiniz?')">
+<input type="hidden" name="csrf" value="{{ csrf }}"></form>
+{% if is_team %}
+<div class="member"><h4>Yürütücü notu <span class="small">· zorunlu</span> <span class="val small" data-for="f{{ r.id }}" data-member="">–</span></h4>
+{% with fid='f' ~ r.id, prefix='' %}{% include "_criteria_form.html" %}{% endwith %}</div>
+{% for x in active_guests %}
+<details class="member"><summary><b>Konuk jüri · {{ x.name }}</b>{% if x.institution %} <span class="small">{{ x.institution }}</span>{% endif %} <span class="val small" data-for="f{{ r.id }}" data-member="g{{ x.id }}_">not girilmedi</span></summary>
+{% with fid='f' ~ r.id, prefix='g' ~ x.id ~ '_', optional=true %}{% include "_criteria_form.html" %}{% endwith %}
+<p class="small">Bu projeye not vermediyse boş bırakın. Not verdiyse bütün ölçütleri işaretleyin.</p></details>
+{% endfor %}
+{% endif %}
+{% if not is_team %}{% with fid='f' ~ r.id %}{% include "_criteria_form.html" %}{% endwith %}{% endif %}
+<div class="field" style="margin-top:10px"><label for="n{{ r.id }}">Kısa gerekçe <span class="help">kritik ölçütte 0–1 verilirse zorunlu</span></label>
+<input id="n{{ r.id }}" name="note" type="text" maxlength="600" form="f{{ r.id }}"></div>
+<div class="scorebar"><div><span class="small">{{ 'Fiziksel jüri notu' if is_team else 'Puan' }}</span><div class="val" data-for="f{{ r.id }}" data-total="1">–</div></div><button class="clay" form="f{{ r.id }}">{{ 'Fiziksel jüri notunu kilitle' if is_team else 'Görüşü kilitle' }}</button></div>
+{% endif %}
+</article>
+{% endmacro %}
+{% block body %}
+<div class="small">{{ c.term }} · Grup {{ grp.code }}</div>
+<h1>Stüdyo {{ c.studio }} puanlama</h1>
+<p class="lead">0 Kanıt yok · 1 Yetersiz · 2 Asgari yeterli · 3 İyi · 4 Üstün. Notu kilitledikten sonra değiştiremezsiniz; diğer görüşleri göremezsiniz.</p>
+{% set t_done = team|selectattr('locked_at')|list|length %}{% set e_done = ext|selectattr('locked_at')|list|length %}
+{% if c.closed %}<div class="flash">Bu dönem kapatıldı. Notlar yalnızca görüntülenebilir.</div>{% endif %}
+<div class="tabs no-print"><a href="{{ url_for('vize_page', cid=c.id) }}">Vize notları →</a><a href="#konuk">Konuk jüri {{ active_guests|length }}</a><a href="#ekip" class="on">Final · fiziksel jüri {{ t_done }}/{{ team|length }}</a><a href="#dis">Final · bağımsız görüşler {{ e_done }}/{{ ext|length }}</a><a href="#sonuc">Grubumun sonuçları</a><a href="#devam">Devam durumu</a><a href="{{ url_for('files_page', cid=c.id) }}">Dosyalar ve MiAK →</a></div>
+
+<h2 id="konuk" style="margin-top:8px">Fiziksel jüri üyeleri</h2>
+<p class="small">Fiziksel jüri, grup yürütücüsü ve davet ettiği konuk jüri üyelerinden oluşur. Konuk jüri üyelerini buraya ekleyin; hesap açılmaz, notlarını aşağıdaki formda her öğrenci için ayrı ayrı siz girersiniz. <b>Fiziksel jüri notu, yürütücü ve konuk jüri üyelerinin notlarının aritmetik ortalamasıdır.</b> Konukları, o öğrencinin notunu kilitlemeden önce ekleyin.</p>
+{% if guests %}<div class="tablebox"><table><thead><tr><th>Konuk jüri üyesi</th><th>Kurum / unvan</th><th class="num">Not verdiği proje</th><th class="num">Ortalama</th><th></th></tr></thead><tbody>
+{% for x in guests %}<tr {% if not x.active %}style="opacity:.6"{% endif %}><td>{{ x.name }}{% if not x.active %} <span class="small">(listeden çıkarıldı)</span>{% endif %}</td><td>{{ x.institution or '–' }}</td><td class="num">{{ x.n_scores }}</td><td class="num">{{ '–' if x.avg_score is none else x.avg_score }}</td>
+<td>{% if not c.closed %}<form method="post" action="{{ url_for('guest_invite', cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="toggle"><input type="hidden" name="guest_id" value="{{ x.id }}"><button class="ghost small">{{ 'Listeden çıkar' if x.active else 'Geri ekle' }}</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">Listeden çıkarılan üyenin önceden girilmiş notları geçerli kalır; yeni öğrenciler için formda görünmez.</p>{% endif %}
+{% if not c.closed %}<form method="post" action="{{ url_for('guest_invite', cid=c.id) }}" class="card" style="margin-top:12px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="add">
+<div class="grid"><div class="field"><label for="gname">Ad soyad</label><input id="gname" name="name" type="text" required maxlength="100"></div>
+<div class="field"><label for="ginst">Kurum / unvan <span class="help">isteğe bağlı</span></label><input id="ginst" name="institution" type="text" maxlength="150" placeholder="ör. Mimar, X Mimarlık · Doç. Dr., Y Üniversitesi"></div></div>
+<button class="clay small">Konuk jüri üyesi ekle</button></form>{% endif %}
+
+<h2 id="ekip" style="margin-top:32px">Kendi grubum <span class="small">· fiziksel jüri notu</span></h2>
+<p class="small">Ekipteki hocalardan biri girer. Önce kendi notunuzu, sonra o projeye not veren her konuk jüri üyesinin notunu işaretleyin.</p>
+{% for r in team %}{{ review(r, true) }}{% else %}<p>Grubunuzda öğrenci yok.</p>{% endfor %}
+
+<h2 id="dis" style="margin-top:32px">Başka gruplardan size atanan projeler</h2>
+<p class="small">Projeyi teslim bağlantısından açın, kendi değerlendirmenizi bağımsız yapın. Fiziksel jüri notunu ve diğer görüşleri görmezsiniz.</p>
+{% for r in ext %}{{ review(r, false) }}{% else %}<p>Size atanmış proje yok.</p>{% endfor %}
+
+<h2 id="sonuc" style="margin-top:32px">Grubumun sonuçları</h2>
+<p class="small">Final notu üç görüşün (fiziksel jüri, Dış 1, Dış 2) ortalamasıdır; hakeme giden projelerde karar beklenir. Dönem notu bilgi amaçlıdır: vize %{{ '%g'|format(c.vize_weight) }}, final %{{ '%g'|format(100 - c.vize_weight) }}; finalde {{ '%g'|format(c.final_min) }} altı baraj sayılır. Resmî not ÖBS'ye girilen nottur.</p>
+<div class="tablebox"><table><thead><tr><th>Öğrenci</th><th>No</th><th class="num">Vize</th><th>Fiziksel jüri</th><th class="num">Final</th><th class="num">Dönem notu</th><th>Durum</th></tr></thead><tbody>
+{% for it in mine %}{% set e = it.e %}<tr><td>{{ e.student_name or e.label }}</td><td>{{ e.number }}</td><td class="num">{{ '–' if it.vize is none else it.vize }}</td>
+<td class="small">{% if it.ops['Ekip'].locked_at %}<b>{{ it.ops['Ekip'].score|round(1) }}</b>{% if it.panel|length > 1 %}<br>{% for m in it.panel %}{{ m.name }} {{ m.score|round(1) }}{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>
+<td class="num"><b>{{ '–' if it.final is none else it.final }}</b></td>
+<td class="num">{% if it.term is not none %}<b>{{ it.term }}</b>{% if it.below_min %}<br><span class="small" style="color:var(--clay-ink)">final barajı altında</span>{% endif %}{% else %}–{% endif %}</td>
+<td><span class="chip {{ it.status }}">{{ it.status }}</span></td></tr>{% endfor %}
+</tbody></table></div>
+
+<h2 id="devam" style="margin-top:32px">Devam durumu</h2>
+<p class="small">Yalnızca değerlendirmeye alınmayacak öğrencileri işaretleyin. Devamsız öğrenciler ortalama ve raporların dışında kalır.</p>
+<div class="tablebox"><table><thead><tr><th>Öğrenci</th><th>No</th><th>Durum</th><th></th></tr></thead><tbody>
+{% for r in team %}<tr><td>{{ r.student_name or r.label }}</td><td>{{ r.number }}</td><td>{{ 'Devamsız' if r.absent else 'Değerlendirmede' }}</td>
+<td><form method="post" action="{{ url_for('attendance', cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="eid" value="{{ r.enrollment_id }}"><input type="hidden" name="value" value="{{ 0 if r.absent else 1 }}"><button class="ghost small">{{ 'Değerlendirmeye al' if r.absent else 'Devamsız işaretle' }}</button></form></td></tr>{% endfor %}
+</tbody></table></div>
+<script>
+// Her jüri üyesinin puanını ve fiziksel jüri notunu (tam doldurulmuş üyelerin ortalaması) canlı gösterir.
+document.querySelectorAll('.scoreform').forEach(form=>{
+  const id=form.id, note=document.querySelector('input[name=note][form="'+id+'"]');
+  const total=document.querySelector('[data-for="'+id+'"][data-total]');
+  const radios=[...document.querySelectorAll('input[type=radio][form="'+id+'"]')];
+  const members=[...new Set(radios.map(r=>r.dataset.member))];
+  const fmt=v=>v.toFixed(1).replace('.0','');
+  const upd=()=>{
+    const scores=[];let own=null,partial=false;
+    members.forEach(m=>{
+      const rs=radios.filter(r=>r.dataset.member===m), ch=rs.filter(r=>r.checked), n=new Set(rs.map(r=>r.name)).size;
+      const out=document.querySelector('[data-for="'+id+'"][data-member="'+m+'"]');
+      let s=null;
+      if(ch.length===n){s=ch.reduce((a,r)=>a+(+r.dataset.w)*(+r.value),0)/4;scores.push(s);if(m==='')own=s;}
+      else if(ch.length&&m!==''){partial=true;}
+      if(out)out.textContent=s!==null?fmt(s)+' puan':(ch.length?'eksik':(m===''?'–':'not girilmedi'));
+    });
+    const chk=radios.filter(r=>r.checked);
+    note.required=chk.some(r=>r.dataset.crit==='1'&&+r.value<2);note.placeholder=note.required?'Gerekçe gerekli':'';
+    total.textContent=own===null||partial?'–':fmt(scores.reduce((a,b)=>a+b,0)/scores.length)+(scores.length>1?' ('+scores.length+' üye)':'');
+  };
+  radios.forEach(r=>r.addEventListener('change',upd));
+});
+</script>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block title %}Stüdyolar{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:16px">
+<div><h1>Stüdyolar</h1><p class="lead" style="margin:0">Sistem yöneticisi olarak bütün stüdyoları görürsünüz. Her stüdyoyu kendi koordinatörü yönetir; koordinatörleri <a href="{{ url_for('coordinators_page') }}">Koordinatörler</a> sayfasından tanımlayın.</p></div>
+<a class="btn clay" href="{{ url_for('new_course') }}">Yeni stüdyo kur</a>
+</div>
+{% if not cards %}<div class="card"><h2>Henüz stüdyo yok</h2><p>İlk stüdyoyu kurmak için hoca ve öğrenci listelerini Excel'den yapıştırmanız yeterli.</p></div>{% endif %}
+<div class="grid">
+{% for c, s in cards %}
+<a class="card" href="{{ url_for('course', cid=c.id) }}" style="text-decoration:none;display:block">
+<div class="small">{{ c.term }}</div>
+<h2 style="margin:4px 0 10px">Stüdyo {{ c.studio }}</h2>{% if coords.get(c.studio) %}<p class="small" style="margin:-6px 0 8px">Koordinatör: {{ coords[c.studio].name }}</p>{% endif %}
+<div class="row small" style="gap:8px">
+<span class="chip Tamam">{{ s.count['Tamam'] + s.count['Hakem kararı'] }} tamam</span>
+<span class="chip Hakemde">{{ s.count['Hakemde'] }} hakemde</span>
+<span class="chip Eksik">{{ s.count['Eksik'] }} eksik</span>
+</div>
+<p class="small" style="margin:10px 0 0">{{ s.n }} öğrenci{% if s.avg is not none %} · ortalama {{ s.avg }}{% endif %}</p>
+</a>
+{% endfor %}
+</div>
+{% endblock %}

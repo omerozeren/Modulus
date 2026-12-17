@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% block title %}MiAK yeterlilik raporu{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between">
+<h1>MiAK yeterlilik raporu</h1>
+<div class="row no-print"><a class="btn ghost" href="{{ url_for('miak_csv', donem=term) }}">Excel için indir (CSV)</a><button class="ghost" onclick="window.print()">Yazdır</button></div>
+</div>
+<p class="lead">MiAK-MAK Akreditasyon Koşulları (2025), madde 2.4: “Program, öğrencilerin bu ölçütleri sağlayıp sağlamadığını değerlendirir ve sonuçlarını belgeler.” Her stüdyo ölçütü bir ya da birkaç yeterliliğe eşlenir; notu kesinleşen projelerde ölçütün üç görüşteki ortalama düzeyi alınır. Düzeyi {{ miak.THRESHOLD }} (asgari yeterli) ve üstü olan öğrenci yeterliliği sağlamış sayılır.</p>
+
+<div class="row no-print" style="margin-bottom:14px">
+<div class="tabs" style="margin:0"><a href="{{ url_for('miak_report') }}" class="{{ 'on' if not term }}">Tüm dönemler</a>{% for t in terms %}<a href="{{ url_for('miak_report', donem=t) }}" class="{{ 'on' if term == t }}">{{ t }}</a>{% endfor %}</div>
+<form method="post" class="row" style="margin-left:auto"><input type="hidden" name="csrf" value="{{ csrf }}"><label for="bm" class="small">Hedef: öğrencilerin %</label><input id="bm" name="benchmark" type="number" min="1" max="100" step="1" value="{{ '%g'|format(bench) }}" style="width:80px"><span class="small">'i düzey 2+</span><button class="small ghost">Kaydet</button></form>
+</div>
+{% if unmapped %}<div class="flash">Eşlemesi olmayan stüdyolar: {% for c in unmapped %}<a href="{{ url_for('course', cid=c.id) }}#miak">{{ c.term }} Stüdyo {{ c.studio }}</a>{{ ', ' if not loop.last }}{% endfor %}. Bu stüdyolar rapora katkı vermez.</div>{% endif %}
+
+{% for area, area_name, items in miak.AREAS %}
+<h2 style="margin-top:22px">{{ area }} · {{ area_name }}</h2>
+<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Stüdyolar</th><th class="num">Öğrenci</th><th class="num">Ortalama düzey</th><th class="num">2+ oranı</th></tr></thead><tbody>
+{% for r in rows if r.area == area %}<tr {% if r.n == 0 %}style="opacity:.6"{% endif %}><td><b>{{ r.code }}</b> {{ r.name }}</td><td class="small">{{ r.level }}</td><td class="small">{{ r.studios|join(', ') or '–' }}</td>
+<td class="num">{{ r.n or '–' }}</td><td class="num">{{ '–' if r.mean is none else r.mean }}</td>
+<td class="num">{% if r.pct is none %}<span class="small">stüdyolarda ölçülmüyor</span>{% else %}<span class="chip {{ 'Tamam' if r.ok else 'Hakemde' }}">%{{ r.pct }}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endfor %}
+<p class="small" style="margin-top:10px">Tarih/kuram, teknoloji ve meslek ortamı yeterliliklerinin çoğu kuramsal derslerde kazandırılır; stüdyolarda ölçülmeyenler için kanıt o derslerin dosyalarından gelir. Kodlar MODULUS'a aittir, adlar ve düzeyler MiAK belgesindendir.</p>
+
+<h2 style="margin-top:28px">Ders–yeterlilik matrisi <span class="small">· MiAK EK 2, stüdyo dersleri</span></h2>
+{% if mrows %}<div class="tablebox"><table><thead><tr><th>Ders</th>{% for c in used %}<th class="num" title="{{ miak.label(c) }}">{{ c }}</th>{% endfor %}</tr></thead><tbody>
+{% for name, codes in mrows %}<tr><td>{{ name }}</td>{% for c in used %}<td class="num">{{ '●' if c in codes }}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>
+<p class="small">{% for c in used %}<b>{{ c }}</b> {{ miak.OUTCOMES[c].name }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+{% else %}<p class="small">Henüz stüdyo yok.</p>{% endif %}
+{% endblock %}

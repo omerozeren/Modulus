@@ -1,0 +1,131 @@
+{% extends "base.html" %}{% block title %}Stüdyo {{ c.studio }}{% endblock %}
+{% macro tok(act) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="{{ act }}">{% endmacro %}
+{% block body %}
+<div class="row" style="justify-content:space-between">
+<div><div class="small">{{ c.term }}</div><h1>Stüdyo {{ c.studio }} · {{ crit.topic }}</h1></div>
+<div class="row no-print"><a class="btn clay" href="{{ url_for('files_page', cid=c.id) }}">Dosyalar ve MiAK</a>{% if not blind %}<a class="btn ghost" href="{{ url_for('export', cid=c.id) }}">Excel için indir (CSV)</a>{% endif %}<button class="ghost" onclick="window.print()">Yazdır</button></div>
+</div>
+<p class="small">Koordinatör: <b>{{ coord.name if coord else 'atanmadı' }}</b>{% if is_sys %} · <a href="{{ url_for('coordinators_page') }}">değiştir</a>{% endif %}</p>
+{% if blind %}<div class="flash">Bu stüdyoda size atanmış {{ blind }} bağımsız görüş henüz kilitlenmedi. Kör değerlendirme kuralı gereği, kendi görüşlerinizi kilitleyene kadar puanlar, rapor ve indirmeler gizlidir. Stüdyo ayarlarını yönetebilirsiniz.</div>{% endif %}
+{% if c.closed %}<div class="flash">Bu dönem kapatıldı. Notlar değiştirilemez.{% if is_sys %} <form method="post" action="{{ url_for('course_action', cid=c.id) }}" style="display:inline">{{ tok('reopen') }}<button class="ghost small">Yeniden aç</button></form>{% else %} Yeniden açmak için sistem yöneticisine başvurun.{% endif %}</div>{% endif %}
+{% if no_mod %}<div class="flash">{{ no_mod|length }} proje hakemde bekliyor ama uygun hakemi yok (hakemler o projenin grubunda ya da görüş vermiş). Farklı bir gruptan hakem ekleyin.</div>{% endif %}
+<p class="lead">Final notu, üç görüşün (fiziksel jüri, Dış 1, Dış 2) ortalamasıdır; fiziksel jüri notu yürütücü ve konuk jüri üyelerinin notlarının ortalamasıdır. Dönem notu = vize %{{ '%g'|format(c.vize_weight) }} + final %{{ '%g'|format(100 - c.vize_weight) }}; geçme sınırı {{ '%g'|format(c.pass_mark) }}, final barajı {{ '%g'|format(c.final_min) }}. Görüşlerden biriyle öğrenci geçip diğeriyle kalıyorsa ya da proje geçtiği hâlde bir görüş kritik bir ölçütü yetersiz bulduysa proje hakeme gider.</p>
+
+<div class="grid" style="margin-bottom:18px">
+<div class="card kpi"><div class="l">Öğrenci</div><div class="n">{{ s.n }}</div><div class="small">{{ s.count['Devamsız'] }} devamsız</div></div>
+<div class="card kpi"><div class="l">Notu kesinleşen</div><div class="n">{{ s.graded }}</div><div class="small">{{ s.count['Eksik'] }} eksik görüş bekliyor</div></div>
+<div class="card kpi" style="border-color:var(--clay)"><div class="l">Hakemde</div><div class="n" style="color:var(--clay-ink)">{{ s.count['Hakemde'] }}</div><div class="small">{{ s.count['Hakem kararı'] }} karar verildi</div></div>
+<div class="card kpi"><div class="l">Dönem notuyla geçen</div><div class="n">{{ s.passed }}{% if s.with_term %}<span class="small"> / {{ s.with_term }}</span>{% endif %}</div><div class="small">{% if s.avg is not none %}Final ortalaması {{ s.avg }}{% endif %}{% if s.changed %} · hakem {{ s.changed }} notu değiştirdi{% endif %}</div></div>
+</div>
+
+<div class="row" style="align-items:stretch;gap:18px">
+{% if not blind %}<section class="card" style="flex:1 1 420px;min-width:0" id="sertlik">
+<h2>Gruplar ortak ölçekte</h2>
+<p class="small">Fiziksel jüri notu ile aynı projeye verilen iki dış görüşün ortalaması arasındaki fark. Artı: grup kendi öğrencisine daha yüksek not veriyor. 10 puan ve üstü vurgulanır.</p>
+<div class="bars">
+{% for gr in groups %}{% set x = rep.groups.get(gr.code) %}
+<div class="b"><span><b>Grup {{ gr.code }}</b><br><span class="small">{{ teachers[gr.id]|join(', ') }}</span></span>
+<div class="track"><div class="mid"></div>{% if x %}{% set w = [x.dev|abs, 25]|min * 2 %}<div class="fill {{ 'big' if x.dev|abs >= 10 }}" style="left:{{ 50 if x.dev >= 0 else 50 - w }}%;width:{{ w }}%"></div>{% endif %}</div>
+<span class="num"><b>{{ ('+' if x and x.dev > 0 else '') ~ (x.dev if x else '–') }}</b>{% if x %}<br><span class="small">{{ x.n }} proje</span>{% endif %}</span></div>
+{% endfor %}
+</div>
+<details style="margin-top:12px"><summary>Hoca bazında</summary>
+<p class="small">Hocanın puanı ile aynı projedeki diğer iki görüşün ortalaması arasındaki fark. Bu bilgi yalnızca koordinatörde ve sistem yöneticisinde görünür.</p>
+<div class="tablebox"><table><thead><tr><th>Hoca</th><th class="num">Görüş</th><th class="num">Ortalama fark</th></tr></thead><tbody>
+{% for uid, x in rater_list %}<tr><td>{{ names[uid] }}</td><td class="num">{{ x.n }}</td><td class="num">{{ ('+' if x.dev > 0 else '') ~ x.dev }}</td></tr>{% endfor %}
+</tbody></table></div></details>
+</section>{% endif %}
+
+<section class="card no-print" style="flex:1 1 320px;min-width:0" id="ayar">
+<h2>Hakemler</h2>
+<p class="small">Hakem, kendi grubundan olmayan ve görüş vermediği projelere bakar. En az iki hakem önerilir. Stüdyo koordinatörü bütün puanları gördüğü için kendi stüdyosunda hakem olamaz.</p>
+<ul style="padding-left:18px">{% for m in mods %}<li class="row" style="justify-content:space-between">{{ m.name }}<form method="post" action="{{ url_for('course_action', cid=c.id) }}">{{ tok('mod_remove') }}<input type="hidden" name="user_id" value="{{ m.id }}"><input type="hidden" name="back" value="ayar"><button class="ghost small">Çıkar</button></form></li>{% else %}<li>Henüz hakem yok.</li>{% endfor %}</ul>
+<form method="post" action="{{ url_for('course_action', cid=c.id) }}" class="row">{{ tok('mod_add') }}<input type="hidden" name="back" value="ayar">
+<select name="user_id" aria-label="Hakem seçin" style="flex:1">{% for u in all_users %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select><button class="small">Ekle</button></form>
+<details style="margin-top:16px"><summary>Ayarlar</summary>
+<form method="post" action="{{ url_for('course_action', cid=c.id) }}">{{ tok('settings') }}<input type="hidden" name="back" value="ayar">
+<div class="field"><label for="pm">Geçme sınırı <span class="help">dönem notu için</span></label><input id="pm" name="pass_mark" type="number" min="1" max="99" step="0.5" value="{{ c.pass_mark }}"></div>
+<div class="field"><label for="df">Ek fark eşiği (0 = kapalı)</label><input id="df" name="diff" type="number" min="0" max="100" value="{{ c.diff_threshold }}"></div>
+<div class="field"><label for="vw">Vize ağırlığı % <span class="help">dönem notu = vize × ağırlık + final × kalan</span></label><input id="vw" name="vize_weight" type="number" min="0" max="100" value="{{ '%g'|format(c.vize_weight) }}"></div>
+<div class="field"><label for="fm">Final barajı</label><input id="fm" name="final_min" type="number" min="0" max="100" value="{{ '%g'|format(c.final_min) }}"></div>
+<div class="field"><label for="su">Teslim bağlantısı</label><input id="su" name="submission_url" type="url" value="{{ c.submission_url }}"></div>
+<button class="small">Kaydet</button></form></details>
+<details style="margin-top:12px"><summary>Ortak yürüyen gruplar</summary>
+<p class="small">Her satıra birlikte yürüyen grupları yazın (ör. <code>A,B</code>). Bu gruplar dosyalarda ve MiAK seçiminde tek birim sayılır.</p>
+<form method="post" action="{{ url_for('course_action', cid=c.id) }}">{{ tok('units') }}<input type="hidden" name="back" value="ayar">
+<textarea name="units" rows="3" aria-label="Ortak yürüyen gruplar" placeholder="A,B">{{ units_text }}</textarea><button class="small">Kaydet</button></form></details>
+<details style="margin-top:12px"><summary>Öğrenci ekle</summary>
+<form method="post" action="{{ url_for('course_action', cid=c.id) }}">{{ tok('add_student') }}<input type="hidden" name="back" value="liste">
+<div class="field"><label for="as_no">Numara</label><input id="as_no" name="number" type="text" required></div>
+<div class="field"><label for="as_nm">Ad soyad</label><input id="as_nm" name="name" type="text"></div>
+<div class="field"><label for="as_gr">Grup</label><select id="as_gr" name="group">{% for gr in groups %}<option>{{ gr.code }}</option>{% endfor %}</select></div>
+<div class="field"><label for="as_url">Teslim bağlantısı (isteğe bağlı)</label><input id="as_url" name="url" type="url"></div>
+<button class="small">Ekle ve görüşleri ata</button></form></details>
+{% if not c.closed %}<details style="margin-top:12px"><summary>Dönemi kapat</summary><p class="small">Kapatılan dönemde görüş, vize ve karar değiştirilemez. Gerekirse yeniden açılabilir.</p>
+<form method="post" action="{{ url_for('course_action', cid=c.id) }}" onsubmit="return confirm('Dönem kapatılsın mı?')">{{ tok('close') }}<button class="small">Dönemi kapat</button></form></details>{% endif %}
+<details style="margin-top:12px"><summary>Ölçütler{% if locked %} (puanlama başladı, kilitli){% endif %}</summary>
+{% if locked %}<ul>{% for l in crit.labels %}<li>{{ l }} · %{{ crit.weights[loop.index0] }}{% if loop.index0 in crit.critical %} · kritik{% endif %}</li>{% endfor %}</ul>
+{% else %}<form method="post" action="{{ url_for('course_action', cid=c.id) }}">{{ tok('criteria') }}<input type="hidden" name="back" value="ayar">
+<div class="field"><label for="tp">Konu</label><input id="tp" name="topic" type="text" value="{{ crit.topic }}"></div>
+{% for l in crit.labels %}{% set i = loop.index0 %}<div class="row" style="margin-bottom:8px"><input aria-label="Ölçüt {{ i+1 }}" name="label{{ i }}" type="text" value="{{ l }}" style="flex:2"><input aria-label="Ağırlık {{ i+1 }}" name="w{{ i }}" type="number" value="{{ crit.weights[i] }}" style="width:80px"><label class="small"><input type="checkbox" name="crit{{ i }}" value="1" {{ 'checked' if i in crit.critical }}> kritik</label><input type="hidden" name="desc{{ i }}" value="{{ crit.desc[i] }}"></div>{% endfor %}
+<button class="small">Ölçütleri kaydet</button></form>{% endif %}</details>
+</section>
+</div>
+
+<div class="row" style="align-items:stretch;gap:18px">
+<section class="card" style="flex:2 1 480px;min-width:0" id="miak">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">MiAK yeterlilikleri</h2><a class="small no-print" href="{{ url_for('miak_report') }}">Program raporu →</a></div>
+<p class="small">Notu kesinleşen projelerde, yeterliliğe eşlenen ölçütlerin üç görüşteki ortalama düzeyi. Düzeyi 2 (asgari yeterli) ve üstü olan öğrenci yeterliliği sağlamış sayılır. Hedef: öğrencilerin %{{ '%g'|format(bench) }}'i.</p>
+{% if miak_warn %}<div class="flash">{{ miak_warn }}</div>{% endif %}
+{% if miak_rep and not blind %}<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Ölçütler</th><th class="num">Öğrenci</th><th class="num">Ort.</th><th class="num">2+ oranı</th></tr></thead><tbody>
+{% for code, r in miak_rep.items() %}{% set o = miak.OUTCOMES[code] %}<tr><td><b>{{ code }}</b> {{ o.name }}</td><td class="small">{{ o.level }}</td>
+<td class="small">{% for lab in crit.labels %}{% if code in crit.miak[loop.index0] %}<span style="white-space:nowrap">{{ lab }}</span> {% endif %}{% endfor %}</td>
+<td class="num">{{ r.n }}</td><td class="num">{{ '–' if r.mean is none else r.mean }}</td>
+<td class="num">{% if r.pct is none %}–{% else %}<span class="chip {{ 'Tamam' if r.ok else 'Hakemde' }}">%{{ r.pct }}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+<details class="no-print" style="margin-top:12px"><summary>Eşlemeyi düzenle</summary>
+<p class="small">Her ölçüt için en belirleyici MiAK yeterliliğini seçin (Ctrl/⌘ ile birden fazla). MiAK her ders için en az 1, en çok 5 yeterliliğin işaretlenmesini bekler. Eşleme notları değiştirmez; puanlama başladıktan sonra da düzenlenebilir.</p>
+<form method="post" action="{{ url_for('course_action', cid=c.id) }}">{{ tok('miak_map') }}
+{% for lab in crit.labels %}{% set i = loop.index0 %}<div class="field"><label for="mk{{ i }}">{{ lab }}</label>
+<select id="mk{{ i }}" name="miak{{ i }}" multiple size="4">{% for area, area_name, items in miak.AREAS %}<optgroup label="{{ area }} · {{ area_name }}">{% for name, level in items %}{% set code = area ~ '.' ~ loop.index %}<option value="{{ code }}" {{ 'selected' if code in crit.miak[i] }}>{{ code }} {{ name }} ({{ level }})</option>{% endfor %}</optgroup>{% endfor %}</select></div>{% endfor %}
+<button class="small">Eşlemeyi kaydet</button></form></details>
+</section>
+<section class="card" style="flex:1 1 300px;min-width:0" id="konuk">
+<h2>Konuk jüri</h2>
+<p class="small">Grup yürütücüleri davet ettikleri konuk jüri üyelerini ekler ve notlarını öğrenci başına ayrı ayrı girer. Konuk jüri fiziksel jürinin parçasıdır: fiziksel jüri notu, yürütücü ve konukların notlarının ortalamasıdır.</p>
+{% if guest_rows %}<div class="tablebox"><table><thead><tr><th>Konuk jüri üyesi</th><th>Grup</th><th class="num">Proje</th><th class="num">Fark</th></tr></thead><tbody>
+{% for row in guest_rows %}{% set x = row.g %}<tr><td>{{ x.name }}{% if x.institution %}<br><span class="small">{{ x.institution }}</span>{% endif %}</td><td>{{ x.group_code }}</td><td class="num">{{ x.n_scores }}</td>
+<td class="num" title="Konuk puanı − aynı projelerde yürütücü puanı">{{ '–' if blind or row.diff is none else ('+' if row.diff > 0 else '') ~ row.diff }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="small">Henüz konuk jüri eklenmedi.</p>{% endif %}
+</section>
+</div>
+
+<h2 id="liste" style="margin-top:12px">Öğrenciler</h2>
+<div class="tabs no-print">
+{% for k in ['', 'Hakemde', 'Eksik', 'Tamam', 'Hakem kararı', 'Devamsız'] %}<a href="{{ url_for('course', cid=c.id, durum=k) }}#liste" class="{{ 'on' if flt == k }}">{{ k or 'Tümü' }}</a>{% endfor %}
+</div>
+<div class="tablebox"><table>
+<thead><tr><th>Öğrenci</th><th>Grup</th><th class="num">Vize</th><th class="num">Fiziksel jüri</th><th class="num">Dış 1</th><th class="num">Dış 2</th><th class="num">Final</th><th class="num">Dönem notu</th><th>Durum</th><th class="no-print"></th></tr></thead>
+<tbody>
+{% for it in results %}{% set e = it.e %}
+<tr>
+<td><b>{{ e.student_name or e.label }}</b><br><a class="small" href="{{ url_for('student', no=e.number) }}">{{ e.number }}</a>{% if e.student_name and e.student_name != e.label %} <span class="small">· {{ e.label }}</span>{% endif %}</td>
+<td>{{ e.group_code }}</td>
+<td class="num">{{ '–' if it.vize is none else it.vize }}</td>
+{% if blind %}<td class="num small" colspan="5">gizli</td>{% else %}
+{% for k in ['Ekip','Dış 1','Dış 2'] %}{% set r = it.ops[k] %}<td class="num" title="{% if k == 'Ekip' and it.panel|length > 1 %}{% for m in it.panel %}{{ m.name }} {{ m.score|round(1) }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}{{ r.rater or '' }}{% endif %}">{% if r.locked_at %}{{ r.score|round(1) }}{% if k == 'Ekip' and it.panel|length > 1 %}<br><span class="small">{{ it.panel|length }} üye</span>{% endif %}{% else %}<span class="small">bekliyor</span>{% endif %}</td>{% endfor %}
+<td class="num"><b>{{ it.final if it.final is not none else '–' }}</b>{% if it.decision %}<br><span class="small">ort. {{ it.mean }}</span>{% endif %}</td>
+<td class="num">{% if it.term is not none %}{{ it.term }}{% if it.below_min %}<br><span class="small" style="color:var(--clay-ink)">baraj altı</span>{% endif %}{% else %}–{% endif %}</td>{% endif %}
+<td><span class="chip {{ it.status }}">{{ it.status }}</span>{% if e.id in no_mod %}<br><span class="small" style="color:var(--clay-ink)">uygun hakem yok</span>{% endif %}{% if not blind %}{% if it.flags %}<br><span class="small">{{ it.flags|join(' · ') }}</span>{% endif %}{% if it.decision %}<br><span class="small">{{ it.decision.moderator }}: {{ it.decision.reason }}</span>{% endif %}{% endif %}</td>
+<td class="no-print">
+{% if it.status == 'Tamam' and not e.manual_flag %}<form method="post" action="{{ url_for('course_action', cid=c.id) }}" onsubmit="return confirm('Bu proje hakeme gönderilsin mi?')">{{ tok('flag') }}<input type="hidden" name="eid" value="{{ e.id }}"><input type="hidden" name="back" value="liste"><button class="ghost small">Hakeme gönder</button></form>{% endif %}
+<details><summary class="small">Diğer</summary>
+<form method="post" action="{{ url_for('course_action', cid=c.id) }}">{{ tok('absent') }}<input type="hidden" name="eid" value="{{ e.id }}"><input type="hidden" name="value" value="{{ 0 if e.absent else 1 }}"><input type="hidden" name="back" value="liste"><button class="ghost small">{{ 'Değerlendirmeye al' if e.absent else 'Devamsız işaretle' }}</button></form>
+<form method="post" action="{{ url_for('course_action', cid=c.id) }}" class="row" style="margin-top:6px">{{ tok('link') }}<input type="hidden" name="eid" value="{{ e.id }}"><input type="hidden" name="back" value="liste"><input name="url" type="url" aria-label="Proje bağlantısı" placeholder="Proje bağlantısı" value="{{ e.project_url }}" style="min-width:160px"><button class="ghost small">Kaydet</button></form>
+</details>
+</td>
+</tr>
+{% else %}<tr><td colspan="10">Bu filtrede öğrenci yok.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small" style="margin-top:16px">Hücrenin üzerine gelince görüşü veren hocanın adı (fiziksel jüride üyelerin notları) görünür. Sonuçlar yetkili kurulların kararına esas bilgi niteliğindedir.</p>
+{% endblock %}

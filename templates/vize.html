@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Vize · Stüdyo {{ c.studio }}{% endblock %}
+{% block body %}
+<div class="small">{{ c.term }} · Grup {{ grp.code }}</div>
+<h1>Stüdyo {{ c.studio }} · vize notları</h1>
+<p class="lead">İki vize jürisinin notlarını grubunuz için siz girersiniz. Vize, iki notun ortalamasıdır. Vizede ek görüş ya da hakem yoktur. Notları istediğiniz zaman düzeltebilirsiniz; dönem kapatılınca kilitlenir.</p>
+{% if c.closed %}<div class="flash">Bu dönem kapatıldı. Notlar yalnızca görüntülenebilir.</div>{% endif %}
+<form method="post" action="{{ url_for('vize', cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="tablebox"><table><thead><tr><th>Öğrenci</th><th>No</th><th class="num">1. vize jürisi</th><th class="num">2. vize jürisi</th><th class="num">Vize</th></tr></thead><tbody>
+{% for it in mine %}{% set e = it.e %}<tr {% if e.absent %}style="opacity:.6"{% endif %}><td>{{ e.student_name or e.label }}{% if e.absent %} <span class="chip Devamsız">Devamsız</span>{% endif %}</td><td>{{ e.number }}</td>
+<td class="num"><input aria-label="{{ e.number }} 1. vize" name="v1_{{ e.id }}" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="{{ '' if e.vize1 is none else '%g'|format(e.vize1) }}" style="width:100px" {{ 'disabled' if c.closed }}></td>
+<td class="num"><input aria-label="{{ e.number }} 2. vize" name="v2_{{ e.id }}" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="{{ '' if e.vize2 is none else '%g'|format(e.vize2) }}" style="width:100px" {{ 'disabled' if c.closed }}></td>
+<td class="num"><b>{{ '–' if it.vize is none else it.vize }}</b></td></tr>{% else %}<tr><td colspan="5">Grubunuzda öğrenci yok.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if not c.closed and mine %}<p class="row" style="margin-top:14px"><button class="clay">Vize notlarını kaydet</button><a class="btn ghost" href="{{ url_for('score_page', cid=c.id) }}">Final puanlamasına geç</a></p>{% endif %}
+</form>
+{% endblock %}

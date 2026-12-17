@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}Öğrenci geçmişi{% endblock %}
+{% block body %}
+<h1>Öğrenci geçmişi</h1>
+<p class="lead">Bir öğrencinin tüm stüdyolardaki görüşleri, notları ve ölçüt bazında gelişimi.</p>
+<form class="row no-print" style="margin-bottom:20px"><input name="no" type="search" value="{{ no }}" placeholder="Öğrenci numarası veya ad" aria-label="Öğrenci numarası veya ad" style="max-width:360px"><button>Ara</button></form>
+{% if hits %}<div class="card"><h2>Eşleşenler</h2><ul>{% for h in hits %}<li><a href="{{ url_for('student', no=h.number) }}">{{ h.number }} · {{ h.name }}</a></li>{% else %}<li>Kayıt bulunamadı.</li>{% endfor %}</ul></div>{% endif %}
+{% if st %}
+<div class="card"><h2 style="margin:0">{{ st.name or st.number }}</h2><span class="small">No {{ st.number }} · {{ hist|length }} stüdyo</span></div>
+{% for h in hist %}{% set it = h.item %}
+<section class="card">
+<div class="row" style="justify-content:space-between"><div><div class="small">{{ h.course.term }}</div><h2 style="margin:2px 0">Stüdyo {{ h.course.studio }} · Grup {{ it.e.group_code }}</h2></div>
+<div style="text-align:right"><span class="chip {{ it.status }}">{{ it.status }}</span><div style="font:700 28px 'Space Grotesk',sans-serif">{{ it.final if it.final is not none else '–' }}</div></div></div>
+<div class="tablebox" style="margin-top:10px"><table><thead><tr><th>Görüş</th>{% for l in h.labels %}<th class="num">{{ l }}</th>{% endfor %}<th class="num">Puan</th></tr></thead><tbody>
+{% for k in ['Ekip','Dış 1','Dış 2','Moderatör'] %}{% set r = it.ops.get(k) %}{% if r and r.locked_at %}<tr><td>{{ ROLE_LABEL[k] }}{% if k == 'Ekip' and it.panel|length > 1 %}<br><span class="small">{% for m in it.panel %}{{ m.name }} {{ m.score|round(1) }}{% if not loop.last %} · {% endif %}{% endfor %}</span>{% endif %}</td>{% for v in r.levels|fromjson %}<td class="num">{{ v|lvl }}</td>{% endfor %}<td class="num">{{ r.score|round(1) }}</td></tr>{% endif %}{% endfor %}
+<tr style="background:#FAF8F3"><td><b>Ölçüt ortalaması</b></td>{% for v in h.per %}<td class="num"><b>{{ v if v is not none else '–' }}</b></td>{% endfor %}<td class="num"><b>{{ it.mean if it.mean is not none else '–' }}</b></td></tr>
+</tbody></table></div>
+{% if it.decision %}<p class="small">Hakem kararı: {{ it.decision.final }} · {{ it.decision.reason }}</p>{% endif %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

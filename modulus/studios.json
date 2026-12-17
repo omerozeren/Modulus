@@ -1,0 +1,473 @@
+{
+  "I": {
+    "topic": "Mekân ve kavram",
+    "labels": [
+      "Gözlem",
+      "Fikir",
+      "Eylem",
+      "Mekân",
+      "Malzeme",
+      "Çevre",
+      "Eskiz"
+    ],
+    "weights": [
+      15,
+      25,
+      10,
+      20,
+      5,
+      10,
+      15
+    ],
+    "critical": [
+      1,
+      2,
+      3
+    ],
+    "desc": [
+      "Basit çevre gözlemini ve insan gereksinimini tasarımla ilişkilendirir.",
+      "Soyut bir fikri alternatif biçim/mekân denemeleriyle gösterir.",
+      "İnsan ölçeği, eylem ve mekânsal hiyerarşiyi gözetir.",
+      "Açık, yarı açık ve kapalı mekânları ölçekli bir bütün olarak kurar.",
+      "Yüzey ve taşıyıcı öğelerin mekân kurmadaki rolünü açıklar.",
+      "Doğal çevre, insan ölçeği ve temel erişim gereksinimlerine duyarlıdır.",
+      "Eskiz, diyagram ve maketle mekânsal fikri anlaşılır aktarır."
+    ],
+    "miak": [
+      [
+        "I.3"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "III.3"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "IV.6"
+      ],
+      [
+        "III.3"
+      ],
+      [
+        "I.2"
+      ]
+    ]
+  },
+  "II": {
+    "topic": "Temel konut",
+    "labels": [
+      "Yer",
+      "Ana fikir",
+      "Kullanım",
+      "Konut",
+      "Yapı",
+      "Gün ışığı",
+      "Çizim"
+    ],
+    "weights": [
+      15,
+      15,
+      20,
+      20,
+      10,
+      10,
+      10
+    ],
+    "critical": [
+      2,
+      3,
+      5
+    ],
+    "desc": [
+      "Yer ve kullanıcı verilerini konut kararlarına aktarır.",
+      "Ana fikri konut kütlesi ve işlev şemasına aktarır.",
+      "Temel konut eylemleri, program, giriş ve dolaşımı düzenler.",
+      "Konutun plan, kesit, kütle ve cephe ilişkisini kurar.",
+      "Temel yapı/malzeme ve taşıyıcı ilkelerini tasarımla ilişkilendirir.",
+      "Yönlenme, gün ışığı ve temel erişim gereksinimlerini gözetir.",
+      "Konutun ölçekli plan, kesit ve kütlesini tutarlı gösterir."
+    ],
+    "miak": [
+      [
+        "III.4"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "V.1"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "IV.2"
+      ],
+      [
+        "III.4"
+      ],
+      [
+        "I.2"
+      ]
+    ]
+  },
+  "III": {
+    "topic": "Konut ve bağlam",
+    "labels": [
+      "Bağlam",
+      "Konsept",
+      "İşlev",
+      "Mekân",
+      "Teknik",
+      "Çevre",
+      "İfade"
+    ],
+    "weights": [
+      10,
+      15,
+      20,
+      20,
+      15,
+      10,
+      10
+    ],
+    "critical": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "desc": [
+      "Konut, kent, çevre ve kullanıcı verilerinden tasarım kararları çıkarır.",
+      "Farklı seçenekleri karşılaştırır, konsepti plan ve kesitte gerekçelendirir.",
+      "Birden fazla konut/bağlantılı işlevi, ortak alan ve dolaşımı tutarlı çözer.",
+      "Konut/kütle grubu, açık alan, plan-kesit ve ölçek tutarlılığını gösterir.",
+      "Basit taşıyıcı sistem, yapı elemanı ve kesit tutarlılığını gösterir.",
+      "Yönlenme, çevre koşulları ve erişilebilirliği konut düzeniyle bağlar.",
+      "Vaziyet, plan, kesit, görünüş ve süreç kanıtlarını birbiriyle uyumlu sunar."
+    ],
+    "miak": [
+      [
+        "III.4"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "V.1"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "IV.2"
+      ],
+      [
+        "III.4"
+      ],
+      [
+        "I.2"
+      ]
+    ]
+  },
+  "IV": {
+    "topic": "Çok işlevli yapı",
+    "labels": [
+      "Topoğrafya",
+      "Kavram",
+      "Akış",
+      "Hiyerarşi",
+      "Strüktür",
+      "Erişim",
+      "Temsil"
+    ],
+    "weights": [
+      10,
+      15,
+      20,
+      20,
+      15,
+      10,
+      10
+    ],
+    "critical": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "desc": [
+      "Kent/topoğrafya ve kullanıcı girdilerini çok işlevli programla ilişkilendirir.",
+      "Çoklu mekân ilişkilerinden konsept üretir ve kararlarını geliştirir.",
+      "İşlev gruplarını, kullanıcı akışını ve servis ilişkisini çözer.",
+      "Farklı işlevlerin mekânsal hiyerarşisini ve topoğrafik kesitlerini çözer.",
+      "Konstrüksiyon ve strüktür kararlarını mimari öneriye entegre eder.",
+      "Enerji, erişilebilirlik ve güvenlik gereksinimlerini tasarımda görünür kılar.",
+      "Çok işlevli yapıyı gerekli ölçeklerde, teknik ve mekânsal çizimlerle açıklar."
+    ],
+    "miak": [
+      [
+        "III.4"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "V.1"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "IV.7"
+      ],
+      [
+        "IV.7"
+      ],
+      [
+        "I.2"
+      ]
+    ]
+  },
+  "V": {
+    "topic": "Kompleks yapı",
+    "labels": [
+      "Program",
+      "Ana fikir",
+      "Servis",
+      "Hacim",
+      "Sistemler",
+      "Kapsayıcılık",
+      "Çizim"
+    ],
+    "weights": [
+      10,
+      10,
+      20,
+      20,
+      20,
+      10,
+      10
+    ],
+    "critical": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "desc": [
+      "Yapı tipine özgü kültürel, sosyal ve kullanıcı verilerini programla ilişkilendirir.",
+      "Kompleks programı ana fikirle bütünleştirir, seçenekleri gerekçelendirir.",
+      "Uzmanlaşmış işlevleri, farklı kullanıcı ve servis akışlarını koordine eder.",
+      "Kompleks yapıda işlev, hacim ve mekânsal hiyerarşiyi bütünleştirir.",
+      "Strüktür, yapı ve temel bina sistemlerini karmaşık programla uyumlu tasarlar.",
+      "Yapı tipine özgü çevresel, kapsayıcı ve güvenlik gereksinimlerine yanıt verir.",
+      "Kompleks yapı çözümlerini uygun ölçeklerde ve teknik çizimlerle aktarır."
+    ],
+    "miak": [
+      [
+        "V.1"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "V.1"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "IV.7"
+      ],
+      [
+        "III.2"
+      ],
+      [
+        "I.2"
+      ]
+    ]
+  },
+  "VI": {
+    "topic": "Çok fonksiyonlu yapı",
+    "labels": [
+      "Yer ve iklim",
+      "Seçenekler",
+      "Karma işlev",
+      "Ölçek",
+      "Yapım",
+      "Kaynaklar",
+      "Temsil"
+    ],
+    "weights": [
+      10,
+      15,
+      15,
+      20,
+      20,
+      10,
+      10
+    ],
+    "critical": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "desc": [
+      "Yer, iklim ve kültürel koşulları karmaşık yapıya aktarır.",
+      "Karmaşık yapı ilişkilerinde alternatif sistematik çözümler geliştirir.",
+      "Çok bölümlü programı ve karma kullanımları güvenli, tutarlı düzenler.",
+      "Çoğalma/çeşitlenme, karma kullanım ve ölçek geçişlerini çözer.",
+      "Farklı strüktür, konstrüksiyon ve üretim sistemlerini karşılaştırarak entegre eder.",
+      "İklim, enerji, kaynak ve erişim kararlarını bütünleşik biçimde gerekçelendirir.",
+      "Karmaşık ve bütünleşik sistemi okunabilir, tutarlı temsil eder."
+    ],
+    "miak": [
+      [
+        "III.1"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "V.1"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "IV.7"
+      ],
+      [
+        "III.1"
+      ],
+      [
+        "I.2"
+      ]
+    ]
+  },
+  "VII": {
+    "topic": "Kentsel tasarım",
+    "labels": [
+      "Kent analizi",
+      "Senaryo",
+      "Dolaşım",
+      "Kent dokusu",
+      "Yapı",
+      "Ekoloji",
+      "Ölçekler"
+    ],
+    "weights": [
+      20,
+      15,
+      15,
+      20,
+      10,
+      10,
+      10
+    ],
+    "critical": [
+      0,
+      2,
+      3,
+      5
+    ],
+    "desc": [
+      "Kentsel sosyal, fiziksel ve tarihsel verileri ölçekler arası kararlarla bağlar.",
+      "Kentsel senaryo ve mimari konsepti kuramsal gerekçelerle birleştirir.",
+      "Kentsel dolaşım, kamusal alan ve bina programlarını birlikte çözer.",
+      "Kent parçası, açık alan ve yapı ölçeğini tutarlı bir sistem kurarak birleştirir.",
+      "Bina sistemi, strüktür ve gerekli detayları kentsel/mimari kararlara bağlar.",
+      "Kentsel çevre, ekoloji, kamusallık, miras ve erişilebilirliği birlikte değerlendirir.",
+      "Kentsel ve mimari ölçekleri senaryo, plan, kesit, model ve detayla açıklar."
+    ],
+    "miak": [
+      [
+        "I.3"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "I.4"
+      ],
+      [
+        "IV.7"
+      ],
+      [
+        "III.2"
+      ],
+      [
+        "V.2"
+      ]
+    ]
+  },
+  "VIII": {
+    "topic": "Diploma projesi",
+    "labels": [
+      "Problem",
+      "Özgünlük",
+      "Program",
+      "Bütünlük",
+      "Detay",
+      "Etki",
+      "Savunma"
+    ],
+    "weights": [
+      10,
+      15,
+      15,
+      20,
+      20,
+      10,
+      10
+    ],
+    "critical": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "desc": [
+      "Problemi bağımsız tanımlar; kentsel/bölgesel kanıtı bütüncül tasarıma dönüştürür.",
+      "Özgün, bağımsız, eleştirel ve kanıta dayalı tasarım süreci yürütür.",
+      "Karmaşık programı, erişim ve güvenlik koşullarını bütüncül olarak çözer.",
+      "Bölgesel/kentsel kararlardan mimari detay ölçeğine kadar tutarlı çözüm geliştirir.",
+      "Teknik sistemleri, malzeme ve detay kararlarını tasarım bütünlüğünde sentezler.",
+      "Çevresel/toplumsal etkileri, ilgili güvenlik ve erişim gereksinimlerini belgeler.",
+      "Bağımsız tasarımını profesyonel düzeye uygun tutarlı kanıtlarla savunur."
+    ],
+    "miak": [
+      [
+        "I.3"
+      ],
+      [
+        "I.1"
+      ],
+      [
+        "V.2"
+      ],
+      [
+        "V.2"
+      ],
+      [
+        "IV.7"
+      ],
+      [
+        "III.2"
+      ],
+      [
+        "I.1"
+      ]
+    ]
+  }
+}

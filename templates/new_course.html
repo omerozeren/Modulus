@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% block title %}Yeni stüdyo{% endblock %}
+{% block body %}
+<h1>Yeni stüdyo kur</h1>
+<p class="lead">Listeleri Excel'den kopyalayıp yapıştırın. Kurulumdan sonra her öğrenciye bir ekip görüşü ve başka gruplardan iki bağımsız görüş otomatik atanır.</p>
+<form method="post" id="f"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="card">
+<h2>Dönem ve stüdyo</h2>
+<div class="grid">
+<div class="field"><label for="term">Dönem</label><input id="term" name="term" type="text" placeholder="2026–2027 Bahar" value="{{ form.get('term','') }}" required></div>
+<div class="field"><label for="studio">Stüdyo</label><select id="studio" name="studio">{% for k in studios %}<option value="{{ k }}" {{ 'selected' if form.get('studio', 'III') == k }}>Stüdyo {{ k }} · {{ studios[k].topic }}</option>{% endfor %}</select></div>
+<div class="field"><label for="pass_mark">Geçme sınırı <span class="help">dönem notu (vize + final) için; vize ağırlığı ve final barajı stüdyo ayarlarından</span></label><input id="pass_mark" name="pass_mark" type="number" min="1" max="99" step="0.5" value="{{ form.get('pass_mark', 50) }}" required></div>
+<div class="field"><label for="diff">Ek fark eşiği <span class="help">0 = kapalı</span></label><input id="diff" name="diff" type="number" min="0" max="100" step="1" value="{{ form.get('diff', 0) }}"></div>
+</div>
+<div class="field"><label for="submission_url">Teslim bağlantısı <span class="help">Classroom sınıfının adresi; dış görüş veren hocalar projeleri buradan açar</span></label><input id="submission_url" name="submission_url" type="url" placeholder="https://classroom.google.com/..." value="{{ form.get('submission_url','') }}"></div>
+</div>
+
+<div class="card">
+<h2>Ölçütler</h2>
+<p class="help">Stüdyo seçilince önerilen ölçütler gelir. Ağırlıkların toplamı 100 olmalı. Kritik ölçütte 0–1 verilirse gerekçe istenir ve görüş ayrılığı hakeme gider.</p>
+<div class="field"><label for="topic">Konu</label><input id="topic" name="topic" type="text" value="{{ form.get('topic','') }}"></div>
+<input type="hidden" name="n" value="7">
+<div class="tablebox"><table><thead><tr><th>Ölçüt</th><th>Ağırlık %</th><th>Kritik</th><th>Asgari yeterlilik</th></tr></thead><tbody id="crit">
+{% for i in range(7) %}<tr><td><input aria-label="Ölçüt {{ i+1 }}" name="label{{ i }}" type="text" value="{{ form.get('label'~i,'') }}" required></td><td style="width:110px"><input aria-label="Ağırlık {{ i+1 }}" name="w{{ i }}" type="number" min="1" max="100" value="{{ form.get('w'~i,'') }}" required></td><td style="width:80px"><input aria-label="Kritik {{ i+1 }}" name="crit{{ i }}" type="checkbox" value="1" {{ 'checked' if form.get('crit'~i) }} style="width:22px;height:22px"></td><td><input aria-label="Açıklama {{ i+1 }}" name="desc{{ i }}" type="text" value="{{ form.get('desc'~i,'') }}"></td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small" id="sum"></p>
+</div>
+
+<div class="card">
+<h2>Gruplar ve hocalar</h2>
+<div class="field"><label for="people">Her satıra bir grup <span class="help">Grup;Hoca adı — ortak yürüten hocaları virgülle ayırın. En az üç grup.</span></label>
+<textarea id="people" name="people" rows="6" placeholder="A;Doç. Dr. Ayşe Yılmaz, Dr. Öğr. Üyesi Mehmet Kaya&#10;B;Prof. Dr. Ali Demir&#10;C;Dr. Öğr. Üyesi Zeynep Ak" required>{{ form.get('people','') }}</textarea></div>
+<h2>Öğrenciler</h2>
+<div class="field"><label for="students">Her satıra bir öğrenci <span class="help">Numara;Ad Soyad;Grup — isterseniz dördüncü sütuna öğrencinin teslim bağlantısını ekleyin</span></label>
+<textarea id="students" name="students" rows="10" placeholder="22010001;Elif Şahin;A&#10;22010002;Can Öztürk;B" required>{{ form.get('students','') }}</textarea>
+<span class="small" id="count"></span></div>
+</div>
+<label class="row" style="margin-bottom:16px"><input type="checkbox" required style="width:22px;height:22px"> Listeleri kontrol ettim. Kurulumdan sonra gruplar ve atamalar sabitlenir.</label>
+<button class="clay">Stüdyoyu kur ve görüşleri ata</button>
+</form>
+<script>
+const S = {{ studios|tojson }};
+const f = document.getElementById('f');
+function fill(){const p=S[f.studio.value];f.topic.value=p.topic;for(let i=0;i<7;i++){f['label'+i].value=p.labels[i]||'';f['w'+i].value=p.weights[i]||'';f['crit'+i].checked=p.critical.includes(i);f['desc'+i].value=(p.desc||[])[i]||''}sum()}
+function sum(){let t=0;for(let i=0;i<7;i++)t+=+f['w'+i].value||0;document.getElementById('sum').textContent='Ağırlık toplamı: '+t+(t===100?' ✓':' (100 olmalı)')}
+f.studio.onchange=fill;document.getElementById('crit').oninput=sum;
+{% if not form %}fill();{% else %}sum();{% endif %}
+const st=f.students;(st.oninput=()=>document.getElementById('count').textContent=st.value.split('\n').filter(v=>v.trim()).length+' satır')();
+</script>
+{% endblock %}

@@ -1,0 +1,19 @@
+# /etc/systemd/system/modulus.service
+[Unit]
+Description=MODULUS jüri değerlendirme sistemi
+After=network.target
+
+[Service]
+User=modulus
+Group=modulus
+WorkingDirectory=/opt/modulus
+Environment=MODULUS_HTTPS=1
+Environment=MODULUS_PROXY=1
+ExecStart=/usr/bin/python3 /opt/modulus/app.py --data /var/lib/modulus --port 8071
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/modulus
+
+[Install]
+WantedBy=multi-user.target

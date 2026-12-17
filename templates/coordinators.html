@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Stüdyo koordinatörleri{% endblock %}
+{% block body %}
+<h1>Stüdyo koordinatörleri</h1>
+<p class="lead">Her stüdyonun bir koordinatörü olur. Koordinatör yalnızca kendi stüdyosunun dönemlerini kurar ve yönetir: hakem atar, ölçütleri ve MiAK eşlemesini düzenler, sonuçları ve CSV'yi indirir, MiAK arşivini hazırlar. Hesaplar, yedek, kayıtlar, MiAK program raporu ve kapanmış dönemi yeniden açma yalnızca sistem yöneticisindedir.</p>
+<form method="post" class="card"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="tablebox"><table><thead><tr><th>Stüdyo</th><th>Koordinatör</th><th>ya da yeni hoca hesabı</th></tr></thead><tbody>
+{% for s in studios %}{% set cur = current.get(s) %}<tr>
+<td><b>Stüdyo {{ s }}</b>{% if topics.get(s) %}<br><span class="small">{{ topics[s] }}</span>{% endif %}</td>
+<td><select name="u_{{ s }}" aria-label="Stüdyo {{ s }} koordinatörü"><option value="">— atanmadı —</option>{% for u in teachers %}<option value="{{ u.id }}" {{ 'selected' if cur and cur.id == u.id }}>{{ u.name }}</option>{% endfor %}</select></td>
+<td><input name="new_{{ s }}" type="text" maxlength="100" placeholder="Ad soyad" aria-label="Stüdyo {{ s }} için yeni hoca"></td></tr>
+{% endfor %}</tbody></table></div>
+<p class="small">Yeni hoca adı yazarsanız seçim yerine o kullanılır; aynı adda hesap varsa ona bağlanır.{% if not demo %} Yeni hesapların parolaları bir kez gösterilir.{% endif %} Koordinatör, kendi stüdyosunda hakem olamaz; bağımsız (Dış) görüşleri varsa onları kilitleyene kadar o stüdyonun puanlarını göremez.</p>
+<button class="clay">Kaydet</button>
+</form>
+{% endblock %}

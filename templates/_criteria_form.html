@@ -1,0 +1,10 @@
+{# Ortak puanlama formu. Değişkenler: crit, fid (form id); isteğe bağlı: prefix (alan adı öneki, ör. g7_), optional (zorunlu değil) #}
+{% set pfx = prefix|default('') %}
+{% for i in range(crit.labels|length) %}
+<div class="crit">
+<div class="name">{{ crit.labels[i] }}{% if i in crit.critical %} <span title="Kritik ölçüt" style="color:var(--clay)">*</span>{% endif %} <span class="small">%{{ crit.weights[i] }}</span>{% if crit.desc[i] and not pfx %}<small>{{ crit.desc[i] }}</small>{% endif %}</div>
+<fieldset class="levels" aria-label="{{ crit.labels[i] }}">
+{% for v in range(5) %}<label title="{{ LEVEL_NAMES[v] }}"><input type="radio" name="{{ pfx }}k{{ i }}" value="{{ v }}" form="{{ fid }}" data-member="{{ pfx }}" data-w="{{ crit.weights[i] }}" data-crit="{{ 1 if i in crit.critical else 0 }}"{% if not optional|default(false) %} required{% endif %}><span>{{ v }}</span></label>{% endfor %}
+</fieldset>
+</div>
+{% endfor %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}{% block title %}Dosyalar ve MiAK · Stüdyo {{ c.studio }}{% endblock %}
+{% macro unit_name(u) %}{% if '+' in u %}Ortak birim {{ u }}{% else %}Grup {{ u }}{% endif %}{% endmacro %}
+{% macro file_list(items, editable) %}
+{% if items %}<ul style="list-style:none;padding:0;margin:0">
+{% for f in items %}<li class="row" style="justify-content:space-between;border-top:1px solid #EEEBE3;padding:8px 0">
+<div style="min-width:0"><a href="{{ url_for('file_get', fid=f.id) }}" target="_blank" rel="noopener">{{ f.title or f.filename }}</a>
+{% if f.title %}<span class="small"> · {{ f.filename }}</span>{% endif %}<br>
+<span class="small">{{ size(f.size) }} · {{ f.uploader or '–' }}{% if f.group_code %} (Grup {{ f.group_code }}){% endif %} · {{ f.uploaded_at[:16] }}</span></div>
+<div class="row"><a class="btn ghost small" href="{{ url_for('file_get', fid=f.id, indir=1) }}">İndir</a>
+{% if editable and not c.closed %}<form method="post" action="{{ url_for('file_delete', fid=f.id) }}" onsubmit="return confirm('Dosya silinsin mi?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost small">Sil</button></form>{% endif %}</div>
+</li>{% endfor %}</ul>
+{% else %}<p class="small" style="margin:0">Henüz dosya yok.</p>{% endif %}
+{% endmacro %}
+{% macro upload(u, cat, eid=None) %}
+{% if not c.closed %}<form method="post" action="{{ url_for('files_upload', cid=c.id) }}" enctype="multipart/form-data" class="row" style="margin-top:10px">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="unit" value="{{ u }}"><input type="hidden" name="category" value="{{ cat }}">{% if eid %}<input type="hidden" name="eid" value="{{ eid }}">{% endif %}
+{% if not eid %}<input name="title" type="text" placeholder="Başlık (isteğe bağlı)" aria-label="Başlık" style="flex:1 1 200px">{% endif %}
+<input name="file" type="file" multiple required aria-label="Dosya seçin" style="flex:2 1 220px">
+<button class="small clay">Yükle</button></form>{% endif %}
+{% endmacro %}
+{% block body %}
+<div class="small">{{ c.term }}</div>
+<div class="row" style="justify-content:space-between">
+<h1>Stüdyo {{ c.studio }} · dosyalar ve MiAK arşivi</h1>
+{% if manager %}<a class="btn clay" href="{{ url_for('miak_zip', cid=c.id) }}">MiAK arşivini indir (ZIP)</a>{% endif %}
+</div>
+<p class="lead">Her grubun hocası kendi stüdyo kaynaklarını ve süreç dosyalarını buraya yükler. Ortak yürüyen gruplar tek birim sayılır: birimdeki gruplardan birinin yüklediği dosya hepsi için geçerlidir. Her birimden üç MiAK örnek projesi (Yüksek, Orta, Sınırda geçer) notlardan otomatik seçilir; yalnızca dosyalarını yüklemeniz gerekir. En çok {{ max_mb }} MB · {{ allowed|join(', ') }}</p>
+{% if c.closed %}<div class="flash">Bu dönem kapatıldı. Dosyalar yalnızca görüntülenebilir.</div>{% endif %}
+
+{% for u in order %}
+{% set editable = manager or (u == my_unit) %}
+<section class="card" id="u-{{ u }}">
+<div class="row" style="justify-content:space-between">
+<h2 style="margin:0">{{ unit_name(u) }}{% if u == my_unit %} <span class="chip Tamam">sizin biriminiz</span>{% endif %}</h2>
+<span class="small">{% for gr in us[u] %}Grup {{ gr.code }}{{ ', ' if not loop.last }}{% endfor %}</span>
+</div>
+
+<h3 style="margin-top:18px" id="{{ 'miak' if u == my_unit }}">MiAK örnek projeleri</h3>
+{% set picks = sel.get(u, []) %}
+{% if not picks %}<p class="small">Final notları kesinleşince üç proje burada otomatik belirir.</p>{% else %}<p class="small">Geçen projeler arasından: Yüksek (en yüksek not), Orta (ortanca), Sınırda geçer (geçenler içinde en düşük not; MiAK EK 3 "geçer" örneği). Geçen proje yoksa yalnızca Yüksek ve Orta seçilir. Aynı proje iki düzeye denk gelirse bir kez seçilir.</p>{% endif %}
+<div class="grid" style="margin-top:8px">
+{% for p in picks %}{% set it = p.item %}{% set e = it.e %}{% set fl = miak_files.get(e.id, []) %}
+<div class="review" id="e{{ e.id }}" style="margin:0">
+<div class="row" style="justify-content:space-between"><b>{{ p.level }}</b>{% if fl %}<span class="chip Tamam">{{ fl|length }} dosya</span>{% else %}<span class="chip Hakemde">dosya bekleniyor</span>{% endif %}</div>
+<div style="margin:6px 0">{{ e.student_name or e.label }} <span class="small">· {{ e.number }} · Grup {{ e.group_code }}</span></div>
+<div class="small">Vize {{ '–' if it.vize is none else it.vize }} · Final {{ it.final }} · Dönem notu {{ '–' if it.term is none else it.term }}</div>
+<div style="margin-top:8px">{{ file_list(fl, editable) }}</div>
+{% if editable %}{{ upload(u, 'miak', e.id) }}{% endif %}
+</div>
+{% endfor %}
+</div>
+
+{% for cat in ['kaynak', 'surec'] %}
+<h3 style="margin-top:22px" id="{{ cat if u == my_unit }}">{{ CATS[cat] }}</h3>
+{{ file_list(by.get((u, cat), []), editable) }}
+{% if editable %}{{ upload(u, cat) }}{% endif %}
+{% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

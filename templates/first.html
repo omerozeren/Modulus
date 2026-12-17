@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}İlk kurulum{% endblock %}
+{% block body %}
+<div class="login card">
+<h1>Sistem yöneticisi hesabını oluşturun</h1>
+<p class="lead">Sistemi ilk kuran kişi sistem yöneticisi olur ve bütün yetkiler ondadır: stüdyo koordinatörlerini (I–VIII) tanımlar, hesapları yönetir, yedek alır, bütün stüdyoları ve MiAK program raporunu görür.</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="field"><label for="name">Ad soyad</label><input id="name" name="name" type="text" required></div>
+<div class="field"><label for="username">Kullanıcı adı</label><input id="username" name="username" type="text" autocapitalize="none" required></div>
+<div class="field"><label for="password">Parola <span class="help">en az 12 karakter</span></label><input id="password" name="password" type="password" minlength="12" autocomplete="new-password" required></div>
+<div class="field"><label for="again">Parola tekrarı</label><input id="again" name="again" type="password" minlength="12" autocomplete="new-password" required></div>
+<button class="clay" style="width:100%">Hesabı oluştur</button>
+</form></div>
+{% endblock %}

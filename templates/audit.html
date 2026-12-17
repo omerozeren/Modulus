@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}İşlem kayıtları{% endblock %}
+{% block body %}
+<h1>İşlem kayıtları</h1>
+<p class="lead">Son 500 işlem. Görüşler, kararlar, vize girişleri, ayar değişiklikleri ve yedekler burada iz bırakır.</p>
+<div class="tablebox"><table><thead><tr><th>Zaman (UTC)</th><th>Kişi</th><th>İşlem</th><th>Ayrıntı</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="small">{{ r.at }}</td><td>{{ r.name or '–' }}</td><td>{{ r.action }}</td><td class="small">{{ r.detail }}</td></tr>{% else %}<tr><td colspan="4">Kayıt yok.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

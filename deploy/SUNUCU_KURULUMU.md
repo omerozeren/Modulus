@@ -1,0 +1,41 @@
+# MODULUS · sunucu kurulumu (Bilgi İşlem için)
+
+Bu kurulumdan sonra bütün hocalar tek bir adresten (örneğin `https://juri.mimarlik.ktun.edu.tr`) bilgisayar, tablet ya da telefonla girer. Hiçbir hocanın bilgisayarına kurulum yapılmaz.
+
+## Gereksinimler
+
+- Linux sunucu ya da sanal makine. 1 çekirdek ve 1 GB bellek yeterlidir. Disk için en az 50 GB önerilir, çünkü paftalar ve süreç dosyaları sunucuda saklanır.
+- Python 3.10 veya üstü. Ek paket gerekmez; kütüphaneler `vendor/` klasöründedir.
+- Kurum alan adı altında bir alt alan adı ve SSL sertifikası.
+- Veriler tek bir SQLite dosyasında tutulur ve kurum sunucusunda, Türkiye'de kalır (KVKK).
+
+## Adımlar
+
+```sh
+sudo useradd -r -s /usr/sbin/nologin modulus
+sudo mkdir -p /opt/modulus /var/lib/modulus && sudo chown modulus: /var/lib/modulus
+sudo cp -r MODULUS/* /opt/modulus/
+sudo cp /opt/modulus/deploy/modulus.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now modulus
+sudo cat /var/lib/modulus/KURULUM_KODU.txt        # ilk koordinatör hesabı için tek kullanımlık kod
+```
+
+**nginx:** `deploy/nginx-modulus.conf` dosyasını alan adı ve sertifika yollarına göre düzenleyip etkinleştirin. Uygulama yalnızca `127.0.0.1:8071` adresini dinler; dışarıya yalnızca HTTPS açılır.
+
+**Yedek:** `deploy/yedekle.sh` dosyasını günlük bir cron görevine ekleyin. Betik veritabanını ve yüklenen dosyaları yedekler; yedekler 60 gün saklanır. Koordinatör ekrandaki "Yedek indir" ile de anlık yedek alabilir.
+
+**Sağlık kontrolü:** `https://<adres>/saglik` adresi `{"durum": "çalışıyor"}` döndürür.
+
+**Güncelleme:** `/opt/modulus` altındaki dosyaları yeni sürümle değiştirip `sudo systemctl restart modulus` çalıştırın. Veritabanı şeması kendiliğinden güncellenir, veri kaybolmaz.
+
+## Güvenlik notları
+
+- **Parolalar:** PBKDF2-SHA256 ile (600.000 tur) saklanır. Hatalı girişler sınırlanır: aynı IP adresinden 5 dakikada en çok 10 deneme yapılabilir.
+- **Oturum ve istek güvenliği:** Formlarda CSRF koruması vardır. Oturum çerezi HttpOnly ve SameSite ayarlıdır; `MODULUS_HTTPS=1` ile yalnızca HTTPS üzerinden gönderilir.
+- **İlk kurulum:** Yalnızca sunucu dosyasındaki tek kullanımlık kodla yapılabilir.
+- **Kayıt:** Her görüş, karar, vize girişi ve ayar değişikliği işlem kaydına yazılır.
+- **Dışarıya veri yok:** Uygulama dış bir servise veri göndermez. Classroom'a yalnızca hocanın tarayıcısındaki bağlantıyla gidilir.
+
+## Kurumsal giriş (isteğe bağlı, sonraki sürüm)
+
+Hocaların üniversite hesabıyla girmesi istenirse, LDAP ya da kurumun kimlik doğrulama sistemi (SAML veya OpenID Connect) bağlanabilir. Bunun için Bilgi İşlem'in bağlantı bilgilerini paylaşması gerekir.

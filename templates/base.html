@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16181D">
+<title>{% block title %}MODULUS{% endblock %} · MODULUS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+</head>
+<body>
+{% if demo %}<div class="demo">Deneme kipi · örnek veriler · parola sorulmaz. Gerçek öğrenci bilgisi girmeyin.</div>{% endif %}
+<header class="top"><div class="in">
+<a class="brand" href="{{ url_for('home') }}"><svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true"><circle cx="6" cy="15" r="4" fill="none" stroke="#F4F2EC" stroke-width="2"/><circle cx="15" cy="15" r="5" fill="#E8865A"/><circle cx="24" cy="15" r="4" fill="none" stroke="#F4F2EC" stroke-width="2"/></svg>MODULUS</a>
+{% if user %}<nav aria-label="Ana menü">
+<a href="{{ url_for('home') }}">Stüdyolar</a>
+{% if is_sys or my_studios %}<a href="{{ url_for('student') }}">Öğrenci geçmişi</a>{% endif %}
+{% if is_sys %}<a href="{{ url_for('miak_report') }}">MiAK raporu</a><a href="{{ url_for('coordinators_page') }}">Koordinatörler</a><a href="{{ url_for('accounts') }}">Hesaplar</a><a href="{{ url_for('audit') }}">Kayıtlar</a><a href="{{ url_for('backup') }}">Yedek indir</a>{% endif %}
+<a href="{{ url_for('change_password') }}">{{ user.name }}</a>
+<form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost small">Çıkış</button></form>
+</nav>{% endif %}
+</div></header>
+<main>
+{% for m in get_flashed_messages() %}<div class="flash" role="status">{{ m }}</div>{% endfor %}
+{% block body %}{% endblock %}
+</main>
+</body>
+</html>
