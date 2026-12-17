@@ -5,6 +5,12 @@ services:
       dockerfile: deploy/Dockerfile
     ports:
       - "${MODULUS_PORT:-8071}:8071"
+    environment:
+      # Doğrudan http://IP:8071 ile erişiliyor (önünde HTTPS/nginx yok).
+      # HTTPS=1 iken oturum çerezi yalnızca HTTPS'te gönderilir ve giriş "Oturum süresi doldu" hatası verir.
+      # Önüne HTTPS'li nginx konursa ikisini de 1 yapın.
+      MODULUS_HTTPS: "${MODULUS_HTTPS:-0}"
+      MODULUS_PROXY: "${MODULUS_PROXY:-0}"
     volumes:
       - data:/data
     restart: unless-stopped
