@@ -1,0 +1,12 @@
+**
+!app.py
+!modulus/
+!modulus/**
+!static/
+!static/**
+!templates/
+!templates/**
+!vendor/
+!vendor/**
+**/__pycache__/
+**/*.pyc
