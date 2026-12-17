@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: deploy/Dockerfile
     ports:
-      - "127.0.0.1:${MODULUS_PORT:-8071}:8071"
+      - "${MODULUS_PORT:-8071}:8071"
     volumes:
       - data:/data
     restart: unless-stopped
