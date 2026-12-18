@@ -1,0 +1,110 @@
+# MODULUS v0.6 · Kısa kullanım kılavuzu
+
+Hocalar ve koordinatörler için. Sistem yöneticisinin işleri ayrı kılavuzdadır (YONETICI_KILAVUZU.md).
+
+## Listeleri Excel'den aktarma (bütün ekranlarda aynı)
+
+Öğrenci, yürütücü, koordinatör ve hakem listelerinde özel biçim (noktalı virgül, virgül, `<e-posta>`) gerekmez. Dört adım:
+
+1. Excel'i (OBS listesi, Numbers ya da Google E-Tablolar da olur) açın.
+2. Gerekli hücreleri seçip kopyalayın (Ctrl+C / Mac'te ⌘+C). Başlık satırı, "Sıra No" sütunu ya da ayrı "Adı" / "Soyadı" sütunları sorun değildir.
+3. MODULUS'taki tabloya tıklayıp yapıştırın (Ctrl+V / ⌘+V) ya da "Excel dosyası yükle" ile .xlsx / .csv seçin.
+4. Kontrol edip kaydedin.
+
+MODULUS başlık satırını tanır, sütunları eşleştirir (yanlışsa tablonun üstündeki seçimden düzeltin; tablo hemen güncellenir), ad ve soyadı birleştirir, boş satırları atar, numaralardaki baştaki sıfırları korur. Eksik zorunlu hücre, geçersiz numara/e-posta ve listede iki kez geçen kayıt kırmızıyla işaretlenir. Hücreleri tek tek düzeltebilir, "Satır ekle" ile elle yazabilir, satır silebilirsiniz; Enter alt satıra geçer. "Kontrol et" hiçbir şeyi kaydetmeden her satırın sonucunu gösterir (yeni, kayıtlı, hata). Kayıtta hatalı bir satır diğerlerini engellemez: hatasız satırlar kaydedilir, kaydedilemeyenler girildiği hâliyle tabloda kalır. Kayıtlı kayıtlar ve girilmiş notlar korunur; adı ya da e-postası eksik kişi sonradan tamamlanabilir.
+
+## Giriş ve roller
+
+Giriş sayfasında kullanıcı adı ve parolanızla birlikte **giriş türünü** seçersiniz: Yönetici, Genel koordinatör, Stüdyo N koordinatörü, Yürütücü ya da Hakem. Birden fazla göreviniz varsa giriş yaptıktan sonra üst menüden parola sormadan tür değiştirebilirsiniz. Ana sayfanın üstünde her görevinizde kaç işin beklediği yazar.
+
+| Rol | Ne yapar |
+|---|---|
+| Sistem yöneticisi (1 kişi) | Bütün hesap türlerini açar; hesap kapatma, parola sıfırlama, kimlik tamamlama ve yedek yalnızca ondadır. Kapanmış dönemi yeniden açar. |
+| Genel koordinatör (1 kişi) | Sekiz stüdyoyu izler ve raporlar (Genel bakış, öğrenci geçmişi, MiAK raporu). Yürütücü ve hakem hesabı açar. Not girmez, stüdyo ayarı değiştirmez, hakem olamaz. |
+| Stüdyo koordinatörü (her stüdyoya 1) | Kendi stüdyosunun dönemini kurar, görevleri atar, bağımsız jüri dağıtımını yapar, dönemi kapatır. Yürütücü ve hakem hesabı açar; hesap kapatamaz, parola sıfırlayamaz. |
+| Yürütücü | Kendi grubunun vize notlarını ve fiziksel jüri notunu girer; kendisine atanan projelere bağımsız jüri görüşü verir; grubunun öğrenci listesini Excel'den aktarır. |
+| Hakem | Yalnızca kendisine atanan projelerde önce kör görüş, sonra gerekçeli nihai not verir. |
+
+Hesap açmak göreve atamak değildir. Hesap **Hesaplar** sayfasında açılır (kimlik: kurumsal e-posta ya da personel numarası; ad soyad kimlik sayılmaz). Dönemlik görevler (gruba yürütücü, bağımsız jüri havuzu, hakem) stüdyo sayfasında atanır.
+
+## Yeni dönemlerde not nasıl hesaplanır?
+
+1. **Ölçüt puanı:** Her görüş 7 ölçütü 0–4 düzeyle işaretler. Puan = Σ (ağırlık × düzey) / 4. Ara değer yuvarlanmaz.
+2. **Fiziksel jüri notu** = yürütücü ekip puanı ile o projeye puan veren her konuğun puanının **eşit ortalaması**. Konuk yoksa yürütücü ekip puanıdır. Örnek: yürütücü 70, konuklar 80 ve 75 → 75.
+3. **Final** = fiziksel jüri × 0,50 + bağımsız jüri 1 × 0,25 + bağımsız jüri 2 × 0,25. Örnek: 75, 60, 70 → 70. Örnek: 80, 60, 60 → 70 (eski kuralla 66,7 olurdu).
+4. **Vize** = iki vize jürisinin ortalaması. **Dönem notu** = vize × %40 + final × %60 (varsayılan; puanlama başlamadan değiştirilebilir).
+5. İki bağımsız jüri tamamlanmadan final kesinleşmez. Eksik görüş sıfır sayılmaz.
+6. **Yuvarlama:** Gösterilen ve kaydedilen sonuç notları tek ondalığa, **yarım yukarı** yuvarlanır (81,25 → 81,3; 64,45 → 64,5). Ekrandaki canlı önizleme de aynı kuralı kullanır, kilitledikten sonra sayı değişmez. Dönem notu, ekranda görülen (yuvarlanmış) vize ve final notlarından hesaplanır; böylece herkes çıktıdaki sayılardan aynı sonuca ulaşır.
+
+Eski (v0.4) dönemler kendi kurallarıyla korunur: final üç görüşün eşit ortalamasıdır; kesinleşmiş notlar yeniden hesaplanmaz. Stüdyo sayfasının başında hangi kuralın geçerli olduğu yazar.
+
+## Proje ne zaman hakeme gider
+
+- Görüşlere göre dönem notu geçme sınırının ya da final barajının iki yanında kalıyorsa,
+- üç ana görüş de bir kritik ölçütü 2'nin altında bulduysa (not ne olursa olsun),
+- proje geçtiği hâlde herhangi bir görüş kritik ölçütü 2'nin altında bulduysa,
+- en yüksek ve en düşük görüş arasındaki fark **hakeme gönderme puan farkına** (yeni dönemlerde varsayılan 15) ulaştıysa,
+- koordinatör gerekçe yazarak incelemeye aldıysa.
+
+Sistem hiçbir projeye otomatik "kaldı" kararı vermez ve hakeme formülle not önermez.
+
+## Yürütücü
+
+Stüdyo sayfasındaki sekmeler ayrı çalışma alanlarıdır: **Vize · Konuk jüri · Final · Bağımsız görevlerim · Grubumun sonuçları**. Vize toplu tablodur; diğer sekmelerde ekranda her zaman tek öğrencinin formu açıktır. Listeyi numarayla arayabilir, "Bekliyor / Taslak / Tamamlandı" durumuna göre süzebilirsiniz.
+
+1. **Vize:** Tabloda numara, ad, 1. vize, 2. vize, vize ortalaması ve devam durumu vardır; üstte değerlendirmedeki ve dönem devamsızı öğrenci sayısı görünür.
+   - **"Vizeye katılmadı"** her vize için ayrıdır. Öğrenciyi devamsız yapmaz ve 0 puan üretmez. Eksik not "Not bekleniyor" olarak görünür; tek not ortalama yerine kullanılmaz. Mazeret ya da telafi sonrası not girilebilir.
+   - **"Dönem devamsızı işaretle"** öğrenciyi puanlama, bekleyen görevler ve başarı hesaplarından çıkarır. Onay penceresinde ad, numara ve etkisi yazar. Notlar silinmez; geri alınınca korunur ve eksik görevler yeniden oluşur. Devam düğmesine basmak, yazdığınız ama kaydetmediğiniz vize notlarını da kaydeder.
+   - Yalnızca değiştirdiğiniz alanlar kaydedilir; ortak yürütücünün siz ekranı açtıktan sonra değiştirdiği alan ezilmez.
+   - Kapalı dönemde ekran yalnızca görüntülemedir.
+   - Öğrenci listesi aynı sayfadaki tablodadır (Excel'den yapıştırma).
+2. **Konuk jüri:** Konukları ekleyip çıkarabilirsiniz; konuklara hesap açılmaz. Konuk varken üye bölümü kapanır, "Üyeleri düzenle" ile açılır.
+   - Ekranda yalnızca konuk sütunları vardır; yürütücü notu ve fiziksel jüri ortalaması burada görünmez.
+   - Her konuk için ya bütün ölçütleri işaretleyin ya da **"Bu projeye katılmadı"** seçin. Katılmayan konuk ortalamaya girmez. Hücre durumları birbirinden ayrılır: "Girilmedi", "Taslak", "Kaydedildi", "Katılmadı".
+   - **"Konuk girişini temizle"** tek konuğun girişini boşaltır.
+   - Eksik ölçüt ya da eksik gerekçe varsa yalnızca o alan işaretlenir; diğer seçimler kaybolmaz.
+   - **"Onayla ve sonraki öğrenciye geç"** yalnızca bu öğrencinin konuk kayıtlarını ekip kaydına dönüştürür. Yürütücü notu gerekmez ve fiziksel jüri bu adımda kilitlenmez.
+3. **Final (kendi grubunuz):** Yürütücü ekip notunu siz girersiniz. Konuk notları, Konuk jüri sekmesinden salt okunur gelir; yeniden girilmez. "Düzelt" bağlantısı aynı öğrencinin konuk ekranını açar ve taslağınız korunur.
+   - Fiziksel jüri notu, yürütücü ve puan veren konukların eşit ortalamasıdır. Örnek: 70 / 77,5 / 80 → 75,8. Bu, nihai final notu değildir.
+   - Ortak yürütücüler tek bir ekip notu girer.
+   - Kilitleme onayında öğrenci adı, numarası, üye sayısı ve fiziksel jüri notu yazar.
+   - Kaydı bekleyen bir konuk varsa kilitlenmez ve konuğun adı gösterilir. Yürütücü ve konuk notları birlikte kilitlenir.
+4. **Bağımsız görevlerim:** Yalnızca size atanan projeler ve kendi görüşünüz görünür: tek öğrenci, tek puan sütunu. Fiziksel jüri notunu ve diğer görüşleri görmezsiniz.
+5. **Grubumun sonuçları:** Vize, fiziksel jüri ve süreç durumu görünür. Final ve dönem notu kesinleşince görünür. Bağımsız jüri hocalarının tek tek puanları, düzeyleri, gerekçeleri ve kimlikleri hiçbir yürütücü ekranına, veri yanıtına ya da indirilen dosyaya gönderilmez.
+6. **Taslaklar:** Her işaretleme kendiliğinden kişisel taslak olarak kaydedilir.
+   - Taslak, kullanıcı + görev + dönem + stüdyo + öğrenci (+ konuk) için ayrıdır. Aynı bilgisayarda başka hesapla girildiğinde önceki kullanıcının onaylanmamış seçimleri görünmez.
+   - "Cihazda bekliyor": bağlantı yok, seçim yalnızca bu cihazda. "Kaydedildi hh:mm": sunucu kaydı aldı.
+   - Bağlantı gelince bekleyen taslak gönderilir. Kayıt bu arada başka bir yürütücü tarafından değiştirilmiş ya da kilitlenmişse taslak uygulanmaz; "Güncel kaydı yükle" bağlantısı çıkar.
+   - Bağlantı yokken onay gönderilmez. Sayfa kapanıp yeniden açılınca taslak geri gelir.
+   - Kilitlenen görüş değiştirilemez; düzeltme gerekirse koordinatör gerekçeyle yeniden açar (konuk kayıtları da geri gelir).
+
+## Stüdyo koordinatörü
+
+1. **Yeni stüdyo kur:** Dönem, stüdyo, kurallar (geçme sınırı, vize ağırlığı, final barajı, hakeme gönderme puan farkı), gruplar ve öğrenciler. Tek grup ve tek yürütücü olabilir; bir grupta birden fazla yürütücü olabilir. Gruplar ve yürütücüler bir tabloya (Grup | Ad soyad | Kurumsal e-posta), öğrenciler isteğe bağlı ikinci tabloya (Öğrenci numarası | Ad soyad | Grup) yapıştırılır. Bir gruba birden çok yürütücü için alt satırların grup hücresi boş bırakılabilir. Öğrenci tablosu boş kalabilir; yürütücüler kendi listelerini sonra ekler. Hatalı hücre varken stüdyo kurulmaz, girilenler kaybolmaz.
+2. **Bağımsız jüri dağıtımı (stüdyo sayfası, "Bağımsız jüri dağıtımı"):** Gerekirse başka stüdyolardan hocaları bir kez havuza ekleyin. Ön izleme her hocanın yükünü ve atanamayan görev sayısını nedeniyle gösterir; onaylayınca dağıtılır. Öncelik: iki farklı dış gruptan birer yürütücü → diğer gruptan iki yürütücü → havuzdan başka stüdyo hocası. Aynı hoca bir öğrenciye iki kez, kendi ekibine hiç atanmaz; ortak yürüyen gruplar tek birim sayılır; kapalı hesaplar ve devamsızlar dışarıda kalır; kilitli görevler yeniden dağıtılmaz.
+3. **Görevliler:** Gruba yürütücü eklemek için kayıtlı hesabı aranabilir listeden seçin ya da her grubun yürütücü tablosuna Ad soyad ve Kurumsal e-posta yapıştırın. E-postası kayıtlı kişi yeni hesap açılmadan atanır; olmayan için hesap açılır ve parolası bir kez gösterilir. Ortak yürüyen gruplar "Ayarlar" altındaki açılır listelerden seçilir. Hakem listesi de buradadır. Hakemde bekleyen her proje uygun hakemler arasında yük dengelenerek tek hakeme atanır; uygun hakem yoksa sayfa uyarır.
+4. **Hakeme gönder:** Öğrenci satırında gerekçe yazarak.
+5. **Kilitli görüşü düzeltmeye açma:** Öğrenci satırında "Diğer → Düzeltmeye aç", zorunlu gerekçeyle. Eski not, gerekçe, açan, zaman saklanır; değerlendirici yeni notu girince o da kaydedilir. Koordinatör notu kendisi değiştiremez.
+6. **Ayarlar ve ölçütler:** Geçme sınırı, ağırlıklar, baraj, fark eşiği, ölçütler, düzey açıklamaları ve kanıtlar puanlama başlayana kadar düzenlenebilir; sonra kilitlenir.
+7. **Dönemi kapat:** Eksik vize, kilitlenmemiş görüş, atanmamış bağımsız jüri ya da bekleyen hakem kararı varsa dönem kapanmaz; bütün eksikler tek listede gösterilir (devamsızlar hariç).
+8. **MiAK:** Yeterlilik tablosunda hedefin altında kalan yeterlilik için kısa bir iyileştirme notu yazılabilir; not aynı stüdyonun sonraki döneminde gösterilir. Zorunlu ek form yoktur.
+
+Kendi stüdyonuzda size atanmış bir bağımsız jüri göreviniz varsa, onu kilitleyene kadar stüdyonun puanları ve raporları size gizlidir.
+
+## Hakem
+
+Hakem girişinde size atanan projeler listelenir. Önce diğer puanları görmeden kör görüşünüzü kilitlersiniz. Ardından üç ana görüş, **hakem öncesi jüri notu** (ağırlıklı) ve sizin görüşünüz ayrı ayrı gösterilir; nihai notu ve gerekçesini kendiniz yazarsınız.
+
+## Genel koordinatör
+
+"Genel bakış" sekiz stüdyonun dönemlerini yan yana gösterir: öğrenci, kesinleşen, hakemde, hakem kararı, geçen, final ortalaması, görüş farkı ortalaması, eşik üstü fark, kritik eksik, atanmamış bağımsız jüri. Altında son hakem kararları vardır. Öğrenci gelişimi "Öğrenci geçmişi"nde, yeterlilikler ve iyileştirme notları "MiAK raporu" ve stüdyo sayfalarındadır. Grup ortalamaları otomatik eşitlenmez.
+
+## Mükerrer hesaplar
+
+- **Koordinatör:**
+  - Grup yürütücülerini yazarken kayıtlı hocayı ad hücresinde listeden seçin.
+  - Listede yoksa kurumsal e-postasını yazın. E-posta sütununa kayıtlı bir kullanıcı adı da yazılabilir.
+  - Yazdığınız ad kayıtlı bir hesaba benziyorsa satır durur. Aynı kişi için kayıtlı kullanıcı adını, farklı kişi için kurumsal e-postasını yazın.
+  - Yürütücü listesinde "giriş yok" görünen hesap hiç kullanılmamıştır; hoca başka bir hesapla giriyor olabilir.
+- **Hoca:** Ana sayfada "Hesabınıza bağlı stüdyo yok" görüyorsanız kullanıcı adınızı koordinatörünüze iletin.
+- **Sistem yöneticisi:** Hesaplar → "Olası mükerrer hesaplar" bölümünde asıl hesabı (hocanın girdiği hesap) seçin, "Ön izle" ile neyin taşınacağını görün, sonra onaylayın. Fazla hesap kapatılır, puanlar ve kilitler değişmez. Listede çıkmayan iki hesap için alttaki "Listede olmayan iki hesabı birleştir" bölümünü kullanın.

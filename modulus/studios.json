@@ -1,6 +1,15 @@
 {
   "I": {
     "topic": "Mekân ve kavram",
+    "minimum": "Bir çevre gözleminden yola çıkan soyut bir fikri insan ölçeğinde, açık, yarı açık ve kapalı mekânlardan oluşan ölçekli bir bütüne dönüştürür; eskiz, diyagram ve maketle anlaşılır biçimde sunar.",
+    "aim": "Mimari düşünmenin temeli olan gözlem, soyutlama ve mekân kurma becerisini kazandırmak; öğrencinin bir fikri insan ölçeğinde mekâna dönüştürmesini ve bunu el çizimi ve maketle aktarmasını sağlamak.",
+    "outcomes": [
+      "Bir çevreyi gözlemleyip insan gereksinimlerini ve izlenimlerini eskiz ve notlarla kaydeder.",
+      "Gözlemden soyut bir fikir çıkarır ve bu fikri birden fazla biçim/mekân denemesiyle sınar.",
+      "Açık, yarı açık ve kapalı mekânlardan oluşan, insan ölçeği gözetilmiş ölçekli bir bütün kurar.",
+      "Yüzey, taşıyıcı ve malzemenin mekân algısına etkisini basit örneklerle açıklar.",
+      "Tasarım fikrini eskiz, diyagram ve maketle başkalarının anlayacağı biçimde sunar."
+    ],
     "labels": [
       "Gözlem",
       "Fikir",
@@ -55,10 +64,80 @@
       [
         "I.2"
       ]
+    ],
+    "rubric": [
+      [
+        "Çevre gözlemine ya da kullanıcı gereksinimine ilişkin kanıt yok.",
+        "Gözlem yüzeysel ve dağınık; tasarımla bağı kurulmamış.",
+        "Basit çevre gözlemini ve insan gereksinimini tasarımla ilişkilendirir.",
+        "Gözlemleri çizim ve notlarla belgeler, birkaç tasarım kararına açıkça yansıtır.",
+        "Çok yönlü, özgün gözlemlerden tasarımın çıkış noktasını üretir ve kararlarda tutarlı sürdürür."
+      ],
+      [
+        "Tasarım fikri ya da biçim/mekân denemesi yok.",
+        "Fikir belirsiz; tek ve gelişmemiş bir denemeyle sınırlı.",
+        "Soyut bir fikri alternatif biçim/mekân denemeleriyle gösterir.",
+        "Alternatif denemeleri karşılaştırır, seçtiği çözümü fikirle gerekçelendirir.",
+        "Güçlü, özgün bir fikri tutarlı bir denemeler dizisiyle mekâna dönüştürür."
+      ],
+      [
+        "İnsan ölçeği ve eylem–mekân ilişkisi ele alınmamış.",
+        "Ölçek hataları var; eylemlerle mekân arasında ilişki kurulamamış.",
+        "İnsan ölçeği, eylem ve mekânsal hiyerarşiyi gözetir.",
+        "Mekânları eylemlere göre boyutlandırır, hiyerarşiyi açıkça kurar.",
+        "Eylem, ölçek ve hiyerarşiyi zengin, deneyime dayalı bir mekân kurgusuna dönüştürür."
+      ],
+      [
+        "Ölçekli bir mekânsal kurgu yok.",
+        "Açık, yarı açık ve kapalı mekânlar kopuk; ölçek tutarsız.",
+        "Açık, yarı açık ve kapalı mekânları ölçekli bir bütün olarak kurar.",
+        "Mekânlar arası geçişleri ve eşikleri bilinçli tasarlar.",
+        "Mekânsal dizi, geçiş ve eşiklerle özgün, bütünlüklü bir mekân deneyimi kurar."
+      ],
+      [
+        "Yüzey, taşıyıcı ya da malzemeye ilişkin karar yok.",
+        "Malzeme ve taşıyıcı öğeler rastgele; mekânla ilişkisi açıklanmamış.",
+        "Yüzey ve taşıyıcı öğelerin mekân kurmadaki rolünü açıklar.",
+        "Malzeme ve taşıyıcıyı maket ve çizimde mekânı tanımlamak için bilinçli kullanır.",
+        "Malzeme, doku ve taşıyıcıyı mekânsal fikrin ayrılmaz parçası olarak işler."
+      ],
+      [
+        "Doğal çevre, insan ölçeği ve erişim gözetilmemiş.",
+        "Çevreye ve erişime yönelik kararlar eksik ya da çelişkili.",
+        "Doğal çevre, insan ölçeği ve temel erişim gereksinimlerine duyarlıdır.",
+        "Güneş, rüzgâr, bitki örtüsü gibi verileri ve erişimi tasarımda gerekçelendirir.",
+        "Çevresel veriler ve kapsayıcı erişimden tasarımı zenginleştiren kararlar üretir."
+      ],
+      [
+        "Eskiz, diyagram ya da maket sunulmamış.",
+        "Anlatım araçları yetersiz; mekânsal fikir okunamıyor.",
+        "Eskiz, diyagram ve maketle mekânsal fikri anlaşılır aktarır.",
+        "Farklı anlatım araçlarını özenli ve tutarlı kullanır; süreç izlenebilir.",
+        "Anlatım etkileyici ve özgündür; süreci bütünüyle görünür kılar."
+      ]
+    ],
+    "evidence": [
+      "Gözlem defteri/eskiz sayfaları; gözlemden tasarım kararına giden en az bir diyagram.",
+      "En az üç alternatif biçim ya da mekân denemesi (eskiz maketi veya diyagram) ve seçimin kısa gerekçesi.",
+      "İnsan figürlü ölçekli kesit ya da maket; eylemlere göre düzenlenmiş mekân hiyerarşisi diyagramı.",
+      "Açık, yarı açık ve kapalı mekânları birlikte gösteren ölçekli maket ve plan/kesit.",
+      "Malzeme/yüzey denemesi (örnek pafta ya da maket parçası) ve mekâna etkisini anlatan not.",
+      "Güneş, rüzgâr, bitki ve erişim yolunu gösteren basit vaziyet eskizi.",
+      "Son sunum paftası: eskiz, diyagram ve maket fotoğraflarının tutarlı dizisi."
     ]
   },
   "II": {
     "topic": "Temel konut",
+    "minimum": "Yer ve kullanıcı verilerine dayanan, temel konut eylemlerini, girişi ve dolaşımı çözen; plan, kesit ve kütlesi tutarlı, gün ışığını ve temel erişimi gözeten tek bir konut tasarlar.",
+    "aim": "Konut ölçeğinde yer, kullanıcı ve yaşam eylemleri arasındaki ilişkiyi kurmayı öğretmek; plan, kesit ve kütleyi tutarlı biçimde birlikte düşünmeyi ve temel yapı, gün ışığı ve erişim bilgisini tasarıma katmayı sağlamak.",
+    "outcomes": [
+      "Yer ve kullanıcı verilerini toplayıp konut kararlarına dönüştürür.",
+      "Ana fikri konut kütlesine ve işlev şemasına aktarır.",
+      "Temel konut eylemlerini, girişi ve dolaşımı çözen bir plan kurgusu geliştirir.",
+      "Plan, kesit, kütle ve cephe arasındaki tutarlılığı sağlar.",
+      "Yönlenme, gün ışığı ve temel erişim gereksinimlerini tasarımda gözetir.",
+      "Konutu ölçekli plan, kesit ve kütle çizimleriyle tutarlı biçimde gösterir."
+    ],
     "labels": [
       "Yer",
       "Ana fikir",
@@ -113,10 +192,80 @@
       [
         "I.2"
       ]
+    ],
+    "rubric": [
+      [
+        "Yer ve kullanıcı verisi toplanmamış.",
+        "Veriler toplanmış ama konut kararlarına aktarılmamış.",
+        "Yer ve kullanıcı verilerini konut kararlarına aktarır.",
+        "Arsa, yönlenme ve kullanıcı profili analizini birden çok karara gerekçe yapar.",
+        "Yer ve kullanıcı analizinden bağlama özgü, özgün bir konut yaklaşımı türetir."
+      ],
+      [
+        "Ana fikir ya da işlev şeması yok.",
+        "Ana fikir belirsiz; kütle ve işlev şemasıyla bağı kopuk.",
+        "Ana fikri konut kütlesi ve işlev şemasına aktarır.",
+        "Ana fikri alternatiflerle sınar; kütle, plan ve kesitte tutarlı sürdürür.",
+        "Ana fikir güçlü ve özgündür; konutun her ölçeğinde okunur."
+      ],
+      [
+        "Program, giriş ve dolaşım çözülmemiş.",
+        "Temel eylemler eksik; giriş ve dolaşımda ciddi sorunlar var.",
+        "Temel konut eylemleri, program, giriş ve dolaşımı düzenler.",
+        "Mahremiyet, ortak yaşam ve servis ilişkilerini dolaşımla birlikte iyi kurar.",
+        "Kullanım senaryolarını esnek, zengin ve kullanıcıya özgü mekânlara dönüştürür."
+      ],
+      [
+        "Plan, kesit, kütle ya da cephe ilişkisi kurulmamış.",
+        "Plan, kesit ve cephe birbiriyle çelişiyor.",
+        "Konutun plan, kesit, kütle ve cephe ilişkisini kurar.",
+        "Plan–kesit–cephe ilişkisini mekânsal niteliği güçlendirecek biçimde geliştirir.",
+        "Konutun bütün ögeleri birbirini besleyen, nitelikli bir mimari bütün oluşturur."
+      ],
+      [
+        "Yapı, malzeme ve taşıyıcı kararı yok.",
+        "Taşıyıcı ve malzeme kararları belirsiz ya da hatalı.",
+        "Temel yapı/malzeme ve taşıyıcı ilkelerini tasarımla ilişkilendirir.",
+        "Taşıyıcı sistemi ve malzemeyi plan ve kesitte tutarlı, gerekçeli gösterir.",
+        "Yapı ve malzemeyi mekânsal fikrin ifadesine dönüştürür."
+      ],
+      [
+        "Yönlenme, gün ışığı ve erişim ele alınmamış.",
+        "Yönlenme ve gün ışığı kararları yetersiz; erişim gözetilmemiş.",
+        "Yönlenme, gün ışığı ve temel erişim gereksinimlerini gözetir.",
+        "Güneş, gölge ve doğal havalandırmayı mekân kararlarıyla gerekçelendirir; erişimi çözer.",
+        "Gün ışığı ve iklimi mekân niteliğini belirleyen bir tasarım girdisine dönüştürür; erişim kapsayıcıdır."
+      ],
+      [
+        "Ölçekli çizim sunulmamış.",
+        "Çizimler eksik, ölçeksiz ya da birbiriyle tutarsız.",
+        "Konutun ölçekli plan, kesit ve kütlesini tutarlı gösterir.",
+        "Çizimler eksiksiz, doğru ölçekli ve okunaklıdır; maketle desteklenir.",
+        "Çizim ve maket sunumu profesyonel düzeyde, etkileyici ve iletişimi güçlüdür."
+      ]
+    ],
+    "evidence": [
+      "Yer analizi paftası (yönlenme, topoğrafya, çevre) ve kullanıcı profili.",
+      "Ana fikir diyagramı ve buna bağlı işlev şeması/kütle denemeleri.",
+      "Mobilyalı 1/100 (veya 1/50) planlar; giriş ve dolaşımı gösteren işlev şeması.",
+      "Aynı ölçekte plan–kesit–görünüş takımı ve kütle maketi; birbirine uyan kotlar.",
+      "Taşıyıcı sistem şeması ve temel malzeme kararlarının yer aldığı kesit.",
+      "Güneş diyagramı; gün ışığı alan mekânları ve erişilebilir girişi gösteren plan notları.",
+      "Ölçekli, ölçü ve kotları okunur teslim paftaları."
     ]
   },
   "III": {
     "topic": "Konut ve bağlam",
+    "minimum": "Bağlamdan çıkardığı kararlarla birden fazla konut biriminden oluşan bir grubu ortak alan, dolaşım, basit taşıyıcı sistem ve çevre koşullarıyla tutarlı biçimde çözer; süreci paftalarla belgeler.",
+    "aim": "Konut ve bağlam ilişkisini birden fazla birim ölçeğinde kurmayı öğretmek; ortak alan, dolaşım, basit taşıyıcı sistem ve çevre koşullarını birlikte çözerek tasarım sürecini belgelemeyi sağlamak.",
+    "outcomes": [
+      "Konut, kent, çevre ve kullanıcı verilerinden tasarım kararları çıkarır.",
+      "Farklı seçenekleri karşılaştırır ve seçtiği konsepti plan ve kesitte gerekçelendirir.",
+      "Birden fazla konut biriminden oluşan bir grubu ortak alan ve dolaşımla tutarlı çözer.",
+      "Basit taşıyıcı sistemi ve yapı elemanlarını kesitte tutarlı gösterir.",
+      "Yönlenme, çevre koşulları ve erişilebilirliği konut düzeniyle ilişkilendirir.",
+      "Vaziyet, plan, kesit, görünüş ve süreç belgelerini uyumlu sunar."
+    ],
     "labels": [
       "Bağlam",
       "Konsept",
@@ -172,10 +321,80 @@
       [
         "I.2"
       ]
+    ],
+    "rubric": [
+      [
+        "Konut, kent ve kullanıcı verisine ilişkin kanıt yok.",
+        "Bağlam analizi yüzeysel; tasarım kararlarıyla bağ kurulmamış.",
+        "Konut, kent, çevre ve kullanıcı verilerinden tasarım kararları çıkarır.",
+        "Kentsel doku, topoğrafya ve kullanıcı verilerinden birden çok tutarlı karar çıkarır.",
+        "Bağlamın eleştirel okumasından özgün ve güçlü bir yerleşim yaklaşımı üretir."
+      ],
+      [
+        "Konsept ya da seçenek çalışması yok.",
+        "Tek seçenek var; konsept plan ve kesitte okunmuyor.",
+        "Farklı seçenekleri karşılaştırır, konsepti plan ve kesitte gerekçelendirir.",
+        "Seçenekleri ölçütlere göre değerlendirir; konsepti bütün ölçeklerde tutarlı sürdürür.",
+        "Konsept özgün ve derinliklidir; tasarımın her kararında açıkça okunur."
+      ],
+      [
+        "İşlevler, ortak alan ve dolaşım çözülmemiş.",
+        "Konut birimleri ile ortak alanlar arasında ciddi işlev ve dolaşım sorunları var.",
+        "Birden fazla konut/bağlantılı işlevi, ortak alan ve dolaşımı tutarlı çözer.",
+        "Konut tiplerini, ortak alanları ve dolaşımı verimli ve kullanıcı odaklı çözer.",
+        "Farklı kullanıcı gruplarına yanıt veren esnek, zengin bir işlev kurgusu geliştirir."
+      ],
+      [
+        "Kütle grubu, açık alan ya da plan–kesit ilişkisi yok.",
+        "Kütle grubu ve açık alanlar kopuk; ölçek tutarsız.",
+        "Konut/kütle grubu, açık alan, plan-kesit ve ölçek tutarlılığını gösterir.",
+        "Kütle grubu ile açık alanlar arasında nitelikli ilişkiler ve ara mekânlar kurar.",
+        "Konut grubu, açık alan ve ara mekânlarla güçlü bir yaşam çevresi oluşturur."
+      ],
+      [
+        "Taşıyıcı sistem ve yapı elemanı kararı yok.",
+        "Taşıyıcı sistem tutarsız; kesitte yapı elemanları hatalı.",
+        "Basit taşıyıcı sistem, yapı elemanı ve kesit tutarlılığını gösterir.",
+        "Taşıyıcı sistemi, yapı elemanlarını ve malzemeyi kesit ve sistem detayında doğru gösterir.",
+        "Teknik kararları mimari fikri güçlendirecek biçimde bütünleştirir."
+      ],
+      [
+        "Yönlenme, çevre koşulları ve erişilebilirlik ele alınmamış.",
+        "Çevresel kararlar ve erişim eksik ya da çelişkili.",
+        "Yönlenme, çevre koşulları ve erişilebilirliği konut düzeniyle bağlar.",
+        "İklim, yönlenme ve erişilebilirliği konut tiplerine ve açık alanlara gerekçeli yansıtır.",
+        "Çevresel ve kapsayıcı tasarımı bütüncül bir yaklaşım olarak öne çıkarır."
+      ],
+      [
+        "Vaziyet, plan, kesit, görünüş ya da süreç kanıtı sunulmamış.",
+        "Paftalar eksik ya da birbiriyle uyumsuz; süreç izlenemiyor.",
+        "Vaziyet, plan, kesit, görünüş ve süreç kanıtlarını birbiriyle uyumlu sunar.",
+        "Çizimler eksiksiz, ölçekli ve okunaklıdır; süreç kararları açıkça izlenir.",
+        "Sunum etkileyici ve tutarlıdır; tasarımın gelişimini güçlü biçimde anlatır."
+      ]
+    ],
+    "evidence": [
+      "Bağlam analizi paftası; analizden çıkan en az üç tasarım kararı.",
+      "En az iki konsept seçeneğinin karşılaştırma tablosu/diyagramı ve seçim gerekçesi.",
+      "Konut tipleri, ortak alanlar ve dolaşımı gösteren planlar; birim sayısı ve alan tablosu.",
+      "Konut grubunu ve açık alanları gösteren vaziyet planı, kütle maketi ve ölçek tutarlı kesitler.",
+      "Taşıyıcı aks planı ve en az bir sistem kesiti (döşeme, duvar, çatı katmanları).",
+      "Güneş/rüzgâr diyagramı ve engelsiz erişim rotasını gösteren plan.",
+      "Ara teslimlerden son teslime süreç paftası ve birbirine uyan teslim takımı."
     ]
   },
   "IV": {
     "topic": "Çok işlevli yapı",
+    "minimum": "Topoğrafya ve kentle ilişkili çok işlevli bir yapıda işlev gruplarını, kullanıcı ve servis akışlarını, mekânsal hiyerarşiyi ve strüktürü tutarlı çözer; erişilebilirlik ve güvenliği görünür kılar.",
+    "aim": "Topoğrafya ve kentle ilişki içinde çok işlevli bir yapıyı tasarlamayı öğretmek; işlev grupları, kullanıcı ve servis akışları, mekânsal hiyerarşi ve strüktürü birlikte çözmeyi ve erişilebilirlik ile güvenliği görünür kılmayı sağlamak.",
+    "outcomes": [
+      "Kent ve topoğrafya verilerini çok işlevli programla ilişkilendirir.",
+      "Çoklu mekân ilişkilerinden bir konsept üretir ve geliştirir.",
+      "İşlev gruplarını, kullanıcı ve servis akışlarını ayrıştırarak çözer.",
+      "Farklı işlevlerin mekânsal hiyerarşisini topoğrafik kesitlerle gösterir.",
+      "Strüktür ve konstrüksiyon kararlarını mimari öneriyle bütünleştirir.",
+      "Erişilebilirlik, güvenlik ve enerji gereksinimlerini tasarımda görünür kılar."
+    ],
     "labels": [
       "Topoğrafya",
       "Kavram",
@@ -231,10 +450,80 @@
       [
         "I.2"
       ]
+    ],
+    "rubric": [
+      [
+        "Kent, topoğrafya ve kullanıcı girdisi ele alınmamış.",
+        "Topoğrafya ve kent verileri tasarıma aktarılmamış; kesitte arazi göz ardı edilmiş.",
+        "Kent/topoğrafya ve kullanıcı girdilerini çok işlevli programla ilişkilendirir.",
+        "Topoğrafyayı kesit ve yerleşim kararlarında etkin kullanır, kentsel bağı kurar.",
+        "Topoğrafya ve kentle yapıyı biçimlendiren özgün bir ilişki kurar."
+      ],
+      [
+        "Kavram ya da gelişim süreci yok.",
+        "Kavram zayıf; mekân ilişkilerine yansımıyor.",
+        "Çoklu mekân ilişkilerinden konsept üretir ve kararlarını geliştirir.",
+        "Kavramı alternatiflerle geliştirir ve bütün işlevlere tutarlı yansıtır.",
+        "Kavram özgün ve güçlüdür; çok işlevli programı anlamlı bir bütüne dönüştürür."
+      ],
+      [
+        "İşlev grupları ve akışlar çözülmemiş.",
+        "Kullanıcı ve servis akışları çakışıyor; işlev grupları dağınık.",
+        "İşlev gruplarını, kullanıcı akışını ve servis ilişkisini çözer.",
+        "Farklı kullanıcı akışlarını ve servis ilişkisini net ayırır, verimli bağlar.",
+        "Akışları mekânsal deneyimi zenginleştiren bir kurguya dönüştürür."
+      ],
+      [
+        "Mekânsal hiyerarşi ve topoğrafik kesit yok.",
+        "Hiyerarşi belirsiz; kesitler topoğrafyayla tutarsız.",
+        "Farklı işlevlerin mekânsal hiyerarşisini ve topoğrafik kesitlerini çözer.",
+        "İşlevlerin hiyerarşisini plan ve kesitte açıkça kurar, ölçekleri tutarlı geçirir.",
+        "Hiyerarşiyi güçlü mekânsal dizilerle ve nitelikli kesit ilişkileriyle ifade eder."
+      ],
+      [
+        "Strüktür ve konstrüksiyon kararı yok.",
+        "Strüktür mimari öneriyle çelişiyor ya da gerçekçi değil.",
+        "Konstrüksiyon ve strüktür kararlarını mimari öneriye entegre eder.",
+        "Strüktür sistemini açıklık ve işlevlerle uyumlu, gerekçeli seçer ve gösterir.",
+        "Strüktür ve konstrüksiyon mimari fikrin taşıyıcısı olarak bütünleşir."
+      ],
+      [
+        "Enerji, erişilebilirlik ve güvenlik ele alınmamış.",
+        "Erişim ve kaçış çözümleri eksik; enerji kararı yok.",
+        "Enerji, erişilebilirlik ve güvenlik gereksinimlerini tasarımda görünür kılar.",
+        "Erişilebilir dolaşımı, yangın güvenliğini ve enerji kararlarını tutarlı çözer.",
+        "Erişim, güvenlik ve enerjiyi tasarımı güçlendiren bütüncül kararlara dönüştürür."
+      ],
+      [
+        "Gerekli ölçeklerde çizim sunulmamış.",
+        "Çizimler eksik; teknik ve mekânsal bilgi okunamıyor.",
+        "Çok işlevli yapıyı gerekli ölçeklerde, teknik ve mekânsal çizimlerle açıklar.",
+        "Teknik ve mekânsal çizimler eksiksiz, doğru ölçekli ve okunaklıdır.",
+        "Temsil profesyonel ve etkileyicidir; karmaşık ilişkileri açıkça anlatır."
+      ]
+    ],
+    "evidence": [
+      "Topoğrafya ve kent ilişkisi analizi; kot farklarını gösteren arazi kesitleri.",
+      "Konsept diyagramları ve gelişim aşamalarını gösteren maket/eskiz dizisi.",
+      "Kullanıcı, servis ve acil durum akışlarını ayrı renklerle gösteren şema ve planlar.",
+      "Topoğrafyayla ilişkili en az iki kesit; mekân hiyerarşisi diyagramı.",
+      "Strüktür aks planı, açıklık/kesit önerisi ve sistem şeması.",
+      "Engelsiz erişim rotası, kaçış yolları ve temel enerji kararlarını gösteren plan notları.",
+      "1/200–1/100 planlar, kesitler ve en az bir sistem detayı içeren teslim takımı."
     ]
   },
   "V": {
     "topic": "Kompleks yapı",
+    "minimum": "Uzmanlaşmış işlevleri olan kompleks bir yapıda programı ana fikirle bütünleştirir; servis akışlarını, hacimsel hiyerarşiyi, strüktür ve bina sistemlerini, kapsayıcılık ve güvenliği teknik çizimlerle tutarlı çözer.",
+    "aim": "Uzmanlaşmış işlevleri olan kompleks bir yapıda programı ana fikirle bütünleştirmeyi öğretmek; servis akışları, hacimsel hiyerarşi, strüktür ve bina sistemlerini, kapsayıcılık ve güvenlik gereksinimleriyle birlikte teknik çizimlerle çözmeyi sağlamak.",
+    "outcomes": [
+      "Yapı tipine özgü kültürel, sosyal ve kullanıcı verilerini programa dönüştürür.",
+      "Kompleks programı ana fikirle bütünleştirir ve seçeneklerini gerekçelendirir.",
+      "Uzmanlaşmış işlevleri, farklı kullanıcı ve servis akışlarını koordine eder.",
+      "İşlev, hacim ve mekânsal hiyerarşiyi bütünleştirir.",
+      "Strüktür, yapı ve temel bina sistemlerini programla uyumlu tasarlar.",
+      "Kapsayıcılık, güvenlik ve çevresel gereksinimlere yanıt verir ve bunu teknik çizimlerle aktarır."
+    ],
     "labels": [
       "Program",
       "Ana fikir",
@@ -290,10 +579,80 @@
       [
         "I.2"
       ]
+    ],
+    "rubric": [
+      [
+        "Kültürel, sosyal ve kullanıcı verisine dayalı program çalışması yok.",
+        "Program verilerle ilişkilendirilmemiş; gereksinimler eksik.",
+        "Yapı tipine özgü kültürel, sosyal ve kullanıcı verilerini programla ilişkilendirir.",
+        "Yapı tipini araştırır; kullanıcı gereksinimlerinden ayrıntılı, gerekçeli bir program geliştirir.",
+        "Programı eleştirel yorumlar; yapı tipine özgün katkı sunan öneriler getirir."
+      ],
+      [
+        "Ana fikir yok.",
+        "Ana fikir programla bütünleşmemiş; seçenek çalışması yok.",
+        "Kompleks programı ana fikirle bütünleştirir, seçenekleri gerekçelendirir.",
+        "Seçenekleri sistematik karşılaştırır; ana fikri programın tümüne yayar.",
+        "Ana fikir güçlü ve özgündür; kompleks programı tek bir bütün olarak taşır."
+      ],
+      [
+        "Uzmanlaşmış işlevler ve servis akışları çözülmemiş.",
+        "Kullanıcı ve servis akışları çakışıyor; uzmanlaşmış işlevler eksik.",
+        "Uzmanlaşmış işlevleri, farklı kullanıcı ve servis akışlarını koordine eder.",
+        "Farklı kullanıcı, personel ve servis akışlarını ayrıştırır ve verimli bağlar.",
+        "Karmaşık akışları kusursuz ve mekânsal niteliği artıracak biçimde koordine eder."
+      ],
+      [
+        "İşlev–hacim ilişkisi kurulmamış.",
+        "Hacimler işlevle uyumsuz; hiyerarşi okunmuyor.",
+        "Kompleks yapıda işlev, hacim ve mekânsal hiyerarşiyi bütünleştirir.",
+        "Hacim ve yükseklik kararlarını işlev ve hiyerarşiyle tutarlı geliştirir.",
+        "Hacimsel kurgu güçlü ve özgündür; mekânsal deneyimi zenginleştirir."
+      ],
+      [
+        "Strüktür ve bina sistemleri ele alınmamış.",
+        "Strüktür ve sistemler programla çelişiyor ya da gerçekçi değil.",
+        "Strüktür, yapı ve temel bina sistemlerini karmaşık programla uyumlu tasarlar.",
+        "Strüktür, tesisat ve yapı sistemlerini programla uyumlu biçimde kesit ve detaylarda gösterir.",
+        "Sistemleri mimari kararlarla tam bütünleşik ve yenilikçi biçimde tasarlar."
+      ],
+      [
+        "Çevresel, kapsayıcı ve güvenlik gereksinimleri ele alınmamış.",
+        "Gereksinimler kısmen ele alınmış; erişim ve güvenlikte eksikler var.",
+        "Yapı tipine özgü çevresel, kapsayıcı ve güvenlik gereksinimlerine yanıt verir.",
+        "Evrensel tasarımı, yangın güvenliğini ve çevresel performansı tutarlı çözer.",
+        "Kapsayıcılık ve sürdürülebilirliği tasarımın belirleyici değerleri hâline getirir."
+      ],
+      [
+        "Uygun ölçekte çizim sunulmamış.",
+        "Teknik çizimler eksik ya da hatalı; çözümler okunamıyor.",
+        "Kompleks yapı çözümlerini uygun ölçeklerde ve teknik çizimlerle aktarır.",
+        "Teknik çizimler eksiksiz, doğru ve okunaklıdır; ölçekler arası geçiş tutarlıdır.",
+        "Teknik ve mekânsal anlatım profesyonel düzeyde ve etkileyicidir."
+      ]
+    ],
+    "evidence": [
+      "Yapı tipi araştırması ve buna dayalı ayrıntılı program/alan tablosu.",
+      "Ana fikir diyagramı ve en az iki seçeneğin karşılaştırması.",
+      "Farklı kullanıcı ve servis akışlarının çakışmadığını gösteren akış şemaları ve planlar.",
+      "Hacim hiyerarşisini gösteren kesitler ve kütle/hacim maketi.",
+      "Strüktür sistemi, tesisat şaftları ve temel bina sistemleri şeması.",
+      "Kapsayıcı tasarım (engelsiz erişim, yönlenme) ve yangın/kaçış kararlarını gösteren planlar.",
+      "Uygun ölçeklerde planlar, kesitler, görünüşler ve en az bir sistem kesiti."
     ]
   },
   "VI": {
     "topic": "Çok fonksiyonlu yapı",
+    "minimum": "Yer ve iklim koşullarına yanıt veren çok bölümlü, karma kullanımlı bir yapıyı alternatifler üzerinden geliştirir; ölçek geçişlerini, yapım sistemini ve kaynak/enerji kararlarını bütünleşik ve okunabilir sunar.",
+    "aim": "Yer ve iklim koşullarına yanıt veren karma kullanımlı, çok bölümlü bir yapıyı alternatifler üzerinden geliştirmeyi öğretmek; ölçek geçişlerini, yapım sistemini ve kaynak/enerji kararlarını bütünleşik biçimde sunmayı sağlamak.",
+    "outcomes": [
+      "Yer, iklim ve kültürel koşulları karmaşık yapı kararlarına aktarır.",
+      "Karmaşık ilişkiler için sistematik alternatifler geliştirir ve karşılaştırır.",
+      "Çok bölümlü programı ve karma kullanımları güvenli ve tutarlı düzenler.",
+      "Çoğalma/çeşitlenme ve ölçek geçişlerini çözer.",
+      "Farklı yapım ve üretim sistemlerini karşılaştırarak tasarıma entegre eder.",
+      "İklim, enerji, kaynak ve erişim kararlarını gerekçelendirir ve okunur biçimde temsil eder."
+    ],
     "labels": [
       "Yer ve iklim",
       "Seçenekler",
@@ -349,10 +708,80 @@
       [
         "I.2"
       ]
+    ],
+    "rubric": [
+      [
+        "Yer, iklim ve kültürel koşullar ele alınmamış.",
+        "Koşullar tanımlanmış ama tasarıma aktarılmamış.",
+        "Yer, iklim ve kültürel koşulları karmaşık yapıya aktarır.",
+        "İklim ve kültürel verileri yerleşim, kütle ve kabuk kararlarına gerekçeli aktarır.",
+        "Yere ve iklime özgü, güçlü ve özgün bir mimari yanıt geliştirir."
+      ],
+      [
+        "Alternatif çözüm üretilmemiş.",
+        "Alternatifler yüzeysel; sistematik karşılaştırma yok.",
+        "Karmaşık yapı ilişkilerinde alternatif sistematik çözümler geliştirir.",
+        "Alternatifleri ölçütlerle karşılaştırır, seçimini kanıtlarla gerekçelendirir.",
+        "Sistematik çözüm üretimiyle özgün ve derinlikli bir öneriye ulaşır."
+      ],
+      [
+        "Çok bölümlü program çözülmemiş.",
+        "Karma kullanımlar çakışıyor; güvenlik ve dolaşımda ciddi sorunlar var.",
+        "Çok bölümlü programı ve karma kullanımları güvenli, tutarlı düzenler.",
+        "Karma kullanımları ayrıştırır, ortak alanlarla güvenli ve verimli bağlar.",
+        "Karma programdan kentsel yaşamı zenginleştiren yeni ilişkiler üretir."
+      ],
+      [
+        "Çoğalma, karma kullanım ve ölçek geçişleri ele alınmamış.",
+        "Ölçek geçişleri kopuk; tekrar eden birimler tutarsız.",
+        "Çoğalma/çeşitlenme, karma kullanım ve ölçek geçişlerini çözer.",
+        "Birimlerin çoğalma/çeşitlenme kurgusunu ve ölçek geçişlerini tutarlı çözer.",
+        "Ölçekler arasında güçlü ve özgün bir sistem kurar."
+      ],
+      [
+        "Strüktür, konstrüksiyon ve üretim kararı yok.",
+        "Yapım sistemi karşılaştırılmadan seçilmiş; tasarımla çelişiyor.",
+        "Farklı strüktür, konstrüksiyon ve üretim sistemlerini karşılaştırarak entegre eder.",
+        "Seçtiği sistemi kesit ve detaylarda tutarlı, gerekçeli gösterir.",
+        "Yapım ve üretim sistemini mimari fikirle tam bütünleştirir, yenilikçi çözümler önerir."
+      ],
+      [
+        "İklim, enerji, kaynak ve erişim kararları yok.",
+        "Kararlar dağınık ve gerekçesiz.",
+        "İklim, enerji, kaynak ve erişim kararlarını bütünleşik biçimde gerekçelendirir.",
+        "Enerji, su, malzeme ve erişim kararlarını tutarlı bir strateji olarak sunar.",
+        "Kaynak verimliliğini ve kapsayıcılığı ölçülebilir, bütünleşik bir yaklaşıma dönüştürür."
+      ],
+      [
+        "Sistem temsil edilmemiş.",
+        "Temsil eksik; sistem okunamıyor.",
+        "Karmaşık ve bütünleşik sistemi okunabilir, tutarlı temsil eder.",
+        "Karmaşık sistemi diyagram, çizim ve modellerle açık ve tutarlı gösterir.",
+        "Temsil profesyonel ve etkileyicidir; sistemin mantığını eksiksiz aktarır."
+      ]
+    ],
+    "evidence": [
+      "İklim verileri (güneş, rüzgâr, yağış) ve bunlardan türetilen tasarım kararları.",
+      "En az üç sistematik alternatif ve ölçütlü karşılaştırma tablosu.",
+      "Karma kullanımları, girişleri ve ayrı akışları gösteren planlar ve şema.",
+      "Birim–küme–bütün ilişkisini gösteren ölçek geçişi diyagramları ve maket.",
+      "Yapım sistemi karşılaştırması ve seçilen sistemin aks/sistem kesiti.",
+      "Enerji, su ve malzeme kararlarını gösteren çevresel diyagram; erişim rotaları.",
+      "Bütünleşik sistemi gösteren tutarlı teslim takımı ve okunur diyagramlar."
     ]
   },
   "VII": {
     "topic": "Kentsel tasarım",
+    "minimum": "Kentsel analizden türettiği bir senaryoyla kent parçasını, dolaşımı ve kamusal alanı tutarlı bir sistem olarak kurar; en az bir yapıyı strüktür ve detay ölçeğine kadar geliştirir, ekoloji ve erişilebilirliği gözetir.",
+    "aim": "Kentsel analizden bir senaryo türetip kent parçasını, dolaşımı ve kamusal alanı tutarlı bir sistem olarak kurmayı öğretmek; en az bir yapıyı strüktür ve detay ölçeğine kadar geliştirerek ekoloji ve erişilebilirliği gözetmeyi sağlamak.",
+    "outcomes": [
+      "Kentsel sosyal, fiziksel ve tarihsel verileri analiz edip ölçekler arası kararlara bağlar.",
+      "Kentsel senaryo ve mimari konsepti kuramsal gerekçelerle birleştirir.",
+      "Kentsel dolaşım, kamusal alan ve bina programlarını birlikte çözer.",
+      "Kent parçası, açık alan ve yapı ölçeğini tutarlı bir sistem olarak kurar.",
+      "En az bir yapıyı strüktür ve gerekli detaylarla geliştirir.",
+      "Ekoloji, kamusallık, miras ve erişilebilirliği birlikte değerlendirir."
+    ],
     "labels": [
       "Kent analizi",
       "Senaryo",
@@ -408,10 +837,80 @@
       [
         "V.2"
       ]
+    ],
+    "rubric": [
+      [
+        "Kentsel veri ve analiz yok.",
+        "Analiz betimleyici; ölçekler arası kararlara aktarılmamış.",
+        "Kentsel sosyal, fiziksel ve tarihsel verileri ölçekler arası kararlarla bağlar.",
+        "Sosyal, fiziksel ve tarihsel katmanları çakıştırır; kararlarını analizle gerekçelendirir.",
+        "Analizden kente özgü, eleştirel ve özgün bir tasarım sorunsalı türetir."
+      ],
+      [
+        "Kentsel senaryo ya da mimari konsept yok.",
+        "Senaryo ile mimari konsept kopuk; kuramsal gerekçe yok.",
+        "Kentsel senaryo ve mimari konsepti kuramsal gerekçelerle birleştirir.",
+        "Senaryoyu kuramsal referanslarla destekler ve mimari ölçeğe tutarlı taşır.",
+        "Kuramsal derinliği olan özgün bir senaryoyla kentsel ve mimari ölçeği güçlü biçimde birleştirir."
+      ],
+      [
+        "Kentsel dolaşım, kamusal alan ve program çözülmemiş.",
+        "Dolaşım ve kamusal alan kopuk; programla ilişki kurulmamış.",
+        "Kentsel dolaşım, kamusal alan ve bina programlarını birlikte çözer.",
+        "Yaya, araç ve kamusal alan ağını bina programlarıyla verimli bütünleştirir.",
+        "Dolaşımı ve kamusal alanı kentsel yaşamı güçlendiren bir sisteme dönüştürür."
+      ],
+      [
+        "Kent parçası ile yapı ölçeği arasında ilişki kurulmamış.",
+        "Kent dokusu ile yapı ölçeği tutarsız; açık alanlar artık alan olarak kalmış.",
+        "Kent parçası, açık alan ve yapı ölçeğini tutarlı bir sistem kurarak birleştirir.",
+        "Yapı adalarını, açık alanları ve yükseklikleri tutarlı bir kentsel sistem olarak kurar.",
+        "Bağlamla güçlü ilişki kuran özgün ve uygulanabilir bir kentsel doku önerir."
+      ],
+      [
+        "Bina sistemi, strüktür ve detay yok.",
+        "Bina ölçeğindeki teknik kararlar eksik ya da kentsel kararlarla çelişiyor.",
+        "Bina sistemi, strüktür ve gerekli detayları kentsel/mimari kararlara bağlar.",
+        "Seçtiği yapıda strüktürü ve detayları kentsel kararlarla tutarlı geliştirir.",
+        "Kentsel ölçekten detaya kesintisiz, nitelikli bir teknik bütünlük kurar."
+      ],
+      [
+        "Ekoloji, kamusallık, miras ve erişilebilirlik ele alınmamış.",
+        "Bu konular yüzeysel ve birbirinden kopuk ele alınmış.",
+        "Kentsel çevre, ekoloji, kamusallık, miras ve erişilebilirliği birlikte değerlendirir.",
+        "Ekolojik altyapıyı, mirası ve erişilebilirliği somut tasarım kararlarına dönüştürür.",
+        "Ekoloji ve kamusallığı kentsel önerinin taşıyıcı ilkeleri olarak bütünleştirir."
+      ],
+      [
+        "Ölçekler arası anlatım yok.",
+        "Ölçekler eksik; senaryo ile çizimler arasında bağ kurulamıyor.",
+        "Kentsel ve mimari ölçekleri senaryo, plan, kesit, model ve detayla açıklar.",
+        "Senaryo, plan, kesit, model ve detayı tutarlı bir ölçek dizisiyle sunar.",
+        "Ölçekler arası anlatım profesyonel, etkileyici ve kesintisizdir."
+      ]
+    ],
+    "evidence": [
+      "Kentsel analiz paftaları (doku, dolaşım, tarihsel katman, sosyal veri) ve çıkarımlar.",
+      "Senaryo metni/diyagramı ve dayandığı kuramsal kaynaklar.",
+      "Yaya, taşıt ve kamusal alan ağını gösteren kentsel plan.",
+      "1/1000–1/500 kentsel tasarım planı, siluet/kesitler ve kent parçası maketi.",
+      "Seçilen yapının strüktür planı ve en az bir sistem detayı.",
+      "Yeşil altyapı, su ve miras/kamusal alan kararlarını gösteren ekoloji ve erişim paftası.",
+      "Kentsel ölçekten detaya senaryo, plan, kesit, model ve detayı birbirine bağlayan teslim takımı."
     ]
   },
   "VIII": {
     "topic": "Diploma projesi",
+    "minimum": "Kendi tanımladığı mimari problemi bağımsız bir süreçle kentsel ölçekten detaya kadar tutarlı bir tasarıma dönüştürür; teknik, çevresel ve toplumsal kararlarını belgeler ve tasarımını kanıtlarla savunur.",
+    "aim": "Öğrencinin kendi tanımladığı bir mimari problemi bağımsız bir süreçle kentsel ölçekten detaya kadar tutarlı bir tasarıma dönüştürmesini ve teknik, çevresel ve toplumsal kararlarını kanıtlarla savunmasını sağlamak.",
+    "outcomes": [
+      "Mimari problemi bağımsız olarak tanımlar ve kanıta dayalı bir program kurar.",
+      "Özgün, eleştirel ve kanıta dayalı bir tasarım süreci yürütür.",
+      "Karmaşık programı, erişim ve güvenlik koşullarını bütüncül olarak çözer.",
+      "Kentsel/bölgesel kararlardan mimari detaya kadar tutarlı bir çözüm geliştirir.",
+      "Teknik sistemleri, malzeme ve detay kararlarını tasarım bütünlüğünde sentezler.",
+      "Çevresel ve toplumsal etkilerini belgeler ve tasarımını profesyonel düzeyde savunur."
+    ],
     "labels": [
       "Problem",
       "Özgünlük",
@@ -468,6 +967,66 @@
       [
         "I.1"
       ]
+    ],
+    "rubric": [
+      [
+        "Mimari problem tanımlanmamış.",
+        "Problem genel ve kanıtsız; tasarımla bağı zayıf.",
+        "Problemi bağımsız tanımlar; kentsel/bölgesel kanıtı bütüncül tasarıma dönüştürür.",
+        "Problemi araştırmayla derinleştirir, kanıtı tasarım kararlarına sistematik aktarır.",
+        "Özgün ve önemli bir problemi eleştirel biçimde tanımlar, tasarımla ikna edici bir yanıt verir."
+      ],
+      [
+        "Bağımsız tasarım sürecine ilişkin kanıt yok.",
+        "Süreç yönlendirmeye bağımlı; eleştirel değerlendirme yok.",
+        "Özgün, bağımsız, eleştirel ve kanıta dayalı tasarım süreci yürütür.",
+        "Süreci bağımsız yürütür, kararlarını eleştirel ve kanıta dayalı sınar.",
+        "Disipline katkı sunabilecek özgün ve olgun bir tasarım düşüncesi ortaya koyar."
+      ],
+      [
+        "Program, erişim ve güvenlik çözülmemiş.",
+        "Program eksik; erişim ve güvenlik koşullarında ciddi sorunlar var.",
+        "Karmaşık programı, erişim ve güvenlik koşullarını bütüncül olarak çözer.",
+        "Karmaşık programı, erişimi ve güvenliği verimli ve nitelikli çözer.",
+        "Programı yeniden yorumlayarak bütüncül, örnek nitelikte bir çözüm geliştirir."
+      ],
+      [
+        "Ölçekler arası tutarlı bir çözüm yok.",
+        "Kentsel kararlar ile mimari ölçek arasında kopukluk var.",
+        "Bölgesel/kentsel kararlardan mimari detay ölçeğine kadar tutarlı çözüm geliştirir.",
+        "Kentten detaya kararlar birbirini besler ve tutarlı bir bütün oluşturur.",
+        "Bütün ölçeklerde kusursuz tutarlılık ve yüksek mimari nitelik gösterir."
+      ],
+      [
+        "Teknik sistem, malzeme ve detay kararı yok.",
+        "Teknik kararlar yüzeysel ya da tasarımla çelişiyor.",
+        "Teknik sistemleri, malzeme ve detay kararlarını tasarım bütünlüğünde sentezler.",
+        "Teknik sistemleri ve detayları doğru, uygulanabilir ve tasarımla tutarlı geliştirir.",
+        "Teknik çözümleri mimari ifadenin parçası hâline getirir; detaylar yenilikçidir."
+      ],
+      [
+        "Çevresel ve toplumsal etkiler ele alınmamış.",
+        "Etkiler genel ifadelerle geçiştirilmiş; belge yok.",
+        "Çevresel/toplumsal etkileri, ilgili güvenlik ve erişim gereksinimlerini belgeler.",
+        "Çevresel ve toplumsal etkileri ölçüt ve verilerle belgeler, tasarıma yansıtır.",
+        "Projenin olumlu etkisini kanıtlarla ortaya koyar; sorumlu tasarımın örneğini sunar."
+      ],
+      [
+        "Savunma ya da tutarlı kanıt sunulmamış.",
+        "Savunma dağınık; sorulara tutarlı yanıt verilemiyor.",
+        "Bağımsız tasarımını profesyonel düzeye uygun tutarlı kanıtlarla savunur.",
+        "Tasarımını açık, tutarlı ve kanıtlarla destekleyerek savunur.",
+        "Profesyonel düzeyde, ikna edici ve eleştirel bir savunma yapar."
+      ]
+    ],
+    "evidence": [
+      "Problem tanımı raporu; kentsel/bölgesel veri ve kaynakça.",
+      "Süreç dosyası: alternatifler, eleştiriler ve verilen kararların izlenebilir kaydı.",
+      "Program ve alan tablosu; erişim ve kaçış senaryolarını gösteren planlar.",
+      "Kentsel ölçekten bina ölçeğine tutarlı vaziyet, plan ve kesitler.",
+      "Sistem kesiti ve en az iki ölçekli detay (1/20–1/5); malzeme kararları.",
+      "Çevresel/toplumsal etki değerlendirmesi ve güvenlik/erişim notları.",
+      "Jüri sunumu, savunma metni ve teslim takımının bütünlüğü."
     ]
   }
 }

@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block title %}Genel bakış{% endblock %}
+{% block body %}
+<h1>Genel bakış</h1>
+<p class="lead">Kurulan stüdyoların durumunu ve dönemlerini burada karşılaştırabilirsiniz. Bu ekran yalnızca izleme ve raporlama içindir. Grup ortalamaları eşitlenmez.</p>
+{% if tasks %}<div class="card"><b>Görevlerim</b><ul style="margin:6px 0 0">{% for m, label, n in tasks %}<li><b>{{ mode_name(m) }}</b>: {{ label }} <b>{{ n }}</b></li>{% endfor %}</ul></div>{% endif %}
+<div class="tablebox"><table><thead><tr><th>Stüdyo</th><th>Dönem</th><th>Koordinatör</th><th class="num">Öğrenci</th><th class="num">Kesinleşen</th><th class="num">Hakemde</th><th class="num">Hakem kararı</th><th class="num">Geçen</th><th class="num">Final ort.</th><th class="num" title="Aynı projedeki en yüksek ve en düşük ana görüş arasındaki ortalama fark">Görüş farkı ort.</th><th class="num" title="Hakeme gönderme puan farkını aşan proje">Eşik üstü</th><th class="num" title="Bir kritik ölçütte en az bir ana görüşün 2'nin altında olduğu kesinleşmiş proje">Kritik eksik</th><th class="num">Atanmamış bağımsız jüri</th><th>Kural</th><th></th></tr></thead><tbody>
+{% for r in rows %}{% set c = r.c %}{% set s = r.s %}<tr>
+<td><b>Stüdyo {{ c.studio }}</b></td><td>{{ c.term }}{% if c.closed %} <span class="small">· kapalı</span>{% endif %}</td><td class="small">{{ coords[c.studio].name if coords.get(c.studio) else '–' }}</td>
+{% if r.hidden %}<td colspan="10" class="small">Bu stüdyoda kilitlemediğiniz {{ r.hidden }} bağımsız jüri görevi var; puanlar gizli.</td>{% else %}
+<td class="num">{{ s.n }}</td><td class="num">{{ s.graded }}</td><td class="num">{{ s.count['Hakemde'] }}</td><td class="num">{{ s.count['Hakem kararı'] }}</td>
+<td class="num">{{ s.passed }}{% if s.with_term %} / {{ s.with_term }}{% endif %}</td><td class="num">{{ '–' if s.avg is none else s.avg }}</td>
+<td class="num">{{ '–' if r.spread is none else r.spread }}</td><td class="num">{{ r.big }}</td><td class="num">{{ r.crit_low }}</td><td class="num">{{ r.unassigned }}</td>{% endif %}
+<td class="small">{{ 'v1 (eşit ortalama)' if c.calc == 'v1' else 'v2 (%50/%25/%25)' }}</td>
+<td class="small"><a href="{{ url_for('course', cid=c.id) }}">Aç</a>{% if not r.hidden %} · <a href="{{ url_for('miak_zip', cid=c.id) }}">MiAK arşivi</a>{% endif %}</td></tr>
+{% else %}<tr><td colspan="15">Henüz stüdyo yok.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if rows %}<p class="small">Henüz dönemi kurulmamış stüdyolar: {% for st in studios if not (rows|selectattr('c.studio', 'equalto', st)|list) %}Stüdyo {{ st }}{% if not loop.last %}, {% endif %}{% else %}yok{% endfor %}.</p>{% endif %}
+
+<h2 style="margin-top:24px">Son hakem kararları</h2>
+<div class="tablebox"><table><thead><tr><th>Stüdyo</th><th>Öğrenci</th><th class="num">Hakem öncesi jüri notu</th><th class="num">Hakem görüşü</th><th class="num">Nihai not</th><th>Hakem · gerekçe</th></tr></thead><tbody>
+{% for c, it in decisions|reverse %}{% set mod = it.ops.get('Moderatör') %}<tr><td>Stüdyo {{ c.studio }}<br><span class="small">{{ c.term }}</span></td><td><a href="{{ url_for('student', no=it.e.number) }}">{{ it.e.number }}</a></td>
+<td class="num">{{ it.mean }}</td><td class="num">{{ mod.score|r1 if mod and mod.locked_at else '–' }}</td><td class="num"><b>{{ it.decision.final }}</b></td><td class="small">{{ it.decision.moderator }}: {{ it.decision.reason }}</td></tr>
+{% else %}<tr><td colspan="6">Henüz hakem kararı yok.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small" style="margin-top:16px">Öğrenci gelişimi için <a href="{{ url_for('student') }}">Öğrenci geçmişi</a>; yeterlilik sağlanma oranları ve dönemler arası iyileştirme notları için <a href="{{ url_for('miak_report') }}">MiAK raporu</a> ve stüdyo sayfalarındaki MiAK bölümü.</p>
+{% endblock %}

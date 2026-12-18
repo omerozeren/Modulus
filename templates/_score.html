@@ -1,0 +1,49 @@
+{# Yürütücü puanlama ekranlarının ortak parçaları (v0.5). #}
+{% macro tnav(c, nav, on) -%}
+<div class="small">{{ c.term }}{% if nav.grp %} · Grup {{ nav.grp.code }}{% endif %}</div>
+<h1>Stüdyo {{ c.studio }}</h1>
+<nav class="tabs no-print" aria-label="Çalışma alanları">
+{% if nav.grp %}<a href="{{ url_for('vize_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'vize' }}>Vize</a>
+<a href="{{ url_for('guest_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'konuk' }}>Konuk jüri{% if nav.n_guests %} · {{ nav.guest_waiting }} bekliyor{% endif %}</a>
+<a href="{{ url_for('final_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'final' }}>Final · {{ nav.team_done }}/{{ nav.team_total }}</a>{% endif %}
+{% if nav.ext_total or not nav.grp %}<a href="{{ url_for('ext_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'ext' }}>Bağımsız görevlerim · {{ nav.ext_done }}/{{ nav.ext_total }}</a>{% endif %}
+{% if nav.grp %}<a href="{{ url_for('results_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'sonuc' }}>Grubumun sonuçları</a>
+<a href="{{ url_for('files_page', cid=c.id) }}">Dosyalar ve MiAK</a>{% endif %}
+</nav>
+{% if c.closed %}<div class="flash">Bu dönem kapatıldı. Notlar yalnızca görüntülenebilir.</div>{% endif %}
+{%- endmacro %}
+
+{% macro chip(st) %}<span class="chip {{ {'Tamamlandı': 'Tamam', 'Taslak': 'Taslak', 'Bekliyor': 'Eksik'}[st] }}">{{ st }}</span>{% endmacro %}
+
+{% macro listbar(endpoint, c) -%}
+<form method="get" action="{{ url_for(endpoint, cid=c.id) }}" class="row listbar no-print" role="search">
+<input type="search" name="q" value="{{ request.args.get('q', '') }}" placeholder="Öğrenci numarasıyla ara" aria-label="Öğrenci numarasıyla ara" inputmode="numeric" style="max-width:260px">
+{% set cur = request.args.get('durum', '') %}
+{% for st, lab in [('', 'Tümü'), ('Bekliyor', 'Bekliyor'), ('Taslak', 'Taslak'), ('Tamamlandı', 'Tamamlandı')] %}<button name="durum" value="{{ st }}" class="small {{ '' if cur == st else 'ghost' }}" aria-pressed="{{ 'true' if cur == st else 'false' }}">{{ lab }}</button>{% endfor %}
+</form>
+{%- endmacro %}
+
+{% macro crit_label(crit, i) -%}
+{% set rub = (crit.rubric or [])[i] if crit.rubric and i < crit.rubric|length else [] %}
+<th scope="row" class="critname">{{ crit.labels[i] }}{% if i in crit.critical %} <span title="Kritik ölçüt" style="color:var(--clay)">*</span>{% endif %} <span class="small">%{{ crit.weights[i] }}</span>
+{% if rub %}<details class="rubric"><summary>Düzeyler</summary><ol>{% for v in range(5) %}<li><b>{{ v }} · {{ LEVEL_NAMES[v] }}</b> {{ rub[v] }}</li>{% endfor %}</ol>{% if crit.evidence and crit.evidence[i] %}<p class="small" style="margin:4px 0 0"><b>Somut proje kanıtı:</b> {{ crit.evidence[i] }}</p>{% endif %}</details>{% endif %}</th>
+{%- endmacro %}
+
+{% macro pills(crit, i, member, val, disabled=false) -%}
+<fieldset class="levels mini" aria-label="{{ crit.labels[i] }}"{% if disabled %} disabled{% endif %}>{% for v in range(5) %}<label title="{{ v }} · {{ LEVEL_NAMES[v] }}"><input type="radio" name="{{ member }}k{{ i }}" value="{{ v }}" data-member="{{ member }}" data-i="{{ i }}" data-w="{{ crit.weights[i] }}" data-crit="{{ 1 if i in crit.critical else 0 }}"{% if val == v|string %} checked{% endif %}><span>{{ v }}</span></label>{% endfor %}</fieldset>
+{%- endmacro %}
+
+{% macro studenthead(item, pos, total, remaining, show_name, extra='') -%}
+<div class="studenthead">
+<div><h2 style="margin:0">{% if show_name %}{{ item.student_name or item.label }}{% else %}{{ item.label }}{% endif %}</h2>
+<span class="small">No <b>{{ item.number }}</b>{% if show_name %} · {{ item.label }}{% endif %}{% if extra %} · {{ extra }}{% endif %}</span></div>
+<div class="small" style="text-align:right"><b>{{ pos }}/{{ total }}</b> · kalan {{ remaining }}</div>
+</div>
+{%- endmacro %}
+
+{% macro stepbar(prev_url, list_url, confirm_label, locked=false, draft=true, extra='') -%}
+<div class="stepbar no-print">
+<div class="row">{% if prev_url %}<a class="btn ghost" href="{{ prev_url }}">← Önceki öğrenci</a>{% endif %}<a class="btn ghost" href="{{ list_url }}">Öğrenci listesine dön</a></div>
+<div class="row">{{ extra }}{% if not locked %}{% if draft %}<button class="ghost" name="act" value="draft" formnovalidate>Taslak kaydet</button>{% endif %}<button class="clay" name="act" value="confirm" data-confirm>{{ confirm_label }}</button>{% endif %}</div>
+</div>
+{%- endmacro %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Dönem kapatılamadı{% endblock %}
+{% block body %}
+<div class="small">{{ c.term }}</div>
+<h1>Stüdyo {{ c.studio }} · dönem henüz kapatılamaz</h1>
+<p class="lead">Aşağıdaki {{ issues|length }} eksik tamamlanmadan dönem kapatılamaz. Devamsız işaretli öğrenciler bu denetimin dışındadır.</p>
+<div class="card"><ol>{% for x in issues %}<li>{{ x }}</li>{% endfor %}</ol></div>
+<p><a class="btn clay" href="{{ url_for('course', cid=c.id) }}#liste">Stüdyoya dön</a></p>
+{% endblock %}

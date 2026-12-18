@@ -31,7 +31,12 @@ from modulus.web import create_app  # noqa: E402
 # ---------------------------------------------------------------------------- mock veri
 CRIT = {"topic": "Mock konut", "labels": ["Bağlam", "Konsept", "İşlev", "Mekân", "Teknik", "Çevre", "İfade"],
         "weights": [10, 15, 20, 20, 15, 10, 10], "critical": [2, 3], "desc": [""] * 7}
-PEOPLE = "A;Ayşe Kaya, Burak Çelik\nB;Cem Doğan\nC;Deniz Ekin\nD;Ece Fırat"
+# Hocalar kimlikleriyle (e-posta) yazılır: aynı kişi başka bir dönemde de aynı hesaba bağlanır.
+EMAIL = {"Ayşe Kaya": "ayse.kaya", "Burak Çelik": "burak.celik", "Cem Doğan": "cem.dogan", "Deniz Ekin": "deniz.ekin",
+         "Ece Fırat": "ece.firat"}
+P = {n: f"{n} <{e}@mock.edu.tr>" for n, e in EMAIL.items()}
+PEOPLE = (f"A;{P['Ayşe Kaya']}, {P['Burak Çelik']}\nB;{P['Cem Doğan']}\nC;{P['Deniz Ekin']}\n"
+          f"D;{P['Ece Fırat']}")
 GROUP_OF = {"Ayşe Kaya": "A", "Burak Çelik": "A", "Cem Doğan": "B", "Deniz Ekin": "C", "Ece Fırat": "D"}
 STUDENTS = "\n".join(f"24{i:04d};Mock Öğrenci {i};{'ABCD'[i % 4]}" for i in range(1, 17))
 ADMIN_PW = "mock-koordinator-parolasi"
@@ -107,21 +112,22 @@ class Mock:
         return next(x for x in self.results() if x["e"]["id"] == eid)
 
     # --- web yardımcıları
-    def client(self, who=None, password=None):
+    def client(self, who=None, password=None, mode=None):
         c = self.app.test_client()
         if who is not None:
             t = tok(c.get("/giris").text)
+            extra = {"mode": mode} if mode else {}
             if self.demo:
-                r = c.post("/giris", data={"csrf": t, "uid": who})
+                r = c.post("/giris", data={"csrf": t, "uid": who, **extra})
             else:
                 u = self.d.execute("select username from users where id=?", (who,)).fetchone()[0]
-                r = c.post("/giris", data={"csrf": t, "username": u, "password": password})
+                r = c.post("/giris", data={"csrf": t, "username": u, "password": password, **extra})
             self.tc.assertEqual(r.status_code, 302, "giriş başarısız")
         return c
 
     def post(self, c, url, data=None, page=None, **kw):
         """Önce sayfadan CSRF jetonunu alır, sonra gönderir."""
-        t = tok(c.get(page or "/parola").text)
+        t = tok(c.get(page or "/parola", follow_redirects=True).text)
         return c.post(url, data={"csrf": t, **(data or {})}, **kw)
 
 
@@ -165,9 +171,10 @@ class RulesEdgeCases(unittest.TestCase):
     def test_parse_people(self):
         self.assertEqual(rules.parse_people("A\tX,  Y  Z\n\nB\tW\nC\tV"),
                          [("A", ["X", "Y Z"]), ("B", ["W"]), ("C", ["V"])])
+        self.assertEqual(rules.parse_people("A;X"), [("A", ["X"])])  # v0.5: tek grup, tek yürütücü olabilir
         for txt in ("A;X\na;Y\nB;Z",  # aynı grup (büyük/küçük harf)
                     "A;X\nB;x\nC;Y",  # aynı hoca iki grupta
-                    "A;X\nB;Y",  # 3'ten az grup
+                    "",  # hiç grup yok
                     "A;X;Y\nB;Z\nC;W",  # fazla sütun
                     "A; , \nB;Z\nC;W"):  # boş hoca listesi
             with self.subTest(txt=txt), self.assertRaises(ValueError):
@@ -191,7 +198,7 @@ class RulesEdgeCases(unittest.TestCase):
     def test_flags_diff_threshold_and_grades(self):
         ops = [{"score": 40.0, "levels": levels(2)}, {"score": 70.0, "levels": levels(3)},
                {"score": 70.0, "levels": levels(3)}]
-        self.assertEqual(rules.flags(ops, [], CRIT["labels"], 30, diff_threshold=30), ["Görüşler arası fark 30 puan"])
+        self.assertEqual(rules.flags(ops, [], CRIT["labels"], 30, diff_threshold=30), ["Görüşler arası fark 30 puan (eşik 30)"])
         self.assertEqual(rules.flags(ops, [], CRIT["labels"], 30, diff_threshold=31), [])
         self.assertEqual(rules.flags(ops[:2], [], CRIT["labels"], 50), [])  # 3 görüş yoksa uyarı yok
         self.assertIsNone(rules.vize(None, 50))
@@ -200,9 +207,20 @@ class RulesEdgeCases(unittest.TestCase):
         self.assertEqual(rules.term_grade(50, 50, 0, 0)["grade"], 50.0)
         self.assertEqual(rules.term_grade(100, 0, 100, 0)["grade"], 100.0)
 
-    def test_assign_external_needs_three_groups(self):
+    def test_assign_external_two_groups(self):
         with self.assertRaises(ValueError):
-            rules.assign_external([(1, 1)], {1: [10], 2: [20]})
+            rules.assign_external([(1, 1)], {1: [10]})  # tek grup
+        with self.assertRaises(ValueError):
+            rules.assign_external([(1, 1)], {1: [10], 2: [20]})  # diğer grupta tek hoca
+        # İki grup: iki dış görüş de diğer gruptan, iki ayrı hocadan gelir; yük dengelenir.
+        st = [(i, 1 + i % 2) for i in range(8)]
+        res = rules.assign_external(st, {1: [10, 11], 2: [20, 21]}, seed=2)
+        for sid, gid in st:
+            self.assertEqual(set(res[sid]), {20, 21} if gid == 1 else {10, 11})
+        # Üç grup varken farklı gruplardan çift tercih edilir.
+        res = rules.assign_external([(1, 1), (2, 1)], {1: [10], 2: [20, 21], 3: [30]}, seed=4)
+        for pair in res.values():
+            self.assertIn(30, pair)
         # Rastgele tohum aynıysa atama aynıdır (tekrarlanabilirlik).
         st = [(i, 1 + i % 3) for i in range(12)]
         gt = {1: [10], 2: [20], 3: [30]}
@@ -281,7 +299,7 @@ class ServiceWithMockData(unittest.TestCase):
         self.assertIn("Görüşler geçme sınırının iki yanında", r[e[1]]["flags"])
         self.assertEqual((r[e[2]]["status"], r[e[2]]["done"]), ("Eksik", 2))
         self.assertEqual(r[e[3]]["status"], "Hakemde")
-        self.assertIn("İşlev: geçiyor ama bir görüş kritik ölçütü yetersiz buldu", r[e[3]]["flags"])
+        self.assertIn("İşlev: geçiyor ama 1 görüş kritik ölçütü yetersiz buldu", r[e[3]]["flags"])
         self.assertEqual(r[e[4]]["status"], "Devamsız")
         s = service.summary(list(r.values()), 50)
         self.assertEqual(s["count"], {"Eksik": 12, "Hakemde": 2, "Hakem kararı": 0, "Tamam": 1, "Devamsız": 1})
@@ -290,12 +308,14 @@ class ServiceWithMockData(unittest.TestCase):
     def test_final_min_blocks_pass(self):
         m = self.m
         e = m.enrollments()[0]["id"]
-        m.score(e, levels(1), levels(1), levels(1))  # final 25
+        low = [0, 0, 2, 2, 0, 0, 0]  # kritik ölçütler asgari, diğerleri kanıt yok → final 20
+        m.score(e, low, low, low)
         m.d.execute("update enrollments set vize1=100, vize2=100 where id=?", (e,))
         m.d.execute("update courses set pass_mark=50, vize_weight=60, final_min=35 where id=?", (m.cid,))
         m.d.commit()
         it = m.item(e)
-        self.assertEqual(it["term"], 70.0)  # ortalama geçer...
+        self.assertEqual((it["status"], it["final"]), ("Tamam", 20.0))
+        self.assertEqual(it["term"], 68.0)  # ortalama geçer...
         self.assertTrue(it["below_min"])  # ...ama final barajının altında
         self.assertEqual(service.summary(m.results(), 50)["passed"], 0)
 
@@ -366,7 +386,9 @@ class ServiceWithMockData(unittest.TestCase):
         self.assertEqual(hist[0]["item"]["status"], "Tamam")
         self.assertEqual(hist[0]["per"], [3.0] * L)
         self.assertEqual(hist[1]["per"], [None] * L)
-        self.assertEqual(service.student_history(m.d, "240003")[0]["name"], "Yeni Ad")  # yeni ad güncellenir
+        # v0.5: numara kimliktir; var olan kaydın adı sessizce başka bir adla değiştirilmez (eski sonuçlar başka
+        # bir kişiye bağlanmasın). Boş ad ise tamamlanır.
+        self.assertEqual(service.student_history(m.d, "240003")[0]["name"], "Mock Öğrenci 3")
         self.assertEqual(service.student_history(m.d, "yok"), (None, []))
         # Ekip hocası kendi adıyla yeniden kullanılır, yeni hesap açılmaz
         self.assertEqual(m.d.execute("select count(*) from users where name='Cem Doğan'").fetchone()[0], 1)
@@ -424,7 +446,12 @@ class ServiceWithMockData(unittest.TestCase):
         self.assertEqual(sel["A"], [])
 
     def test_three_picks_among_passing_projects(self):
-        m = self.m
+        # MiAK seçimi hesap kuralından bağımsızdır; düşük düzeyli projeler hakeme takılmasın diye v1 dönemiyle sınanır.
+        def legacy(mm):
+            mm.d.execute("update courses set calc='v1' where id=?", (mm.cid,))
+            mm.d.commit()
+            return mm
+        m = legacy(self.m)
         for e, lv in zip(m.enrollments("D"), (1, 2, 3, 4)):  # finaller 25, 50, 75, 100
             m.score(e["id"], levels(lv), levels(lv), levels(lv))
         picks = service.miak_selection(m.d, m.course())["D"]
@@ -433,13 +460,13 @@ class ServiceWithMockData(unittest.TestCase):
         self.assertEqual(got, [("Yüksek", 100.0), ("Orta", 75.0), ("Sınırda geçer", 50.0)])
         self.assertEqual(service.MIAK_LEVELS, ("Yüksek", "Orta", "Sınırda geçer"))
         # İki geçen varsa ortanca sınırda geçenle aynı projedir
-        m3 = Mock(self)
+        m3 = legacy(Mock(self))
         for e, lv in zip(m3.enrollments("D"), (1, 2, 4, 0)):
             m3.score(e["id"], levels(lv), levels(lv), levels(lv))
         got = [(p["level"], p["item"]["final"]) for p in service.miak_selection(m3.d, m3.course())["D"]]
         self.assertEqual(got, [("Yüksek", 100.0), ("Orta / Sınırda geçer", 50.0)])
         # Hiç geçen yoksa yalnızca Yüksek ve Orta seçilir
-        m2 = Mock(self)
+        m2 = legacy(Mock(self))
         for e, lv in zip(m2.enrollments("D"), (1, 0, 1, 0)):
             m2.score(e["id"], levels(lv), levels(lv), levels(lv))
         got = [p["levels"] for p in service.miak_selection(m2.d, m2.course())["D"]]
@@ -492,7 +519,11 @@ class WebWithMockData(unittest.TestCase):
                 self.assertEqual(teacher.get(url).status_code, 403)
                 self.assertEqual(self.admin.get(url).status_code, 200)
         expect = {  # url: (hoca, yabancı, hakem, koordinatör)
-            f"/studyo/{cid}/puanla": (200, 403, 403, 403),
+            f"/studyo/{cid}/puanla": (302, 403, 403, 403),  # v0.5: Final ya da Bağımsız görevlerim'e yönlendirir
+            f"/studyo/{cid}/konuk": (200, 403, 403, 403),
+            f"/studyo/{cid}/final": (200, 403, 403, 403),
+            f"/studyo/{cid}/bagimsiz": (200, 403, 403, 403),
+            f"/studyo/{cid}/sonuclar": (200, 403, 403, 403),
             f"/studyo/{cid}/vize": (200, 403, 403, 403),
             f"/studyo/{cid}/dosyalar": (200, 403, 200, 200),
             f"/studyo/{cid}/hakem": (403, 403, 200, 403),
@@ -501,7 +532,7 @@ class WebWithMockData(unittest.TestCase):
             got = tuple(c.get(url).status_code for c in (teacher, outsider, mod, self.admin))
             self.assertEqual(got, codes, url)
         self.assertEqual(self.admin.get("/studyo/999").status_code, 404)
-        self.assertEqual(teacher.get("/studyo/999/puanla").status_code, 404)
+        self.assertEqual(teacher.get("/studyo/999/puanla", follow_redirects=True).status_code, 404)
         # Hoca ana sayfasında kendi stüdyosunu ve bekleyen işini görür
         home = teacher.get("/").text
         self.assertIn("Stüdyo III", home)
@@ -525,9 +556,9 @@ class WebWithMockData(unittest.TestCase):
 
         self.assertEqual(send(other_rid, levels(3)).status_code, 403)  # başka grubun ekip görüşü
         self.assertEqual(send(999999, levels(3)).status_code, 404)
-        self.assertIn("Bütün ölçütleri işaretleyin", send(team_rid, [3] * (L - 1)).text)
-        self.assertIn("Bütün ölçütleri işaretleyin", send(team_rid, [3] * (L - 1) + [7]).text)
-        self.assertIn("Kısa gerekçe yazın", send(team_rid, levels(1)).text)
+        self.assertIn("Yürütücü ekip notu: eksik ölçüt", send(team_rid, [3] * (L - 1)).text)
+        self.assertIn("Yürütücü ekip notu: eksik ölçüt", send(team_rid, [3] * (L - 1) + [7]).text)
+        self.assertIn("kısa gerekçe yazın", send(team_rid, levels(1)).text)
         self.assertIsNone(m.reviews(team_e)["Ekip"]["locked_at"])
         self.assertIn("Fiziksel jüri notu kilitlendi: 25 puan", send(team_rid, levels(1), note="Mock gerekçe").text)
         row = m.reviews(team_e)["Ekip"]
@@ -539,7 +570,7 @@ class WebWithMockData(unittest.TestCase):
         e2 = m.enrollments("B")[1]["id"]
         m.post(c, f"/studyo/{cid}/devam", {"eid": e2, "value": "1"}, page=page)
         self.assertEqual(m.d.execute("select absent from enrollments where id=?", (e2,)).fetchone()[0], 1)
-        self.assertIn("Devamsız işaretli", send(m.reviews(e2)["Ekip"]["id"], levels(3)).text)
+        self.assertIn("devamsızı işaretli", send(m.reviews(e2)["Ekip"]["id"], levels(3)).text)
         ea = m.enrollments("A")[0]["id"]
         m.post(c, f"/studyo/{cid}/devam", {"eid": ea, "value": "1"}, page=page)
         self.assertEqual(m.d.execute("select absent from enrollments where id=?", (ea,)).fetchone()[0], 0)
@@ -552,13 +583,16 @@ class WebWithMockData(unittest.TestCase):
         e1, e2 = [e["id"] for e in m.enrollments("C")[:2]]
         r = m.post(c, f"/studyo/{cid}/vize", {f"v1_{e1}": "55,5", f"v2_{e1}": "64.5", f"v1_{e2}": "abc",
                                               f"v2_{e2}": "-1"}, page=f"/studyo/{cid}/vize", follow_redirects=True)
-        self.assertIn("1 öğrencinin vize notu kaydedildi", r.text)
+        self.assertEqual(r.status_code, 409)  # hatalı alan varken sayfa girilen değerlerle yeniden gösterilir
+        self.assertIn("2 vize notu kaydedildi", r.text)
         self.assertIn("kaydedilmedi: abc, -1", r.text)
+        self.assertIn('value="abc"', r.text)  # hatalı giriş kaybolmaz
         self.assertEqual(tuple(m.d.execute("select vize1, vize2 from enrollments where id=?", (e1,)).fetchone()),
                          (55.5, 64.5))
         self.assertEqual(m.item(e1)["vize"], 60.0)
-        # Boş bırakılan alan notu siler
-        m.post(c, f"/studyo/{cid}/vize", {f"v1_{e1}": "55,5"}, page=f"/studyo/{cid}/vize")
+        # Boşaltılan alan notu siler (ekranda görülen eski değer o-alanında gelir)
+        m.post(c, f"/studyo/{cid}/vize", {f"v1_{e1}": "55,5", f"ov1_{e1}": "55.5", f"v2_{e1}": "", f"ov2_{e1}": "64.5"},
+               page=f"/studyo/{cid}/vize")
         self.assertIsNone(m.d.execute("select vize2 from enrollments where id=?", (e1,)).fetchone()[0])
 
     def test_moderation_flow(self):
@@ -614,8 +648,8 @@ class WebWithMockData(unittest.TestCase):
         def act(data):
             return m.post(self.admin, f"/studyo/{cid}/islem", data, page=page, follow_redirects=True)
 
-        self.assertIn("Geçme notu 1–99", act({"act": "settings", "pass_mark": "150"}).text)
-        self.assertIn("Geçme notu 1–99", act({"act": "settings", "pass_mark": "abc"}).text)
+        self.assertIn("Geçme sınırı 1–99", act({"act": "settings", "pass_mark": "150"}).text)
+        self.assertIn("Geçme sınırı 1–99", act({"act": "settings", "pass_mark": "abc"}).text)
         self.assertIn("Bağlantı geçersiz", act({"act": "settings", "pass_mark": "50", "submission_url": "x"}).text)
         act({"act": "settings", "pass_mark": "60", "diff": "15", "vize_weight": "30", "final_min": "40",
              "submission_url": "https://classroom.example/c"})
@@ -636,7 +670,10 @@ class WebWithMockData(unittest.TestCase):
         self.assertFalse(m.d.execute("select 1 from moderators where user_id=?", (m.outsider,)).fetchone())
         self.assertIn("Bağlantı geçersiz", act({"act": "link", "eid": e, "url": "javascript:alert(1)"}).text)
         act({"act": "link", "eid": e, "url": "https://drive.example/p1"})
-        act({"act": "flag", "eid": e})
+        self.assertIn("gerekçe yazın", act({"act": "flag", "eid": e}).text)  # v0.5: gerekçesiz gönderilmez
+        act({"act": "flag", "eid": e, "reason": "Pafta eksik teslim edildi"})
+        self.assertEqual(m.d.execute("select manual_reason from enrollments where id=?", (e,)).fetchone()[0],
+                         "Pafta eksik teslim edildi")
         act({"act": "absent", "eid": e, "value": "1"})
         row = m.d.execute("select project_url, manual_flag, absent from enrollments where id=?", (e,)).fetchone()
         self.assertEqual(tuple(row), ("https://drive.example/p1", 1, 1))
@@ -645,13 +682,18 @@ class WebWithMockData(unittest.TestCase):
         self.assertIn("Ortak yürüyen gruplar kaydedildi", act({"act": "units", "units": "C,D"}).text)
         self.assertIn("grubu iki ortak birimde", act({"act": "units", "units": "A,B\nB,C"}).text)
         self.assertEqual(act({"act": "bilinmeyen"}).status_code, 400)
-        # Kapat → değişiklik yok → yeniden aç
-        self.assertIn("Dönem kapatıldı", act({"act": "close"}).text)
+        # Puanlama başladıktan sonra akademik kurallar kilitli; yalnızca teslim bağlantısı değişir
+        self.assertIn("kilitli", act({"act": "settings", "pass_mark": "55", "submission_url": "https://x.example/y"}).text)
+        self.assertEqual((m.course()["pass_mark"], m.course()["submission_url"]), (60, "https://x.example/y"))
+        # Eksik varken kapatılamaz (tek liste) → kapalı dönemde değişiklik yok → yeniden aç
+        r = act({"act": "close"})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("vize notu eksik", r.text)
+        m.d.execute("update courses set closed=1 where id=?", (cid,))
+        m.d.commit()
         self.assertIn("kapatıldı; değişiklik yapılamaz", act({"act": "settings", "pass_mark": "55"}).text)
-        self.assertEqual(m.course()["pass_mark"], 60)
         self.assertIn("Dönem yeniden açıldı", act({"act": "reopen"}).text)
-        act({"act": "settings", "pass_mark": "55"})
-        self.assertEqual(m.course()["pass_mark"], 55)
+        self.assertEqual(m.course()["closed"], 0)
         # Durum filtresi
         r = self.admin.get(f"{page}?durum=Devamsız")
         self.assertEqual(r.status_code, 200)
@@ -660,15 +702,19 @@ class WebWithMockData(unittest.TestCase):
     def test_new_course_validation_in_web(self):
         m = self.m
         form = {"term": "2030 Güz", "studio": "IV", "pass_mark": "50", "n": str(L), "topic": "Web mock",
-                "people": "A;Hoca X\nB;Hoca Y", "students": "1;Ali;A",
+                "people": "", "students": "1;Ali;A",
                 **{f"label{i}": f"K{i}" for i in range(L)}, **{f"w{i}": str(w) for i, w in enumerate(CRIT["weights"])}}
         r = m.post(self.admin, "/yeni", form, page="/yeni")
-        self.assertIn("en az üç grup", r.text)
+        self.assertIn("En az bir grup", r.text)
         self.assertEqual(m.d.execute("select count(*) from courses").fetchone()[0], 1)  # hiçbir şey yazılmadı
-        form["people"] = "A;Hoca X\nB;Hoca Y\nC;Hoca Z"
+        # v0.5: tek grup ve tek yürütücü kurulabilir; bağımsız jüri dağıtımı kurulumdan ayrıdır
+        form["people"] = "A;Hoca X <x@mock.edu.tr>"
         r = m.post(self.admin, "/yeni", form, page="/yeni")
-        self.assertEqual(r.status_code, 302)  # deneme kipinde parola üretilmez, doğrudan stüdyoya gider
+        self.assertEqual(r.status_code, 302)  # deneme kipinde parola üretilmez, doğrudan dağıtım bölümüne gider
+        self.assertIn("#dagitim", r.headers["Location"])
         self.assertEqual(m.d.execute("select count(*) from courses").fetchone()[0], 2)
+        page = self.admin.get(r.headers["Location"].split("#")[0]).text
+        self.assertIn("2 görev atanamıyor", page)  # havuz boş: eksik sayısı ve nedeni gösterilir
 
     def test_csv_export_escapes_formulas(self):
         m, cid = self.m, self.m.cid
@@ -686,7 +732,7 @@ class WebWithMockData(unittest.TestCase):
         data = {row[0]: row for row in rows[2:] if row and row[0].isdigit()}
         self.assertEqual(len(data), 17)
         self.assertEqual(data["777"][1], "'=HYPERLINK(1)")
-        self.assertEqual(data["777"][12], "66.7")  # (75+75+50)/3
+        self.assertEqual(data["777"][12], "68.8")  # v0.5: 75×0,50 + 75×0,25 + 50×0,25 = 68,75 → 68,8
         self.assertEqual(data["777"][14], "Tamam")
         matrix = [row for row in rows if row and row[0] in CRIT["labels"]]
         self.assertEqual(len(matrix), L)
@@ -843,7 +889,7 @@ class AuthWithMockData(unittest.TestCase):
         teacher = m.client(self.cem, "cem-mock-parola")
         admin = m.client(m.admin, ADMIN_PW)
         r = m.post(admin, "/hesaplar", {"act": "reset", "user_id": self.cem}, page="/hesaplar")
-        new_pw = re.search(r"parola <code>([^<]+)</code>", r.text).group(1)
+        new_pw = re.findall(r"<td><code>([^<]+)</code></td>", r.text)[1]
         self.assertEqual(teacher.get("/").status_code, 302)  # eski oturum geçersiz
         m.client(self.cem, new_pw)
         self.assertEqual(m.post(admin, "/hesaplar", {"act": "reset", "user_id": m.admin},
@@ -853,13 +899,13 @@ class AuthWithMockData(unittest.TestCase):
         m = self.m
         admin = m.client(m.admin, ADMIN_PW)
         form = {"term": "2030 Güz", "studio": "IV", "pass_mark": "50", "n": str(L), "topic": "Web mock",
-                "people": "A;Yeni Hoca Bir\nB;Yeni Hoca İki\nC;Cem Doğan", "students": "1;A\n2;B\n3;C",
+                "people": f"A;Yeni Hoca Bir <bir@mock.edu.tr>\nB;Yeni Hoca İki <iki@mock.edu.tr>\nC;{P['Cem Doğan']}", "students": "1;A\n2;B\n3;C",
                 **{f"label{i}": f"K{i}" for i in range(L)}, **{f"w{i}": str(w) for i, w in enumerate(CRIT["weights"])}}
         r = m.post(admin, "/yeni", form, page="/yeni")
         creds = re.findall(r"<code>([^<]+)</code></td><td><code>([^<]+)</code>", r.text)
-        self.assertEqual([u for u, _ in creds], ["yeni.hoca.bir", "yeni.hoca.iki"])  # Cem mevcut hesap
+        self.assertEqual([u for u, _ in creds], ["bir", "iki"])  # Cem e-postasıyla mevcut hesaba bağlanır
         c = m.client(m.uid("Yeni Hoca İki"), creds[1][1])
-        self.assertEqual(c.get("/studyo/2/puanla").status_code, 200)
+        self.assertEqual(c.get("/studyo/2/puanla", follow_redirects=True).status_code, 200)
 
 
 # ============================================================================ deneme kipi örnek verisi
@@ -877,9 +923,17 @@ class DemoSeed(unittest.TestCase):
         d = dbm.connect(db)
         self.addCleanup(d.close)
         self.assertEqual(d.execute("select count(*) from users where role='admin'").fetchone()[0], 1)
-        self.assertEqual(d.execute("select count(*) from courses").fetchone()[0], 2)
-        self.assertEqual(d.execute("select count(*) from enrollments").fetchone()[0], 160)
-        self.assertEqual(d.execute("select count(*) from students").fetchone()[0], 80)  # aynı öğrenciler iki dönemde
+        # v0.5 demo: sekiz stüdyo; II ve III aynı 80 öğrenciyle, diğer altı stüdyo farklı yapılarla (90 öğrenci)
+        self.assertEqual([r[0] for r in d.execute("select studio from courses order by id")],
+                         ["II", "III", "I", "IV", "V", "VI", "VII", "VIII"])
+        self.assertEqual(d.execute("select count(*) from enrollments").fetchone()[0], 250)
+        self.assertEqual(d.execute("select count(*) from students").fetchone()[0], 170)
+        self.assertEqual(dict(d.execute("select studio, calc from courses where studio in ('II','III')")),
+                         {"II": "v1", "III": "v2"})  # eski dönem kendi kuralıyla korunur
+        self.assertIsNotNone(service.general_coordinator(d))
+        self.assertEqual(d.execute("select count(*) from studio_coordinators").fetchone()[0], 8)
+        self.assertEqual(d.execute("select count(*) from groups g join courses c on c.id=g.course_id "
+                                   "where c.studio='I'").fetchone()[0], 1)  # tek gruplu örnek
         for f in d.execute("select stored from files"):
             self.assertTrue(fs.path_of(root, f[0]).exists())
         statuses = Counter()
@@ -896,11 +950,12 @@ class DemoSeed(unittest.TestCase):
             c = app.test_client()
             t_ = tok(c.get("/giris").text)
             c.post("/giris", data={"csrf": t_, "uid": u["id"]})
-            urls = ["/"] + ([f"/studyo/{i}" for i in (1, 2)] + ["/ogrenci?no=23010001", "/hesaplar", "/kayitlar"]
-                            if u["role"] == "admin" else [f"/studyo/{i}/{p}" for i in (1, 2)
+            ids = range(1, 9)
+            urls = ["/"] + ([f"/studyo/{i}" for i in ids] + ["/ogrenci?no=23010001", "/hesaplar", "/kayitlar", "/genel"]
+                            if u["role"] == "admin" else [f"/studyo/{i}/{p}" for i in ids
                                                           for p in ("puanla", "vize", "dosyalar", "hakem")])
             for url in urls:
-                code = c.get(url).status_code
+                code = c.get(url, follow_redirects=True).status_code
                 self.assertIn(code, (200, 403), f"{u['id']} {url}")
 
 

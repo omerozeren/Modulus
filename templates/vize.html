@@ -1,16 +1,44 @@
 {% extends "base.html" %}{% block title %}Vize · Stüdyo {{ c.studio }}{% endblock %}
+{% from "_score.html" import tnav with context %}
+{% macro vin(e, k, it) %}{% set key = 'v' ~ k ~ '_' ~ e.id %}{% set cur = e['vize' ~ k] %}{% set curs = '' if cur is none else '%g'|format(cur) %}
+{% set off = c.closed or e.absent %}
+<input aria-label="{{ e.number }} {{ k }}. vize" name="{{ key }}" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="{{ values[key] if key in values else curs }}" style="width:96px" {{ 'disabled' if off }}{% if marks.get(key) %} class="bad"{% endif %}>
+<input type="hidden" name="o{{ key }}" value="{{ orig[key] if key in orig else curs }}" {{ 'disabled' if off }}>
+{% set mk = 'm' ~ k ~ '_' ~ e.id %}{% set mcur = e['vize' ~ k ~ '_absent'] %}
+<br><label class="small vmiss"><input type="checkbox" name="{{ mk }}" value="1" {{ 'checked' if mcur }} {{ 'disabled' if off }}> Vizeye katılmadı</label>
+<input type="hidden" name="p{{ mk }}" value="1" {{ 'disabled' if off }}><input type="hidden" name="o{{ mk }}" value="{{ 1 if mcur else 0 }}" {{ 'disabled' if off }}>
+{% if mcur and cur is none %}<br><span class="small">Not bekleniyor (mazeret/telafi sonrası girilebilir)</span>{% endif %}
+{% if marks.get(key) %}<br><span class="small" style="color:var(--clay-ink)">{{ marks[key] }}</span>{% endif %}{% endmacro %}
 {% block body %}
-<div class="small">{{ c.term }} · Grup {{ grp.code }}</div>
-<h1>Stüdyo {{ c.studio }} · vize notları</h1>
-<p class="lead">İki vize jürisinin notlarını grubunuz için siz girersiniz. Vize, iki notun ortalamasıdır. Vizede ek görüş ya da hakem yoktur. Notları istediğiniz zaman düzeltebilirsiniz; dönem kapatılınca kilitlenir.</p>
-{% if c.closed %}<div class="flash">Bu dönem kapatıldı. Notlar yalnızca görüntülenebilir.</div>{% endif %}
-<form method="post" action="{{ url_for('vize', cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}">
-<div class="tablebox"><table><thead><tr><th>Öğrenci</th><th>No</th><th class="num">1. vize jürisi</th><th class="num">2. vize jürisi</th><th class="num">Vize</th></tr></thead><tbody>
-{% for it in mine %}{% set e = it.e %}<tr {% if e.absent %}style="opacity:.6"{% endif %}><td>{{ e.student_name or e.label }}{% if e.absent %} <span class="chip Devamsız">Devamsız</span>{% endif %}</td><td>{{ e.number }}</td>
-<td class="num"><input aria-label="{{ e.number }} 1. vize" name="v1_{{ e.id }}" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="{{ '' if e.vize1 is none else '%g'|format(e.vize1) }}" style="width:100px" {{ 'disabled' if c.closed }}></td>
-<td class="num"><input aria-label="{{ e.number }} 2. vize" name="v2_{{ e.id }}" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="{{ '' if e.vize2 is none else '%g'|format(e.vize2) }}" style="width:100px" {{ 'disabled' if c.closed }}></td>
-<td class="num"><b>{{ '–' if it.vize is none else it.vize }}</b></td></tr>{% else %}<tr><td colspan="5">Grubunuzda öğrenci yok.</td></tr>{% endfor %}
+{{ tnav(c, nav, 'vize') }}
+<h2>Vize notları</h2>
+<p class="small">İki vize jürisinin notlarını grubunuz için siz girersiniz. Vize, iki notun ortalamasıdır{% if c.calc != 'v1' %} (tek ondalık, yarım yukarı){% endif %}; biri eksikse vize “Not bekleniyor” görünür, tek not ortalama yerine kullanılmaz. “Vizeye katılmadı” yalnızca o sınavın katılımını kaydeder, 0 puan üretmez ve dönem devamsızlığı sayılmaz. Yalnızca değiştirdiğiniz alanlar kaydedilir: aynı grubun başka bir yürütücüsü siz ekranı açtıktan sonra bir alanı değiştirdiyse onun kaydı ezilmez.</p>
+{% set n_abs = mine|selectattr('e.absent')|list|length %}
+<p class="row counts" id="devam"><span class="chip Tamam">Değerlendirmede {{ mine|length - n_abs }}</span><span class="chip Devamsız">Dönem devamsızı {{ n_abs }}</span></p>
+<form method="post" action="{{ url_for('vize', cid=c.id) }}" id="vizeform"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sr-default" tabindex="-1" aria-hidden="true">Kaydet</button>
+<div class="tablebox"><table><thead><tr><th>Öğrenci</th><th>No</th><th>1. vize</th><th>2. vize</th><th class="num">Vize ortalaması</th><th>Devam durumu</th></tr></thead><tbody>
+{% for it in mine %}{% set e = it.e %}<tr {% if e.absent %}class="absent-row"{% endif %}><td>{{ e.student_name or e.label }}</td><td>{{ e.number }}</td>
+<td>{{ vin(e, 1, it) }}</td><td>{{ vin(e, 2, it) }}</td>
+<td class="num"><b>{% if it.vize is not none %}{{ it.vize }}{% elif e.vize1 is not none or e.vize2 is not none or e.vize1_absent or e.vize2_absent %}<span class="small">Not bekleniyor</span>{% else %}–{% endif %}</b></td>
+<td>{% if e.absent %}<span class="chip Devamsız">Dönem devamsızı</span>{% else %}<span class="small">Değerlendirmede</span>{% endif %}
+{% if not c.closed %}<br><button class="ghost small" name="devam" value="{{ e.id }}:{{ 0 if e.absent else 1 }}" data-confirm-msg="{% if e.absent %}{{ e.student_name or e.label }} ({{ e.number }}) yeniden değerlendirmeye alınacak. Daha önce girilmiş notları geri gelir, eksik görevleri yeniden kontrol edilip atanır. Bu sayfadaki kaydedilmemiş vize girişleri de kaydedilir. Devam edilsin mi?{% else %}{{ e.student_name or e.label }} ({{ e.number }}) dönem devamsızı işaretlenecek. Öğrenci puanlamadan, bekleyen görevlerden ve başarı hesaplarından çıkar; kilitsiz bağımsız jüri görevleri serbest kalır. Girilmiş notlar silinmez, işaret kaldırılınca geri gelir. Bu sayfadaki kaydedilmemiş vize girişleri de kaydedilir. Devam edilsin mi?{% endif %}">{{ 'Değerlendirmeye al' if e.absent else 'Dönem devamsızı işaretle' }}</button>{% endif %}</td></tr>{% else %}<tr><td colspan="6">Grubunuzda öğrenci yok.</td></tr>{% endfor %}
 </tbody></table></div>
-{% if not c.closed and mine %}<p class="row" style="margin-top:14px"><button class="clay">Vize notlarını kaydet</button><a class="btn ghost" href="{{ url_for('score_page', cid=c.id) }}">Final puanlamasına geç</a></p>{% endif %}
+{% if not c.closed and mine %}<p class="row" style="margin-top:14px"><button class="clay">Vize notlarını kaydet</button><a class="btn ghost" href="{{ url_for('guest_page', cid=c.id) }}">Konuk jüriye geç</a><a class="btn ghost" href="{{ url_for('final_page', cid=c.id) }}">Finale geç</a></p>{% endif %}
 </form>
+
+{% if not c.closed %}
+<h2 id="liste" style="margin-top:32px">Grubumun öğrenci listesi</h2>
+<p class="small"><b>1.</b> OBS'den indirdiğiniz Excel listesini açın. <b>2.</b> Öğrenci numarası ve ad soyad hücrelerini seçip kopyalayın (başlık satırı ya da ayrı “Ad”, “Soyad” sütunları da olabilir). <b>3.</b> Aşağıdaki tabloya tıklayıp yapıştırın ya da Excel dosyasını yükleyin. <b>4.</b> Kırmızı hücreleri düzeltip kaydedin. Öğrenciler grubunuza kendiliğinden atanır.</p>
+<p class="small">Numara kimliktir: kayıtlı öğrencinin numarası değiştirilemez, adı boşsa tamamlanır, farklı yazılmışsa kayıtlı ad korunur. Başka bir grupta kayıtlı öğrenci eklenmez (stüdyo koordinatörüne başvurun). Hatalı bir satır diğerlerinin kaydını engellemez; kaydedilemeyen satırlar tabloda kalır. Vize, kilitli görüş ya da dosyası olan öğrenci silinemez; değerlendirmeye girmeyecekse yukarıdaki tablodan “Dönem devamsızı işaretle”yi kullanın.</p>
+{% from "_sheet.html" import sheet %}
+<form method="post" action="{{ url_for('group_roster', cid=c.id) }}" id="listeform"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="sheet">
+{{ sheet("students", with_drafts(roster, sheet_drafts.get("roster")), act="sheet", check_url=url_for('group_roster', cid=c.id), min_rows=5) }}
+<button class="clay">Listeyi kaydet</button></form>
+{% endif %}
+<script>
+// Kaydedilmemiş vize girişi varken sayfadan çıkılırsa uyar.
+(()=>{const f=document.getElementById('vizeform');let dirty=false;f.addEventListener('input',()=>dirty=true);
+f.addEventListener('submit',e=>{const b=e.submitter;if(b&&b.dataset.confirmMsg&&!confirm(b.dataset.confirmMsg)){e.preventDefault();return;}dirty=false;});
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});})();
+</script>
 {% endblock %}

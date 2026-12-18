@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Grubumun sonuçları · Stüdyo {{ c.studio }}{% endblock %}
+{% from "_score.html" import tnav with context %}
+{% block body %}
+{{ tnav(c, nav, 'sonuc') }}
+<h2>Grubumun sonuçları</h2>
+<p class="small">Vize, fiziksel jüri notu ve süreç durumu. Final ve dönem notu kesinleşince görünür; bağımsız görüşler bireysel olarak gösterilmez. {% if c.calc == 'v1' %}Final notu üç görüşün eşit ortalamasıdır (v0.4 kuralı, bu dönem için korunur){% else %}Final = fiziksel jüri × 0,50 + bağımsız jüri 1 × 0,25 + bağımsız jüri 2 × 0,25{% endif %}. Dönem notu bilgi amaçlıdır: vize %{{ '%g'|format(c.vize_weight) }}, final %{{ '%g'|format(100 - c.vize_weight) }}; finalde {{ '%g'|format(c.final_min) }} altı baraj sayılır. Resmî not ÖBS'ye girilen nottur.</p>
+<div class="tablebox"><table><thead><tr><th>Öğrenci</th><th>No</th><th class="num">Vize</th><th>Fiziksel jüri</th><th>Süreç</th><th class="num">Final</th><th class="num">Dönem notu</th><th>Akademik başarı</th></tr></thead><tbody>
+{% for r in rows %}<tr {% if r.absent %}style="opacity:.6"{% endif %}><td>{{ r.name }}</td><td>{{ r.number }}</td>
+<td class="num">{% if r.vize is not none %}{{ r.vize }}{% elif r.vize_wait %}<span class="small">Not bekleniyor</span>{% else %}–{% endif %}</td>
+<td class="small">{% if r.panel_score is not none %}<b>{{ r.panel_score|r1 }}</b>{% if r.panel|length > 1 %}<br>{% for m in r.panel %}{{ m.name }} {{ m.score|r1 }}{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>
+<td><span class="chip {{ r.status }}">{{ 'Dönem devamsızı' if r.absent else r.status }}</span></td>
+<td class="num"><b>{{ '–' if r.final is none else r.final }}</b></td>
+<td class="num">{% if r.term is not none %}<b>{{ r.term }}</b>{% if r.below_min %}<br><span class="small" style="color:var(--clay-ink)">final barajı altında</span>{% endif %}{% else %}–{% endif %}</td>
+<td class="small">{{ r.success }}</td></tr>{% else %}<tr><td colspan="8">Grubunuzda öğrenci yok.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

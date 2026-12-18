@@ -119,7 +119,7 @@ create table if not exists jury_guests(
   created_at text not null default current_timestamp
 );
 -- Fiziksel jüri dökümü: 'Ekip' görüşünü oluşturan tek tek notlar. guest_id 0 = yürütücü.
--- Ekip görüşünün puanı ve düzeyleri bu notların aritmetik ortalamasıdır.
+-- Ekip görüşü (fiziksel jüri) = yürütücü ekip puanı ve puan veren her konuğun puanının eşit ortalaması.
 create table if not exists panel_scores(
   id integer primary key,
   enrollment_id integer not null references enrollments(id),
@@ -132,6 +132,62 @@ create table if not exists panel_scores(
 create table if not exists studio_coordinators(
   studio text primary key,
   user_id integer not null references users(id)
+);
+-- Başka stüdyolardan bağımsız jüri: koordinatör stüdyo için bir kez seçer, sistem projeleri dağıtır.
+create table if not exists external_raters(
+  course_id integer not null references courses(id),
+  user_id integer not null references users(id),
+  added_by integer references users(id),
+  primary key(course_id, user_id)
+);
+-- Kilitli görüşün yetkili kişice yeniden açılması ve değerlendiricinin düzeltmesi (eski/yeni değer, gerekçe, kim, ne zaman).
+create table if not exists review_reopens(
+  id integer primary key,
+  review_id integer not null references reviews(id),
+  enrollment_id integer not null references enrollments(id),
+  role text not null,
+  old_levels text, old_score real, old_note text not null default '', old_panel text,
+  reason text not null,
+  opened_by integer not null references users(id),
+  opened_at text not null default current_timestamp,
+  new_levels text, new_score real,
+  relocked_by integer references users(id),
+  relocked_at text
+);
+-- MiAK: hedef altındaki yeterlilik için kısa iyileştirme notu; aynı stüdyonun sonraki döneminde gösterilir.
+create table if not exists improvement_notes(
+  id integer primary key,
+  course_id integer not null references courses(id),
+  code text not null,
+  note text not null,
+  user_id integer references users(id),
+  at text not null default current_timestamp,
+  unique(course_id, code)
+);
+-- Konuk jüri kaydı (v0.5): yürütücünün bir öğrenci için onayladığı konuk değerlendirmesi. Ekip kaydıdır; aynı
+-- grubun bütün yürütücüleri görür. status 'puan' (bütün ölçütler) ya da 'katilmadi' (bu projeye not vermedi,
+-- ortalamaya girmez). Fiziksel jüri kilitlenince panel_scores'a yazılır ve değiştirilemez. version: eşzamanlı
+-- düzenlemede eski ekranın yeni kaydı ezmemesi için.
+create table if not exists guest_entries(
+  enrollment_id integer not null references enrollments(id),
+  guest_id integer not null references jury_guests(id),
+  status text not null check(status in ('puan','katilmadi')),
+  levels text,
+  note text not null default '',
+  version integer not null default 1,
+  updated_by integer references users(id),
+  updated_at text not null default current_timestamp,
+  primary key(enrollment_id, guest_id)
+);
+-- Kişisel taslak (v0.5): onaylanmamış seçimler. Kullanıcıya, göreve (görüş), öğrenciye (görüşün kaydı) ve
+-- gerekirse konuğa göre ayrıdır; başka kullanıcı göremez. guest_id 0 = kendi görüşü.
+create table if not exists score_drafts(
+  user_id integer not null references users(id),
+  review_id integer not null references reviews(id),
+  guest_id integer not null default 0,
+  data text not null,
+  updated_at text not null default (strftime('%Y-%m-%d %H:%M:%f','now')),
+  primary key(user_id, review_id, guest_id)
 );
 create index if not exists ix_jury_guests on jury_guests(course_id, group_id);
 create index if not exists ix_panel on panel_scores(enrollment_id);
@@ -149,11 +205,27 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 MIGRATIONS = {
-    "courses": {"submission_url": "text not null default ''", "vize_weight": "real not null default 40",
-                "final_min": "real not null default 35"},
     "enrollments": {"project_url": "text not null default ''", "vize1": "real", "vize2": "real"},
     "groups": {"unit": "text not null default ''"},
+    # Hesap türü: 'yurutucu' ya da 'hakem'. Koordinatörlük studio_coordinators, genel koordinatörlük meta tablosundan.
+    # Kimlik: kurumsal e-posta ya da personel numarası (ad soyad kimlik değildir).
+    "users": {"kind": "text not null default 'yurutucu'", "created_by": "integer", "email": "text not null default ''",
+              "staff_no": "text not null default ''", "must_change": "integer not null default 0",
+              # Son başarılı giriş: koordinatör, hiç kullanılmayan (büyük olasılıkla mükerrer) hesabı görür.
+              "last_login": "text"},
+    # Hesap kuralı: v0.5 öncesi dönemler 'v1' (eşit ortalama) kalır; yeni dönemler 'v2' ile kurulur.
+    "courses": {"submission_url": "text not null default ''", "vize_weight": "real not null default 40",
+                "final_min": "real not null default 35", "calc": "text not null default 'v1'"},
 }
+MIGRATIONS["enrollments"]["manual_reason"] = "text not null default ''"
+# Vizeye katılmadı (1. ve 2. vize ayrı): yalnızca o sınavın katılım durumu; puan üretmez, dönem devamsızlığı değildir.
+MIGRATIONS["enrollments"]["vize1_absent"] = "integer not null default 0"
+MIGRATIONS["enrollments"]["vize2_absent"] = "integer not null default 0"
+
+INDEXES = """
+create unique index if not exists ux_users_email on users(lower(email)) where email<>'';
+create unique index if not exists ux_users_staff on users(staff_no) where staff_no<>'';
+"""
 
 
 def init(path: Path) -> None:
@@ -178,36 +250,54 @@ def init(path: Path) -> None:
         for col, decl in cols.items():
             if col not in have:
                 d.execute(f"alter table {table} add column {col} {decl}")
+    d.executescript(INDEXES)
     d.commit()
     d.close()
 
 
-# Sabit (hard coded) sistem yöneticisi hesabı. Uygulama her açılışta bu hesabı oluşturur ya da
-# parolasını bu değere geri döndürür; veritabanı taşınmasa bile giriş hep bu bilgilerle yapılabilir.
-ADMIN_USERNAME = "admin"
-ADMIN_PASSWORD = "123456"
-ADMIN_NAME = "Sistem Yöneticisi"
+# Sunucuda tek kullanımlık kurulum kodu, yeni masaüstü pilotunda geçici yönetici parolası kullanılır.
+SETUP_FILE = "KURULUM_KODU.txt"
+LEGACY_ADMIN_PASSWORD = "123456"
 
 
-def ensure_admin(path: Path) -> int:
-    """Sabit sistem yöneticisi hesabını hazırlar ve kimliğini döndürür."""
-    from werkzeug.security import check_password_hash, generate_password_hash
+def has_admin(path: Path) -> bool:
     d = connect(path)
     try:
-        u = d.execute("select * from users where username=?", (ADMIN_USERNAME,)).fetchone()
-        if u is None:
-            pw_hash = generate_password_hash(ADMIN_PASSWORD, method="pbkdf2:sha256:600000")
-            d.execute("insert into users(username,name,role,pw_hash) values(?,?,'admin',?)",
-                      (ADMIN_USERNAME, ADMIN_NAME, pw_hash))
-            log(d, None, "sabit sistem yöneticisi oluşturuldu", ADMIN_USERNAME)
-        elif (u["role"] != "admin" or not u["active"] or not u["pw_hash"]
-              or not check_password_hash(u["pw_hash"], ADMIN_PASSWORD)):
-            pw_hash = generate_password_hash(ADMIN_PASSWORD, method="pbkdf2:sha256:600000")
-            # version artar: parola değiştiyse açık oturumlar kapanır.
-            d.execute("update users set role='admin', active=1, pw_hash=?, version=version+1 where id=?",
-                      (pw_hash, u["id"]))
+        return d.execute("select 1 from users where role='admin' and active=1").fetchone() is not None
+    finally:
+        d.close()
+
+
+def setup_code(data_dir: Path, create: bool = True) -> str | None:
+    """Sistem yöneticisi yoksa tek kullanımlık kurulum kodunu döndürür (gerekirse üretir)."""
+    import secrets
+    f = data_dir / SETUP_FILE
+    if f.exists():
+        code = f.read_text(encoding="utf-8").split()[-1].strip()
+        if code:
+            return code
+    if not create:
+        return None
+    code = "-".join(secrets.token_hex(3).upper() for _ in range(3))
+    f.write_text(f"MODULUS ilk kurulum kodu (tek kullanımlık): {code}\n", encoding="utf-8")
+    try:
+        import os
+        os.chmod(f, 0o600)
+    except OSError:
+        pass
+    return code
+
+
+def flag_legacy_admin(path: Path) -> bool:
+    """Ortak parolayı işaretle ve ilk girişini tamamlamamış etkin yönetici olup olmadığını bildir."""
+    from werkzeug.security import check_password_hash
+    d = connect(path)
+    try:
+        for u in d.execute("select id, pw_hash from users where role='admin' and must_change=0").fetchall():
+            if u["pw_hash"] and check_password_hash(u["pw_hash"], LEGACY_ADMIN_PASSWORD):
+                d.execute("update users set must_change=1 where id=?", (u["id"],))
         d.commit()
-        return d.execute("select id from users where username=?", (ADMIN_USERNAME,)).fetchone()[0]
+        return d.execute("select 1 from users where role='admin' and active=1 and must_change=1").fetchone() is not None
     finally:
         d.close()
 

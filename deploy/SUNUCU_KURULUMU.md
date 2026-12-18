@@ -1,4 +1,6 @@
-# MODULUS · sunucu kurulumu (Bilgi İşlem için)
+# MODULUS v0.6 · sunucu kurulumu (Bilgi İşlem için)
+
+Sunucuda aşağıdaki hizmeti veya Docker kurulumunu kullanın. Masaüstüne özel `--pilot` seçeneğini sunucu komutuna eklemeyin. Yeni sunucu kurulumu yöneticiyi tek kullanımlık kodla oluşturur.
 
 Bu kurulumdan sonra bütün hocalar tek bir adresten (örneğin `https://juri.mimarlik.ktun.edu.tr`) bilgisayar, tablet ya da telefonla girer. Hiçbir hocanın bilgisayarına kurulum yapılmaz.
 
@@ -14,19 +16,21 @@ Bu kurulumdan sonra bütün hocalar tek bir adresten (örneğin `https://juri.mi
 ```sh
 sudo useradd -r -s /usr/sbin/nologin modulus
 sudo mkdir -p /opt/modulus /var/lib/modulus && sudo chown modulus: /var/lib/modulus
-sudo cp -r MODULUS/* /opt/modulus/
+sudo cp -r Modulus/. /opt/modulus/
 sudo cp /opt/modulus/deploy/modulus.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now modulus
-sudo cat /var/lib/modulus/KURULUM_KODU.txt        # ilk koordinatör hesabı için tek kullanımlık kod
+sudo cat /var/lib/modulus/KURULUM_KODU.txt        # ilk sistem yöneticisi hesabı için tek kullanımlık kod
 ```
 
 **nginx:** `deploy/nginx-modulus.conf` dosyasını alan adı ve sertifika yollarına göre düzenleyip etkinleştirin. Uygulama yalnızca `127.0.0.1:8071` adresini dinler; dışarıya yalnızca HTTPS açılır.
 
-**Yedek:** `deploy/yedekle.sh` dosyasını günlük bir cron görevine ekleyin. Betik veritabanını ve yüklenen dosyaları yedekler; yedekler 60 gün saklanır. Koordinatör ekrandaki "Yedek indir" ile de anlık yedek alabilir.
+**Yedek:** `deploy/yedekle.sh` dosyasını günlük bir cron görevine ekleyin. Betik veritabanını ve yüklenen dosyaları yedekler; yedekler 60 gün saklanır. Sistem yöneticisi ekrandaki "Yedek indir" ile de anlık yedek alabilir.
 
 **Sağlık kontrolü:** `https://<adres>/saglik` adresi `{"durum": "çalışıyor"}` döndürür.
 
-**Güncelleme:** `/opt/modulus` altındaki dosyaları yeni sürümle değiştirip `sudo systemctl restart modulus` çalıştırın. Veritabanı şeması kendiliğinden güncellenir, veri kaybolmaz.
+**Güncelleme** öncesinde veri klasörünü yedekleyin. `/opt/modulus` altındaki uygulama dosyalarını yeni sürümle değiştirip `sudo systemctl restart modulus` çalıştırın. Şema kendiliğinden güncellenir. Mevcut kayıtlar ve kesinleşmiş notlar korunur. Boş bir pilot için ayrı bir veri klasörü seçin.
+
+**Docker** kullanıyorsanız `Modulus` klasöründe `docker compose up -d --build` çalıştırın. Yeni veri biriminde kurulum kodunu `docker compose logs modulus` çıktısında veya konteynerdeki `/data/KURULUM_KODU.txt` dosyasında bulabilirsiniz. Mevcut veri birimi sonraki açılışlarda korunur.
 
 ## Güvenlik notları
 

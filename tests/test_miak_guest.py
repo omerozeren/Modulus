@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_mock import CRIT, L, Mock, levels, tok  # noqa: E402
+from test_mock import CRIT, L, P, Mock, levels, tok  # noqa: E402
 
 from modulus import db as dbm  # noqa: E402
 from modulus import miak, rules, service  # noqa: E402
@@ -111,7 +111,7 @@ class MiakReport(unittest.TestCase):
         for e in m.enrollments():
             m.score(e["id"], levels(2), levels(2), levels(2))
         cid2, _ = service.create_course(m.d, term="2028 Bahar", studio="IV", crit={**CRIT, "miak": [["I.1"]] * L},
-                                        pass_mark=50, diff_threshold=0, people="A;Ayşe Kaya\nB;Cem Doğan\nC;Deniz Ekin",
+                                        pass_mark=50, diff_threshold=0, people=f"A;{P['Ayşe Kaya']}\nB;{P['Cem Doğan']}\nC;{P['Deniz Ekin']}",
                                         students="1;A\n2;B\n3;C", actor=m.admin, demo=True)
         m.d.commit()
         data = [(c, json.loads(c["criteria"]), service.course_results(m.d, c))
@@ -165,26 +165,52 @@ class Migration(unittest.TestCase):
 
 # ============================================================================ fiziksel jüri (yürütücü + konuk jüri)
 class PhysicalJury(unittest.TestCase):
+    """v0.5: konuk notları Konuk jüri ekranında öğrenci bazında onaylanır; Final ekranında yürütücü onayıyla
+    yürütücü ve konuk notları birlikte kilitlenir. Her etkin konuk ya puan alır ya "Bu projeye katılmadı" olur."""
     def setUp(self):
         self.m = Mock(self, demo=True)
         self.cem = self.m.uid("Cem Doğan")  # Grup B
         self.teacher = self.m.client(self.cem)
-        self.page = f"/studyo/{self.m.cid}/puanla"
+        self.page = f"/studyo/{self.m.cid}/konuk"
 
     def invite(self, c=None, name="Zeynep Konuk", inst="Serbest mimar"):
         return self.m.post(c or self.teacher, f"/studyo/{self.m.cid}/konuk-davet",
-                           {"act": "add", "name": name, "institution": inst}, page=self.page, follow_redirects=True)
+                           {"act": "add", "name": name, "institution": inst}, page="/", follow_redirects=True)
 
     def gid(self, name="Zeynep Konuk"):
         return self.m.d.execute("select id from jury_guests where name=?", (name,)).fetchone()[0]
 
-    def submit(self, eid, own, guests=None, c=None, **extra):
-        data = {f"k{i}": str(v) for i, v in enumerate(own or [])}
-        for gid, lv in (guests or {}).items():
-            data.update({f"g{gid}_k{i}": str(v) for i, v in enumerate(lv) if v is not None})
+    def version(self, eid, gid):
+        r = self.m.d.execute("select version from guest_entries where enrollment_id=? and guest_id=?", (eid, gid)).fetchone()
+        return str(r[0]) if r else "0"
+
+    def guest_form(self, eid, guests, absent_rest=True, notes=None, c=None):
+        """Konuk jüri ekranında "Onayla". guests: {konuk: düzeyler | 'katilmadi'}; diğer etkin konuklar katılmadı."""
+        m = self.m
+        grp = m.d.execute("select group_id from enrollments where id=?", (eid,)).fetchone()[0]
+        data = {"act": "confirm"}
+        active = [r[0] for r in m.d.execute("select id from jury_guests where group_id=? and active=1", (grp,))]
+        for gid in set(active) | set(guests):
+            data[f"g{gid}_v"] = self.version(eid, gid)
+            lv = guests.get(gid, "katilmadi" if absent_rest else None)
+            if lv == "katilmadi":
+                data[f"g{gid}_st"] = "katilmadi"
+            elif lv:
+                data.update({f"g{gid}_k{i}": str(v) for i, v in enumerate(lv) if v is not None})
+            if notes and gid in notes:
+                data[f"g{gid}_note"] = notes[gid]
+        return m.post(c or self.teacher, f"/studyo/{m.cid}/konuk/{eid}", data, page="/", follow_redirects=True)
+
+    def lock(self, eid, own, c=None, **extra):
         rid = self.m.reviews(eid)["Ekip"]["id"]
+        data = {f"k{i}": str(v) for i, v in enumerate(own or []) if v is not None}
         return self.m.post(c or self.teacher, f"/studyo/{self.m.cid}/puanla/{rid}", {**data, **extra},
-                           page=self.page, follow_redirects=True)
+                           page="/", follow_redirects=True)
+
+    def submit(self, eid, own, guests=None, c=None, notes=None, **extra):
+        if guests is not None:
+            self.guest_form(eid, guests, notes=notes, c=c)
+        return self.lock(eid, own, c=c, **extra)
 
     def test_panel_mean_is_physical_jury_score(self):
         m = self.m
@@ -200,26 +226,38 @@ class PhysicalJury(unittest.TestCase):
         # Konuk sayısı sınırsız: ikinci konuk sonradan eklenir, sonraki öğrencide üç üyenin ortalaması alınır
         self.invite(name="Ali Akademisyen", inst="Doç. Dr.")
         a = self.gid("Ali Akademisyen")
-        self.assertIn("Ali Akademisyen", self.teacher.get(self.page).text)
+        self.assertIn("Ali Akademisyen", self.teacher.get(f"{self.page}?e={e2}").text)
         self.submit(e2, levels(1), {z: levels(3), a: levels(4)}, note="Kritik ölçütler zayıf")
-        self.assertEqual(m.reviews(e2)["Ekip"]["score"], round((25 + 75 + 100) / 3, 1))
+        # v0.5: yürütücü ekip ve her konuk eşit ağırlıklı: (25 + 75 + 100) / 3; ara yuvarlama yapılmaz
+        self.assertAlmostEqual(m.reviews(e2)["Ekip"]["score"], (25 + 75 + 100) / 3)
+        self.assertEqual(json.loads(m.reviews(e2)["Ekip"]["levels"]), [(1 + 3 + 4) / 3] * L)
         # Final: fiziksel jüri + iki dış görüşün ortalaması
         m.score(e1, None, levels(3), levels(3))
         self.assertEqual(m.item(e1)["final"], 75.0)
         self.assertEqual([p["name"] for p in m.item(e1)["panel"]], ["Yürütücü", "Zeynep Konuk"])
-        # Kilitli not tekrar girilemez
-        self.assertIn("zaten kilitli", self.submit(e1, levels(4)).text)
+        # Kilitli not tekrar girilemez; konuk kaydı da değiştirilemez
+        self.assertIn("zaten kilitli", self.lock(e1, levels(4)).text)
+        self.assertIn("kilitli", self.guest_form(e1, {z: levels(0)}).text)
+        self.assertEqual(m.d.execute("select score from panel_scores where enrollment_id=? and guest_id=?", (e1, z)).fetchone()[0], 100.0)
 
-    def test_guest_left_blank_is_not_counted_and_partial_row_rejected(self):
+    def test_guest_not_participating_partial_and_missing(self):
         m = self.m
         self.invite()
         z = self.gid()
         e = m.enrollments("B")[0]["id"]
         partial = [3] * (L - 1) + [None]
-        self.assertIn("Zeynep Konuk için bütün ölçütleri", self.submit(e, levels(3), {z: partial}).text)
+        r = self.guest_form(e, {z: partial})
+        self.assertIn("Zeynep Konuk: eksik ölçüt", r.text)
+        self.assertEqual(r.history[0].status_code if r.history else 422, 422)
+        self.assertEqual(len(re.findall(rf'name="g{z}_k\d" value="3"[^>]* checked', r.text)), L - 1)  # seçimler korundu
+        self.assertIsNone(m.d.execute("select 1 from guest_entries").fetchone())
+        # Konuk kaydı yokken fiziksel jüri kilitlenmez; bekleyen konuk adıyla belirtilir
+        r = self.lock(e, levels(3))
+        self.assertIn("Konuk kaydı bekleniyor: Zeynep Konuk", r.text)
         self.assertIsNone(m.reviews(e)["Ekip"]["locked_at"])
-        self.assertIn("Bütün ölçütleri işaretleyin", self.submit(e, [3] * (L - 1), {z: levels(3)}).text)
-        self.submit(e, levels(3))  # konuk bu projeye not vermedi: yalnız yürütücü
+        self.assertIn("Yürütücü ekip notu: eksik ölçüt", self.lock(e, [3] * (L - 1)).text)
+        self.guest_form(e, {z: "katilmadi"})  # bu projeye katılmadı: ortalamaya girmez
+        self.lock(e, levels(3))
         self.assertEqual(m.reviews(e)["Ekip"]["score"], 75.0)
         self.assertEqual(m.d.execute("select count(*) from panel_scores where guest_id=?", (z,)).fetchone()[0], 0)
 
@@ -230,10 +268,13 @@ class PhysicalJury(unittest.TestCase):
         e = m.enrollments("B")[0]["id"]
         low = levels(3)
         low[CRIT["critical"][0]] = 1
-        self.assertIn("Kritik bir ölçütte 0 veya 1 verildi", self.submit(e, levels(3), {z: low}).text)
+        self.assertIn("kısa gerekçe yazın", self.guest_form(e, {z: low}).text)
+        self.assertIsNone(m.d.execute("select 1 from guest_entries").fetchone())
+        self.guest_form(e, {z: low}, notes={z: "işlev yetersiz"})
+        self.assertIn("gerekçe", self.lock(e, low).text)  # yürütücünün kendi kritik düşük notu da gerekçe ister
         self.assertIsNone(m.reviews(e)["Ekip"]["locked_at"])
-        self.submit(e, levels(3), {z: low}, note="Konuk: işlev yetersiz")
-        self.assertEqual(m.reviews(e)["Ekip"]["note"], "Konuk: işlev yetersiz")
+        self.lock(e, levels(3), note="Ekip: genel olarak iyi")
+        self.assertEqual(m.reviews(e)["Ekip"]["note"], "Ekip: genel olarak iyi | Konuk Zeynep Konuk: işlev yetersiz")
 
     def test_guests_belong_to_inviting_group_only(self):
         m = self.m
@@ -248,7 +289,7 @@ class PhysicalJury(unittest.TestCase):
         for uid in (m.mod, m.outsider):  # grubu olmayan hoca konuk ekleyemez
             self.assertEqual(self.invite(c=m.client(uid)).status_code, 403)
         deniz = m.client(m.uid("Deniz Ekin"))
-        r = m.post(deniz, f"/studyo/{m.cid}/konuk-davet", {"act": "toggle", "guest_id": z}, page=self.page)
+        r = m.post(deniz, f"/studyo/{m.cid}/konuk-davet", {"act": "toggle", "guest_id": z}, page="/")
         self.assertEqual(r.status_code, 404)
         self.assertNotIn("Zeynep Konuk", deniz.get(self.page).text)
         # Başka grubun hocası bu konuğun notunu kendi öğrencisine giremez: alan yok sayılır
@@ -256,6 +297,7 @@ class PhysicalJury(unittest.TestCase):
         self.submit(ec, levels(2), {z: levels(4)}, c=deniz)
         self.assertEqual(m.reviews(ec)["Ekip"]["score"], 50.0)
         self.assertEqual(m.d.execute("select count(*) from panel_scores where enrollment_id=?", (ec,)).fetchone()[0], 1)
+        self.assertEqual(deniz.get(f"{self.page}?e={m.enrollments('B')[0]['id']}").status_code, 404)
 
     def test_toggle_and_closed_course(self):
         m = self.m
@@ -263,10 +305,9 @@ class PhysicalJury(unittest.TestCase):
         z = self.gid()
         e1, e2 = [e["id"] for e in m.enrollments("B")[:2]]
         self.submit(e1, levels(2), {z: levels(4)})
-        m.post(self.teacher, f"/studyo/{m.cid}/konuk-davet", {"act": "toggle", "guest_id": z}, page=self.page)
-        page = self.teacher.get(self.page).text
-        self.assertIn("listeden çıkarıldı", page)
-        self.assertNotIn(f'name="g{z}_k0"', page)
+        m.post(self.teacher, f"/studyo/{m.cid}/konuk-davet", {"act": "toggle", "guest_id": z}, page="/")
+        self.assertIn("listeden çıkarıldı", self.teacher.get(self.page).text)
+        self.assertNotIn(f'name="g{z}_k0"', self.teacher.get(f"{self.page}?e={e2}").text)
         self.submit(e2, levels(2), {z: levels(4)})  # pasif konuk sayılmaz
         self.assertEqual(m.reviews(e2)["Ekip"]["score"], 50.0)
         self.assertEqual(m.reviews(e1)["Ekip"]["score"], 75.0)  # önceki notu geçerli
@@ -289,10 +330,10 @@ class PhysicalJury(unittest.TestCase):
         self.assertEqual((rep[0]["g"]["n_scores"], rep[0]["g"]["avg_score"], rep[0]["diff"]), (1, 100.0, 50.0))
         admin = m.client(m.admin)
         self.assertIn("2 üye", admin.get(f"/studyo/{cid}").text)
-        self.assertIn("Zeynep Konuk 100", self.teacher.get(self.page).text)
+        self.assertIn("Zeynep Konuk 100", self.teacher.get(f"/studyo/{cid}/sonuclar").text)
         rows = admin.get(f"/studyo/{cid}/csv").data.decode("utf-8-sig").splitlines()
         self.assertEqual(rows[1].split(";")[7], "Fiziksel jüri")
-        self.assertEqual(rows[1].split(";")[11], "Hakem")
+        self.assertEqual(rows[1].split(";")[11], "Hakem kör görüşü")
         self.assertTrue(rows[1].endswith("Fiziksel jüri dökümü"))
         self.assertTrue(any(r.endswith("Yürütücü: 50 | Zeynep Konuk: 100") for r in rows))
         self.assertIn("İşlev;20;Evet;0;0;1;2;1", rows)
@@ -301,7 +342,8 @@ class PhysicalJury(unittest.TestCase):
         self.assertEqual(kj[1], "Zeynep Konuk;Serbest mimar;B;Cem Doğan;1;100.0;50.0")
         summary = z_.read("Ders_dosyasi_ozeti.txt").decode()
         self.assertIn("konuk jüri: Zeynep Konuk (Serbest mimar)", summary)
-        self.assertIn("aritmetik ortalamasıdır", summary)
+        self.assertIn("eşit aritmetik ortalaması", summary)  # v0.5: fiziksel jüri = ekip + konuklar, eşit
+        self.assertIn("STÜDYONUN ASGARİ YETERLİLİĞİ", summary)
         mat = z_.read("Olcut_duzey_matrisi.csv").decode("utf-8-sig").splitlines()
         self.assertIn("Bağlam;10;Hayır;0;0;1;2;1", mat)
 
@@ -337,7 +379,7 @@ class Coordinators(unittest.TestCase):
         for s in ("I", "II", "III", "IV", "V", "VI", "VII", "VIII"):
             self.assertIn(f"<b>Stüdyo {s}</b>", page)
         self.assertEqual(service.coordinators(self.m.d)["III"]["id"], self.deniz)
-        self.set_coord(III=str(self.deniz), new_IV="Yeni Koordinatör")
+        self.set_coord(III=str(self.deniz), new_IV="Yeni Koordinatör <yeni.koord@mock.edu.tr>")
         iv = service.coordinators(self.m.d)["IV"]
         self.assertEqual((iv["name"], iv["role"]), ("Yeni Koordinatör", "teacher"))
         self.set_coord(IV="")  # III boş gönderilince atama kalkar
@@ -354,13 +396,18 @@ class Coordinators(unittest.TestCase):
         self.assertEqual(self.c.get(f"/studyo/{m.cid}").status_code, 200)
         self.assertEqual(self.c.get(f"/studyo/{m.cid}/csv").status_code, 200)
         self.assertEqual(self.c.get(f"/studyo/{m.cid}/miak.zip").status_code, 200)
-        self.assertIn("Koordinatörü olduğum stüdyolar", self.c.get("/").text)
+        self.assertIn("Stüdyo III koordinatörlüğü", self.c.get("/").text)
+        self.assertEqual(self.c.get("/hesaplar").status_code, 200)  # yürütücü/hakem hesabı açabilir
         for url in (f"/studyo/{other}", f"/studyo/{other}/csv", f"/studyo/{other}/miak.zip",
-                    "/hesaplar", "/yedek", "/kayitlar", "/miak", "/miak.csv", "/koordinatorler"):
+                    "/yedek", "/kayitlar", "/miak", "/miak.csv", "/koordinatorler"):
             self.assertEqual(self.c.get(url).status_code, 403, url)
-        # Ayar değiştirebilir, kapatabilir; kapanmış dönemi yalnızca sistem yöneticisi açar
+        # Eksik varken dönem kapanmaz (tek liste gösterilir); kapanmış dönemi yalnızca sistem yöneticisi açar
         act = lambda c, data: m.post(c, f"/studyo/{m.cid}/islem", data, page=f"/studyo/{m.cid}")
-        self.assertEqual(act(self.c, {"act": "close"}).status_code, 302)
+        r = act(self.c, {"act": "close"})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("henüz kapatılamaz", r.text)
+        m.d.execute("update courses set closed=1 where id=?", (m.cid,))
+        m.d.commit()
         self.assertEqual(act(self.c, {"act": "reopen"}).status_code, 403)
         self.assertEqual(act(self.admin, {"act": "reopen"}).status_code, 302)
         # Yeni dönem yalnızca kendi stüdyosu için
@@ -384,17 +431,20 @@ class Coordinators(unittest.TestCase):
         e = m.enrollments("A")[0]["id"]
         m.score(e, levels(1), None, None)
         page = self.c.get(f"/studyo/{m.cid}").text
-        self.assertIn("bağımsız görüş henüz kilitlenmedi", page)
+        self.assertIn("bağımsız jüri görevi henüz kilitlenmedi", page)
         self.assertIn("gizli", page)
         self.assertNotIn("Excel için indir", page)
         self.assertEqual(self.c.get(f"/studyo/{m.cid}/csv").status_code, 302)
         self.assertEqual(self.c.get(f"/studyo/{m.cid}/miak.zip").status_code, 302)
         self.unlock_own()
         page = self.c.get(f"/studyo/{m.cid}").text
-        self.assertNotIn("bağımsız görüş henüz kilitlenmedi", page)
+        self.assertNotIn("bağımsız jüri görevi henüz kilitlenmedi", page)
         self.assertEqual(self.c.get(f"/studyo/{m.cid}/csv").status_code, 200)
-        # Koordinatör hâlâ kendi grubunu puanlayabilir
-        self.assertEqual(self.c.get(f"/studyo/{m.cid}/puanla").status_code, 200)
+        # Koordinatör kendi grubunu yürütücü girişiyle puanlar; koordinatör girişinde puanlama sayfası kapalı
+        self.assertEqual(self.c.get(f"/studyo/{m.cid}/puanla", follow_redirects=True).status_code, 403)
+        m.post(self.c, "/giris-turu", {"mode": "yurutucu"})
+        self.assertEqual(self.c.get(f"/studyo/{m.cid}/puanla", follow_redirects=True).status_code, 200)
+        self.assertEqual(self.c.get(f"/studyo/{m.cid}").status_code, 403)  # yürütücü girişinde yönetim yok
 
     def test_coordinator_cannot_be_hakem_in_own_studio(self):
         m = self.m
@@ -458,7 +508,8 @@ class MiakWeb(unittest.TestCase):
         m = self.m
         p = STUDIOS["IV"]
         form = {"term": "2030 Güz", "studio": "IV", "pass_mark": "50", "n": str(L), "topic": p["topic"],
-                "people": "A;X Hoca\nB;Y Hoca\nC;Z Hoca", "students": "1;A\n2;B\n3;C",
+                "people": "A;X Hoca <x@mock.edu.tr>\nB;Y Hoca <y@mock.edu.tr>\nC;Z Hoca <z@mock.edu.tr>",
+                "students": "1;A\n2;B\n3;C",
                 **{f"label{i}": lab for i, lab in enumerate(p["labels"])},
                 **{f"w{i}": str(w) for i, w in enumerate(p["weights"])}}
         m.post(self.admin, "/yeni", form, page="/yeni")
@@ -503,3 +554,159 @@ class MiakWeb(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ============================================================================ giriş türleri ve hesap açma
+class LoginTypesAndAccounts(unittest.TestCase):
+    def setUp(self):
+        self.m = Mock(self, demo=True)
+        self.admin = self.m.client(self.m.admin)
+        self.deniz = self.m.uid("Deniz Ekin")  # Grup C hocası
+        self.m.d.execute("insert into studio_coordinators values('III', ?)", (self.deniz,))
+        self.m.d.commit()
+
+    def login(self, uid, mode):
+        c = self.m.app.test_client()
+        t = tok(c.get("/giris").text)
+        return c, c.post("/giris", data={"csrf": t, "uid": uid, "mode": mode}, follow_redirects=True)
+
+    def create(self, c, name, kind, studio=None, email=None):
+        # Kimlik e-postadır; testlerde addan türetilir (aynı ad → aynı e-posta → "zaten bir hesap var").
+        email = email if email is not None else service.slug(name) + "@mock.edu.tr"
+        data = {"act": "create", "name": name, "kind": kind, "email": email, **({"studio": studio} if studio else {})}
+        return self.m.post(c, "/hesaplar", data, page="/hesaplar", follow_redirects=True)
+
+    def test_login_page_offers_all_login_types(self):
+        page = self.m.app.test_client().get("/giris").text
+        for label in ("Yönetici girişi", "Stüdyo II koordinatör girişi", "Stüdyo VIII koordinatör girişi",
+                      "Yürütücü girişi", "Hakem girişi"):
+            self.assertIn(label, page)
+
+    def test_login_type_must_match_account(self):
+        m = self.m
+        self.assertEqual(service.login_modes(m.d, m.d.execute("select * from users where id=?", (self.deniz,)).fetchone()),
+                         ["coord:III", "yurutucu"])
+        for uid, mode in ((m.admin, "hakem"), (self.deniz, "coord:IV"), (self.deniz, "hakem"),
+                          (self.deniz, "admin"), (m.mod, "coord:III")):
+            c, r = self.login(uid, mode)
+            self.assertIn("yapılamaz", r.text, (uid, mode))
+            self.assertEqual(c.get("/").status_code, 302)  # giriş yapılmadı
+        c, r = self.login(self.deniz, "coord:III")
+        self.assertIn("Stüdyo III koordinatörlüğü", r.text)
+        self.assertEqual(c.get(f"/studyo/{m.cid}").status_code, 200)
+        c, r = self.login(self.deniz, "yurutucu")
+        self.assertIn("Jüri görevlerim", r.text)
+        self.assertEqual(c.get(f"/studyo/{m.cid}").status_code, 403)
+        self.assertEqual(c.get(f"/studyo/{m.cid}/puanla", follow_redirects=True).status_code, 200)
+        c, r = self.login(m.mod, "hakem")
+        self.assertIn("Hakem görevlerim", r.text)
+        self.assertEqual(c.get(f"/studyo/{m.cid}/hakem").status_code, 200)
+        c, r = self.login(m.admin, "admin")
+        self.assertEqual(c.get("/koordinatorler").status_code, 200)
+
+    def test_switch_login_type_without_password(self):
+        m = self.m
+        c, _ = self.login(self.deniz, "coord:III")
+        self.assertEqual(m.post(c, "/giris-turu", {"mode": "hakem"}).status_code, 403)  # yetkisi yok
+        r = m.post(c, "/giris-turu", {"mode": "yurutucu"}, follow_redirects=True)
+        self.assertIn("Yürütücü olarak devam ediyorsunuz", r.text)
+        # Koordinatörlüğü kalkarsa koordinatör girişi de düşer
+        m.post(c, "/giris-turu", {"mode": "coord:III"})
+        m.d.execute("delete from studio_coordinators")
+        m.d.commit()
+        self.assertIn("Jüri görevlerim", c.get("/").text)
+
+    def test_admin_creates_coordinator_yurutucu_and_hakem(self):
+        m = self.m
+        self.assertIn("Stüdyo IV koordinatörü hesabı açıldı", self.create(self.admin, "Yeni Koord", "koordinator", "IV").text)
+        k = m.d.execute("select * from users where name='Yeni Koord'").fetchone()
+        self.assertEqual(service.coordinators(m.d)["IV"]["id"], k["id"])
+        self.assertEqual(service.login_modes(m.d, k), ["coord:IV", "yurutucu"])
+        self.create(self.admin, "Yeni Yürütücü", "yurutucu")
+        self.create(self.admin, "Dış Hakem", "hakem")
+        h = m.d.execute("select * from users where name='Dış Hakem'").fetchone()
+        self.assertEqual((h["kind"], h["created_by"]), ("hakem", m.admin))
+        self.assertEqual(service.login_modes(m.d, h), ["hakem"])  # yalnızca hakem girişi
+        self.assertIn("zaten bir hesap var", self.create(self.admin, "Dış Hakem", "yurutucu").text)
+        # Hakem hesabı stüdyoya hakem olarak atanabilir ve hakem girişiyle görevini görür
+        self.assertIn("(hakem hesabı)", self.admin.get(f"/studyo/{m.cid}").text)
+        m.post(self.admin, f"/studyo/{m.cid}/islem", {"act": "mod_add", "user_id": h["id"]}, page=f"/studyo/{m.cid}")
+        c, r = self.login(h["id"], "hakem")
+        self.assertIn(f"/studyo/{m.cid}/hakem", r.text)
+        self.assertIn("yapılamaz", self.login(h["id"], "yurutucu")[1].text)
+
+    def test_coordinator_creates_only_yurutucu_and_hakem(self):
+        m = self.m
+        c, _ = self.login(self.deniz, "coord:III")
+        self.assertEqual(self.create(c, "Kaçak Koord", "koordinator", "III").status_code, 403)
+        self.assertIsNone(m.d.execute("select 1 from users where name='Kaçak Koord'").fetchone())
+        self.create(c, "Koord Açtı Yürütücü", "yurutucu")
+        self.create(c, "Koord Açtı Hakem", "hakem")
+        rows = {r["name"]: r for r in m.d.execute("select * from users where created_by=?", (self.deniz,))}
+        self.assertEqual({k: v["kind"] for k, v in rows.items()},
+                         {"Koord Açtı Yürütücü": "yurutucu", "Koord Açtı Hakem": "hakem"})
+        # v0.5: hesap kapatma ve parola sıfırlama yalnızca sistem yöneticisinde (kendi açtığı hesapta bile)
+        own, other = rows["Koord Açtı Hakem"]["id"], m.uid("Cem Doğan")
+        for act in ("toggle", "reset", "identity"):
+            for uid in (own, other):
+                self.assertEqual(m.post(c, "/hesaplar", {"act": act, "user_id": uid}, page="/hesaplar").status_code,
+                                 403, act)
+        self.assertEqual(m.d.execute("select active from users where id=?", (own,)).fetchone()[0], 1)
+        m.post(self.admin, "/hesaplar", {"act": "toggle", "user_id": own}, page="/hesaplar")
+        self.assertEqual(m.d.execute("select active from users where id=?", (own,)).fetchone()[0], 0)
+        # Yürütücü girişinde hesap sayfası yok
+        y, _ = self.login(self.deniz, "yurutucu")
+        self.assertEqual(y.get("/hesaplar").status_code, 403)
+
+
+# ============================================================================ iki gruplu stüdyo ve düzey açıklamaları
+class TwoGroupsAndRubric(unittest.TestCase):
+    def test_two_group_course(self):
+        m = Mock(self, demo=True)
+        cid, _ = service.create_course(m.d, term="2028 Güz", studio="II", crit=CRIT, pass_mark=50, diff_threshold=0,
+                                       people="A;İki A1, İki A2\nB;İki B1, İki B2",
+                                       students="\n".join(f"28{i:03d};Ö {i};{'AB'[i % 2]}" for i in range(8)),
+                                       actor=m.admin, demo=True, seed=3)
+        tgroup = {r["user_id"]: r["code"] for r in m.d.execute(
+            "select gt.user_id, g.code from group_teachers gt join groups g on g.id=gt.group_id where g.course_id=?", (cid,))}
+        for e in m.enrollments(cid=cid):
+            rv = m.reviews(e["id"])
+            ext = {rv["Dış 1"]["user_id"], rv["Dış 2"]["user_id"]}
+            self.assertEqual(len(ext), 2)
+            self.assertEqual({tgroup[u] for u in ext}, {"B" if e["code"] == "A" else "A"})
+        # Sonradan eklenen öğrenci de diğer gruptan iki görüş alır
+        eid = service.add_student(m.d, m.course(cid), "28999", "Geç", "A", m.admin)
+        rv = m.reviews(eid)
+        self.assertEqual({tgroup[rv["Dış 1"]["user_id"]], tgroup[rv["Dış 2"]["user_id"]]}, {"B"})
+
+    def test_all_studios_have_minimum_and_rubric(self):
+        for k, v in STUDIOS.items():
+            self.assertGreater(len(v["minimum"]), 40, k)
+            self.assertEqual(len(v["rubric"]), len(v["labels"]), k)
+            for i, r in enumerate(v["rubric"]):
+                self.assertEqual(len(r), 5, (k, i))
+                self.assertTrue(all(len(t) > 10 for t in r), (k, i))
+                self.assertEqual(r[2], v["desc"][i], (k, i))  # düzey 2 = asgari yeterlilik
+            rules.validate_criteria(v)
+
+    def test_rubric_shown_and_stored(self):
+        m = Mock(self, demo=True)
+        cem = m.client(m.uid("Cem Doğan"))
+        page = cem.get(f"/studyo/{m.cid}/final?e={m.enrollments('B')[0]['id']}").text
+        self.assertIn("<summary>Düzeyler</summary>", page)  # eski dönem: şablondan (ölçüt adları aynı)
+        self.assertIn(STUDIOS["III"]["rubric"][0][4], page)
+        self.assertIn(STUDIOS["III"]["minimum"], page)
+        admin = m.client(m.admin)
+        form = {"term": "2029 Güz", "studio": "I", "pass_mark": "50", "n": "7", "topic": "T",
+                "minimum": "Kendi asgari yeterlilik metnimiz.",
+                "people": "A;R1, R2\nB;R3, R4", "students": "1;A\n2;B",
+                **{f"label{i}": lab for i, lab in enumerate(STUDIOS["I"]["labels"])},
+                **{f"w{i}": str(w) for i, w in enumerate(STUDIOS["I"]["weights"])}}
+        form["label6"] = "Sunum"  # adı değişen ölçüt açıklamasız kalır
+        self.assertEqual(m.post(admin, "/yeni", form, page="/yeni").status_code, 302)
+        crit = json.loads(m.d.execute("select criteria from courses where term='2029 Güz'").fetchone()[0])
+        self.assertEqual(crit["minimum"], "Kendi asgari yeterlilik metnimiz.")
+        self.assertEqual(crit["rubric"][:6], STUDIOS["I"]["rubric"][:6])
+        self.assertEqual(crit["rubric"][6], [])
+        with self.assertRaises(ValueError):
+            rules.validate_criteria({**CRIT, "rubric": [["a", "b"]]})

@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+
+# Yerel MODULUS kayıtları ve oturum anahtarları
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+secret.key
+KURULUM_KODU.txt
+dosyalar/
+Modulus_Veri/
+Modulus_Deneme_*/
+Modulus_Yedek_*/
+.env

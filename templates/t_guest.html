@@ -1,0 +1,59 @@
+{% extends "base.html" %}{% block title %}Konuk jüri · Stüdyo {{ c.studio }}{% endblock %}
+{% from "_score.html" import tnav, chip, listbar, crit_label, pills, studenthead, stepbar with context %}
+{% block body %}
+{{ tnav(c, nav, 'konuk') }}
+{% set active = guests|selectattr('active')|list %}
+<details class="card members" id="uyeler" {{ 'open' if not active }}>
+<summary>Konuk jüri üyeleri ({{ active|length }}){% if active %} · <span class="small">{{ active|map(attribute='name')|join(', ') }}</span> · <span class="linklike">Üyeleri düzenle</span>{% endif %}</summary>
+<p class="small">Konukların hesabı yoktur; değerlendirmelerini her öğrenci için siz girersiniz. Fiziksel jüri notu = yürütücü ekip puanı ile puan veren her konuğun puanının eşit ortalaması. Konuk sayısı birden fazla olabilir.</p>
+{% if guests %}<div class="tablebox"><table><thead><tr><th>Konuk jüri üyesi</th><th>Kurum / unvan</th><th class="num">Kayıtlı proje</th><th></th></tr></thead><tbody>
+{% for x in guests %}<tr {% if not x.active %}style="opacity:.6"{% endif %}><td>{{ x.name }}{% if not x.active %} <span class="small">(listeden çıkarıldı)</span>{% endif %}</td><td>{{ x.institution or '–' }}</td><td class="num">{{ x.n_scores }}</td>
+<td>{% if not c.closed %}<form method="post" action="{{ url_for('guest_invite', cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="toggle"><input type="hidden" name="guest_id" value="{{ x.id }}">{% if item %}<input type="hidden" name="e" value="{{ item.eid }}">{% endif %}<button class="ghost small">{{ 'Listeden çıkar' if x.active else 'Geri ekle' }}</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">Listeden çıkarılan üyenin önceden girilmiş notları geçerli kalır; yeni öğrencilerde sütunu görünmez.</p>{% endif %}
+{% if not c.closed %}<form method="post" action="{{ url_for('guest_invite', cid=c.id) }}" style="margin-top:10px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="add">{% if item %}<input type="hidden" name="e" value="{{ item.eid }}">{% endif %}
+<div class="grid"><div class="field"><label for="gname">Ad soyad</label><input id="gname" name="name" type="text" required maxlength="100"></div>
+<div class="field"><label for="ginst">Kurum / unvan <span class="help">isteğe bağlı</span></label><input id="ginst" name="institution" type="text" maxlength="150" placeholder="ör. Mimar, X Mimarlık · Doç. Dr., Y Üniversitesi"></div></div>
+<button class="clay small">Konuk jüri üyesi ekle</button></form>{% endif %}
+</details>
+
+{% if not item %}
+<h2>Konuk değerlendirmeleri</h2>
+<p class="small">Bir öğrenci seçin. Konuk sütunlarında yalnızca konukların ölçüt seçimleri görünür; yürütücü puanı ve diğer görüşler bu ekranda yoktur. “Onayla” yalnızca o öğrencinin konuk kayıtlarını tamamlar, fiziksel jüriyi kilitlemez.</p>
+{{ listbar('guest_page', c) }}
+<div class="tablebox"><table><thead><tr><th>No</th><th>Öğrenci</th><th>Konuk kaydı</th><th></th></tr></thead><tbody>
+{% for r in shown %}<tr><td>{{ r.number }}</td><td>{{ r.student_name or r.label }}</td><td>{{ chip(r.guest_status) }}{% if r.waiting and active %} <span class="small">{{ r.waiting|length }} konuk bekliyor</span>{% endif %}</td>
+<td><a class="btn ghost small" href="{{ url_for('guest_page', cid=c.id, e=r.eid) }}">Aç</a></td></tr>
+{% else %}<tr><td colspan="4">{% if rows %}Aramaya uyan öğrenci yok.{% else %}Değerlendirmede öğrenci yok.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}
+{% set locked = rv.locked_at or c.closed %}
+<section class="review" aria-label="Konuk jüri formu">
+{{ studenthead(item, pos, rows|length, remaining, true, 'Grup ' ~ grp.code) }}
+{% if rv.locked_at %}<div class="flash">Bu öğrencinin fiziksel jürisi kilitli; konuk notları yalnızca görüntülenir.</div>{% endif %}
+{% if not cols %}<p>Bu grupta konuk jüri üyesi yok. Yukarıdaki “Konuk jüri üyeleri” bölümünden ekleyin; konuk yoksa fiziksel jüri notu yürütücü ekip puanıdır.</p>
+<div class="row"><a class="btn clay" href="{{ url_for('final_page', cid=c.id, e=item.eid) }}">Bu öğrencinin Final ekranı</a><a class="btn ghost" href="{{ url_for('guest_page', cid=c.id) }}">Öğrenci listesine dön</a></div>
+{% else %}
+<form method="post" action="{{ url_for('guest_submit', cid=c.id, eid=item.eid) }}" id="sf" data-score data-kind="guest" data-uid="{{ user.id }}" data-cid="{{ c.id }}" data-rid="{{ rv.id }}" data-draft-url="{{ url_for('draft_api', cid=c.id) }}" data-locked="{{ 1 if locked else 0 }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="tablebox"><table class="scoregrid">
+<thead><tr><th>Ölçüt</th>{% for x in cols %}{% set m = 'g' ~ x.id ~ '_' %}<th class="gcol{{ ' colbad' if x.id in bad }}" data-col="{{ m }}" data-gid="{{ x.id }}">{{ x.name }}{% if not x.active %} <span class="small">(listeden çıkarıldı)</span>{% endif %}{% if x.institution %}<br><span class="small">{{ x.institution }}</span>{% endif %}
+<input type="hidden" name="{{ m }}v" value="{{ ent[x.id].version if x.id in ent else 0 }}" data-base="{{ m }}">
+<br><label class="small st"><input type="checkbox" name="{{ m }}st" value="katilmadi" data-member="{{ m }}" data-st {{ 'checked' if vals[x.id].st == 'katilmadi' }} {{ 'disabled' if locked }}> Bu projeye katılmadı</label>
+<br><span class="savestate small" data-state="{{ m }}" data-gid="{{ x.id }}" data-ts="{{ drafts_ts.get(x.id, '') }}">{% if src[x.id] == 'draft' %}Taslak (sizin){% elif src[x.id] == 'entry' %}Onaylı kayıt{% elif src[x.id] == 'posted' %}Onaylanmadı{% else %}Girilmedi{% endif %}</span></th>{% endfor %}</tr></thead>
+<tbody>
+{% for i in range(crit.labels|length) %}<tr>{{ crit_label(crit, i) }}{% for x in cols %}{% set m = 'g' ~ x.id ~ '_' %}<td data-col="{{ m }}" class="{{ 'colbad' if x.id in bad and bad[x.id][1] == 'k' and (i|string) not in vals[x.id].k }}">{{ pills(crit, i, m, vals[x.id].k.get(i|string), locked) }}</td>{% endfor %}</tr>{% endfor %}
+<tr><th scope="row">Kısa gerekçe <span class="help">kritik ölçütte 0–1 ise zorunlu</span></th>{% for x in cols %}{% set m = 'g' ~ x.id ~ '_' %}<td data-col="{{ m }}" class="{{ 'colbad' if x.id in bad and bad[x.id][1] == 'note' }}"><input type="text" name="{{ m }}note" maxlength="600" value="{{ vals[x.id].note }}" data-member="{{ m }}" data-note aria-label="{{ x.name }} gerekçe" {{ 'disabled' if locked }}></td>{% endfor %}</tr>
+<tr class="total"><th scope="row">Puan</th>{% for x in cols %}<td class="num" data-score="g{{ x.id }}_">–</td>{% endfor %}</tr>
+{% if not locked %}<tr><th></th>{% for x in cols %}<td><button class="ghost small" name="act" value="clear:{{ x.id }}" formnovalidate data-clear="g{{ x.id }}_" onclick="return confirm('{{ x.name }} için bu öğrencideki giriş temizlenecek. Emin misiniz?')">Konuk girişini temizle</button></td>{% endfor %}</tr>{% endif %}
+</tbody></table></div>
+<p class="small">Her konuk için ya bütün ölçütleri işaretleyin ya da “Bu projeye katılmadı” seçin; katılmayan konuk ortalamaya girmez. Seçimleriniz her işaretlemede kendiliğinden kişisel taslak olarak kaydedilir; “Onayla” ile ekip kaydına dönüşür ve aynı grubun diğer yürütücüleri ile Final ekranında görünür.</p>
+<p class="small savestate-all" aria-live="polite"></p>
+{% set extra %}<a class="btn ghost" href="{{ url_for('final_page', cid=c.id, e=item.eid) }}">Bu öğrencinin Final ekranı</a>{% if not locked %}<button class="ghost" name="act" value="confirm_final">Onayla ve Final'e geç</button>{% endif %}{% endset %}
+{{ stepbar(url_for('guest_page', cid=c.id, e=prev.eid) if prev else '', url_for('guest_page', cid=c.id), 'Onayla ve sonraki öğrenciye geç', locked, extra=extra) }}
+</form>
+{% endif %}
+</section>
+{% endif %}
+<script src="{{ url_for('static', filename='score.js') }}" defer></script>
+{% endblock %}

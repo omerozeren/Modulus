@@ -1,0 +1,16 @@
+{# Excel mantığında liste girişi. sheet(kind, rows, field, act, check_url, people, extra) #}
+{% macro sheet(kind, rows=[], field="rows", act="", check_url=None, people=None, atomic=False, groups_from=None, min_rows=3, id=None) -%}
+<div class="sheet"{% if id %} id="{{ id }}"{% endif %} data-kind="{{ kind }}" data-field="{{ field }}"
+ data-columns="{{ SHEET_KINDS[kind]|tojson|forceescape }}" data-rows="{{ rows|tojson|forceescape }}"
+ {% if act %}data-act="{{ act }}"{% endif %} {% if check_url is not none %}data-check-url="{{ check_url }}"{% endif %}
+ {% if people is not none %}data-people="{{ people|tojson|forceescape }}"{% endif %} {% if atomic %}data-atomic{% endif %}
+ {% if groups_from %}data-groups-from="{{ groups_from }}"{% endif %} data-min-rows="{{ min_rows }}">
+<noscript><p class="small bad-msg">Tablo için tarayıcıda JavaScript açık olmalı.</p></noscript>
+</div>
+{%- endmacro %}
+{% macro creds_box(creds) -%}
+{% if creds %}<div class="card creds"><h3>Yeni hesaplar</h3><p class="small">Parolalar yalnızca bir kez gösterilir; şimdi not edip sahiplerine iletin.</p>
+<div class="tablebox"><table><thead><tr><th>Ad</th><th>Kullanıcı adı</th><th>Parola</th></tr></thead><tbody>
+{% for c in creds %}<tr><td>{{ c[0] }}</td><td><code>{{ c[1] }}</code></td><td><code>{{ c[2] }}</code></td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
+{%- endmacro %}

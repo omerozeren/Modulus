@@ -1,9 +1,11 @@
 {% extends "base.html" %}{% block title %}Stüdyolarım{% endblock %}
 {% block body %}
-<h1>Stüdyolarım</h1>
-{% if coord_cards or my_studios %}
-<div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Koordinatörü olduğum stüdyolar <span class="small">· {% for s in my_studios %}Stüdyo {{ s }}{% if not loop.last %}, {% endif %}{% endfor %}</span></h2>
-<a class="btn clay" href="{{ url_for('new_course') }}">Yeni stüdyo kur</a></div>
+{% if tasks and tasks|length > 1 %}<div class="card no-print" style="margin-bottom:16px"><b>Görevlerim ve bekleyen işler</b>
+<div class="row" style="gap:10px;margin-top:8px">{% for m, label, n in tasks %}<form method="post" action="{{ url_for('switch_mode') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mode" value="{{ m }}"><button class="{{ 'clay' if m == mode else 'ghost' }} small">{{ mode_name(m) }} · {{ label|lower }}: {{ n }}</button></form>{% endfor %}</div></div>{% endif %}
+{% if mode and mode.startswith('coord:') %}
+<div class="row" style="justify-content:space-between;margin-bottom:8px"><div><h1 style="margin:0">Stüdyo {{ mode[6:] }} koordinatörlüğü</h1>
+<p class="lead" style="margin:4px 0 0">Stüdyonun dönemlerini kurar ve yönetirsiniz. Yürütücü ve hakem hesaplarını <a href="{{ url_for('accounts') }}">Hesaplar</a> sayfasından açar, görevleri stüdyo sayfasında atarsınız. Kendi jüri görevleriniz için yürütücü girişine geçin.</p></div>
+{% if my_studios %}<a class="btn clay" href="{{ url_for('new_course') }}">Yeni stüdyo kur</a>{% endif %}</div>
 <div class="grid" style="margin-bottom:24px">
 {% for c, s in coord_cards %}
 <a class="card" href="{{ url_for('course', cid=c.id) }}" style="text-decoration:none;display:block">
@@ -11,23 +13,40 @@
 <h2 style="margin:4px 0 10px">Stüdyo {{ c.studio }}</h2>
 {% if s %}<div class="row small" style="gap:8px"><span class="chip Tamam">{{ s.count['Tamam'] + s.count['Hakem kararı'] }} tamam</span><span class="chip Hakemde">{{ s.count['Hakemde'] }} hakemde</span><span class="chip Eksik">{{ s.count['Eksik'] }} eksik</span></div>
 <p class="small" style="margin:10px 0 0">{{ s.n }} öğrenci{% if s.avg is not none %} · ortalama {{ s.avg }}{% endif %}</p>
-{% else %}<p class="small" style="margin:0">Kendi bağımsız görüşlerinizi kilitleyene kadar puanlar gizli.</p>{% endif %}
+{% else %}<p class="small" style="margin:0">Kendi bağımsız jüri görevlerinizi kilitleyene kadar puanlar gizli.</p>{% endif %}
 </a>
-{% else %}<div class="card">Bu stüdyolarda henüz dönem kurulmadı.</div>{% endfor %}
+{% else %}<div class="card">Bu stüdyoda henüz dönem kurulmadı.</div>{% endfor %}
 </div>
-<h2>Jüri görevlerim</h2>
-{% endif %}
-<p class="lead">Kendi grubunuzun projelerine fiziksel jüri notunu (sizin ve konuk jüri üyelerinin notları), başka gruplardan size atanan projelere bağımsız görüş verirsiniz. Kilitlenen görüş değiştirilemez.</p>
-{% if not cards %}<div class="card">Size atanmış bir jüri görevi yok.</div>{% endif %}
+{% elif mode == 'hakem' %}
+<h1>Hakem görevlerim</h1>
+<p class="lead">Size atanan projeler. Görüşler geçme sınırının ya da final barajının iki yanında kaldığında, kritik bir ölçütte yetersizlik görüldüğünde ya da görüşler arası fark eşiği aştığında proje size gelir: önce kör görüşünüzü kilitler, sonra gerekçeli nihai notu yazarsınız.</p>
+{% if not cards %}<div class="card">Henüz bir stüdyoya hakem olarak atanmadınız. Atandığınızda burada görünür.</div>{% endif %}
+<div class="grid">
+{% for x in cards %}
+<div class="card">
+<div class="small">{{ x.c.term }}</div>
+<h2 style="margin:4px 0 6px">Stüdyo {{ x.c.studio }}</h2>
+<p class="small" style="margin:0 0 12px">{{ x.todo }} proje karar bekliyor</p>
+<a class="btn clay" href="{{ url_for('moderation', cid=x.c.id) }}">Hakem görevleri</a>
+</div>
+{% endfor %}
+</div>
+{% else %}
+<h1>Jüri görevlerim</h1>
+<p class="lead">Kendi grubunuzun projelerine fiziksel jüri notunu (yürütücü ekip ve konuk jüri üyelerinin notları), size atanan başka grup ya da stüdyo projelerine bağımsız jüri görüşü verirsiniz. Kilitlenen görüş değiştirilemez.</p>
+{% if not cards %}<div class="flash"><b>Hesabınıza bağlı stüdyo ya da jüri görevi yok.</b>
+<p class="small" style="margin:6px 0 0">Bir stüdyoda yürütücü olmanız gerekiyorsa koordinatörünüz sizi başka bir hesapla (ör. unvanlı adla açılmış ikinci bir hesapla) eklemiş olabilir. Bu hesabın kullanıcı adı: <b>{{ user.username }}</b>. Koordinatörünüze bu kullanıcı adını iletin; iki hesabınız varsa sistem yöneticisi bunları <i>Hesaplar → Olası mükerrer hesaplar</i> bölümünden birleştirebilir.</p></div>{% endif %}
 <div class="grid">
 {% for x in cards %}
 <div class="card">
 <div class="small">{{ x.c.term }}</div>
 <h2 style="margin:4px 0 6px">Stüdyo {{ x.c.studio }}</h2>
 {% if x.group %}<p class="small" style="margin:0 0 12px">Grup {{ x.group.code }} · {{ x.todo }} görüş bekliyor</p>
-<div class="row"><a class="btn ghost" href="{{ url_for('vize_page', cid=x.c.id) }}">Vize notları</a><a class="btn clay" href="{{ url_for('score_page', cid=x.c.id) }}">Final puanlaması</a><a class="btn ghost" href="{{ url_for('files_page', cid=x.c.id) }}">Dosyalar ve MiAK</a></div>{% endif %}
-{% if x.is_mod %}<p style="margin:12px 0 0"><a class="btn ghost" href="{{ url_for('moderation', cid=x.c.id) }}">Hakem görevleri</a></p>{% endif %}
+<div class="row"><a class="btn ghost" href="{{ url_for('vize_page', cid=x.c.id) }}">Vize</a><a class="btn ghost" href="{{ url_for('guest_page', cid=x.c.id) }}">Konuk jüri</a><a class="btn clay" href="{{ url_for('final_page', cid=x.c.id) }}">Final</a><a class="btn ghost" href="{{ url_for('ext_page', cid=x.c.id) }}">Bağımsız görevlerim</a><a class="btn ghost" href="{{ url_for('results_page', cid=x.c.id) }}">Grubumun sonuçları</a></div>
+{% else %}<p class="small" style="margin:0 0 12px">Bağımsız jüri · {{ x.todo }} görüş bekliyor</p>
+<a class="btn clay" href="{{ url_for('ext_page', cid=x.c.id) }}">Bağımsız görevlerim</a>{% endif %}
 </div>
 {% endfor %}
 </div>
+{% endif %}
 {% endblock %}

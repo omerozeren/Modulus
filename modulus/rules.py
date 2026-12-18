@@ -1,15 +1,30 @@
 """Değerlendirme kuralları. Web katmanından bağımsızdır, böylece test edilebilir.
 
-Kurallar (bölümün kabul ettiği hâliyle):
-  * Her projeye üç görüş: yürütücü ekipten bir ortak görüş + başka gruplardan iki bağımsız görüş.
-  * Her görüş 7 ölçütü 0–4 arasında puanlar. Puan = Σ(ağırlık × düzey) / 4  → 0–100.
-  * Proje notu = üç görüşün ortalaması.
-  * Hakeme gider: görüşlerden biri geçer, biri kalır diyorsa; ya da proje ortalamayla
-    geçtiği hâlde bir görüş kritik bir ölçütü 0–1 bulduysa. İsteğe bağlı: görüşler arası fark eşiği.
-  * Hakem önce kör görüş verir, sonra üç görüşü görür ve gerekçeli nihai notu yazar.
+Hesap kuralı dönem başına saklanır (courses.calc); kesinleşmiş eski notlar yeniden hesaplanmaz.
+
+v2 (v0.5 ile kurulan dönemler):
+  * Her projeye üç ana görüş: fiziksel jüri + iki bağımsız jüri.
+  * Fiziksel jüri notu = yürütücü ekibin tek ortak puanı ile puan veren her konuğun puanının eşit aritmetik
+    ortalaması (konuk yoksa yürütücü ekip puanı).
+  * Hakem öncesi jüri notu = fiziksel jüri × 0,50 + bağımsız jüri 1 × 0,25 + bağımsız jüri 2 × 0,25.
+    Üç ana görüş tamamlanmadan not kesinleşmez; eksik görüş sıfır sayılmaz.
+  * Hakeme gider: görüşlere göre geçme sınırının ya da final barajının iki yanında kalınıyorsa; üç ana görüş de
+    kritik bir ölçütü 2'nin altında bulduysa (not ne olursa olsun); proje geçtiği hâlde herhangi bir ana görüş
+    kritik bir ölçütü 2'nin altında bulduysa; birbirinden en uzak
+    iki görüş arasındaki fark "hakeme gönderme puan farkı" kadar ya da fazlaysa; koordinatör gerekçeyle
+    incelemeye aldıysa. Otomatik başarısızlık kararı verilmez.
+  * Yuvarlama: ara değerler yuvarlanmaz. Yalnızca gösterilen ve kaydedilen sonuç notları (görüş puanları
+    gösterimde, hakem öncesi jüri notu, vize, dönem notu) tek ondalığa "yarım yukarı" yuvarlanır: 81,25 → 81,3.
+    Tarayıcıdaki önizleme aynı kuralı kullanır (r1). Dönem notu, gösterilen (yuvarlanmış) vize ve final
+    notlarından hesaplanır; böylece herkes çıktıdaki sayılardan aynı sonuca ulaşır.
+
+v1 (v0.4 ve öncesinde kurulan dönemler; yalnızca geçmiş için korunur):
+  * Proje notu = üç görüşün eşit ortalaması; Python round(…, 1) ile yuvarlanır.
+  * Kritik ölçüt kuralı: proje geçiyor ve görüşlerden biri 2'nin altında, biri 2 ve üstündeyse.
 """
 from __future__ import annotations
 
+import math
 import random
 from collections import Counter
 from statistics import mean
@@ -18,20 +33,50 @@ from .miak import validate_mapping
 
 LEVELS = (0, 1, 2, 3, 4)
 LEVEL_NAMES = {0: "Kanıt yok", 1: "Yetersiz", 2: "Asgari yeterli", 3: "İyi", 4: "Üstün"}
+CALC_CURRENT = "v2"
+FINAL_WEIGHTS = (0.5, 0.25, 0.25)  # fiziksel jüri, bağımsız jüri 1, bağımsız jüri 2
+DEFAULT_DIFF = 15  # yeni dönemlerde hakeme gönderme puan farkı
+
+
+def r1(x: float | None) -> float | None:
+    """Tek ondalığa yarım yukarı yuvarlama (ör. 81,25 → 81,3). Tarayıcıdaki r1 ile aynıdır:
+    Math.floor(x*10 + 0.5 + 1e-9) / 10. 1e-9 kayan nokta gürültüsünü (81,2499999…) düzeltir."""
+    if x is None:
+        return None
+    return math.floor(x * 10 + 0.5 + 1e-9) / 10
+
+
+def rnd(x: float | None, calc: str = CALC_CURRENT) -> float | None:
+    """Dönemin kuralına göre sonuç yuvarlaması: v2 yarım yukarı, v1 Python round."""
+    if x is None:
+        return None
+    return r1(x) if calc != "v1" else round(x, 1)
 
 
 def score(levels: list[int], weights: list[int]) -> float:
-    """0–4 düzeylerinden 0–100 puan."""
+    """0–4 düzeylerinden 0–100 puan. Ara yuvarlama yapılmaz: sonuç 0,25'in katıdır (ör. 81,25)."""
     if len(levels) != len(weights):
         raise ValueError("Ölçüt sayısı ağırlık sayısıyla aynı olmalı.")
     if any(v not in LEVELS for v in levels):
         raise ValueError("Düzeyler 0–4 arasında olmalı.")
-    return round(sum(w * v for w, v in zip(weights, levels)) / 4, 1)
+    return sum(w * v for w, v in zip(weights, levels)) / 4
 
 
 def needs_note(levels: list[int], critical: list[int]) -> bool:
     """Kritik bir ölçütte 0 veya 1 verildiyse kısa gerekçe zorunludur."""
     return any(levels[i] < 2 for i in critical)
+
+
+def jury_score(scores: list[float], calc: str = CALC_CURRENT) -> float:
+    """Üç ana görüşten hakem öncesi jüri notu. v2: %50 / %25 / %25; v1: eşit ortalama."""
+    if calc == "v1":
+        return round(mean(scores), 1)
+    return r1(sum(w * s for w, s in zip(FINAL_WEIGHTS, scores)))
+
+
+def panel_score(scores: list[float]) -> float:
+    """Fiziksel jüri notu: yürütücü ekip puanı ve puan veren her konuğun puanının eşit ortalaması (yuvarlanmaz)."""
+    return sum(scores) / len(scores)
 
 
 def validate_criteria(c: dict) -> dict:
@@ -50,22 +95,40 @@ def validate_criteria(c: dict) -> dict:
     desc += [""] * (len(labels) - len(desc))
     return {"topic": str(c.get("topic", "")).strip(), "labels": labels, "weights": weights,
             "critical": critical, "desc": desc[: len(labels)],
+            "minimum": " ".join(str(c.get("minimum") or "").split())[:1500],
+            "rubric": validate_rubric(c.get("rubric"), len(labels)),
+            "evidence": ([" ".join(str(x).split())[:400] for x in (c.get("evidence") or [])][:len(labels)]
+                         + [""] * len(labels))[:len(labels)],
             "miak": validate_mapping(c.get("miak"), len(labels))}
+
+
+def validate_rubric(rubric, n: int) -> list[list[str]]:
+    """Ölçüt başına 0–4 düzey açıklamaları: her ölçüt için ya beş metin ya da boş liste (açıklama yok)."""
+    rubric = list(rubric or [])[:n]
+    rubric += [[]] * (n - len(rubric))
+    out = []
+    for i, r in enumerate(rubric):
+        r = [" ".join(str(x).split())[:400] for x in (r or [])]
+        if r and len(r) != len(LEVELS):
+            raise ValueError(f"{i + 1}. ölçütün düzey açıklamaları 0–4 için beş metin olmalı.")
+        out.append(r if any(r) else [])
+    return out
 
 
 def flags(opinions: list[dict], critical: list[int], labels: list[str],
           pass_mark: float, diff_threshold: float = 0, vize_score: float | None = None,
-          vize_weight: float = 40, final_min: float = 0) -> list[str]:
-    """Üç görüş tamamlandığında hakem gerektiren durumları döndürür.
+          vize_weight: float = 40, final_min: float = 0, calc: str = CALC_CURRENT) -> list[str]:
+    """Üç ana görüş tamamlandığında hakem gerektiren durumları döndürür.
 
-    Vize girilmişse karar, her görüşle hesaplanan dönem notuna göre verilir: görüşlerden biriyle
-    öğrenci geçip diğeriyle kalıyorsa (ya da biri final barajının altındaysa) hakeme gider.
-    Vize yoksa final jüri notu geçme sınırıyla karşılaştırılır.
-    opinions: [{"score": float, "levels": [int, ...]}, ...]
+    Vize girilmişse karar, her görüşle ayrı ayrı hesaplanan dönem notuna göre verilir: görüşlerden biriyle öğrenci
+    geçip diğeriyle kalıyorsa (ya da biri final barajının altındaysa) hakeme gider. Vize yoksa final notu geçme
+    sınırıyla karşılaştırılır. Proje geçiyorsa kritik ölçüt denetimi yapılır.
+    opinions: [{"score": float, "levels": [int, ...]}, ...]  (fiziksel jüri, bağımsız 1, bağımsız 2)
     """
     if len(opinions) < 3:
         return []
     scores = [o["score"] for o in opinions]
+    jury = jury_score(scores, calc)
     out = []
     if vize_score is not None:
         terms = [vize_score * vize_weight / 100 + sc * (100 - vize_weight) / 100 for sc in scores]
@@ -73,79 +136,138 @@ def flags(opinions: list[dict], critical: list[int], labels: list[str],
             out.append("Görüşlere göre dönem notu geçme sınırının iki yanında")
         if final_min and min(scores) < final_min <= max(scores):
             out.append("Görüşlerden biri final barajının altında")
-        passing = vize_score * vize_weight / 100 + mean(scores) * (100 - vize_weight) / 100 >= pass_mark \
-            and mean(scores) >= final_min
+        term = rnd(rnd(vize_score, calc) * vize_weight / 100 + jury * (100 - vize_weight) / 100, calc)
+        passing = term >= pass_mark and jury >= final_min
     else:
         if min(scores) < pass_mark <= max(scores):
             out.append("Görüşler geçme sınırının iki yanında")
-        passing = mean(scores) >= pass_mark
-    if passing:
-        # Geçen projede bir görüş kritik ölçütü yetersiz buluyorsa: haksız geçme riski.
-        for i in critical:
-            vals = [o["levels"][i] for o in opinions]
-            if min(vals) < 2 <= max(vals):
+        passing = jury >= pass_mark
+    for i in critical:
+        vals = [o["levels"][i] for o in opinions]
+        low = sum(1 for v in vals if v < 2)
+        if calc == "v1":  # v0.4 kuralı: yalnızca geçen projede görüş ayrılığı
+            if passing and low and max(vals) >= 2:
                 out.append(f"{labels[i]}: geçiyor ama bir görüş kritik ölçütü yetersiz buldu")
+        elif low == len(vals):
+            # v2: üç görüş de kritik ölçütü yetersiz bulduysa, not ne olursa olsun hakem bakar (otomatik "kaldı" yok)
+            out.append(f"{labels[i]}: üç görüş de kritik ölçütü yetersiz buldu")
+        elif low and passing:
+            out.append(f"{labels[i]}: geçiyor ama {low} görüş kritik ölçütü yetersiz buldu")
     if diff_threshold and max(scores) - min(scores) >= diff_threshold:
-        out.append(f"Görüşler arası fark {max(scores) - min(scores):g} puan")
+        out.append(f"Görüşler arası fark {r1(max(scores) - min(scores)):g} puan (eşik {diff_threshold:g})")
     return out
 
 
 def project_result(opinions: list[dict], decision: dict | None, critical: list[int],
                    labels: list[str], pass_mark: float, diff_threshold: float = 0,
                    manual_flag: bool = False, vize_score: float | None = None,
-                   vize_weight: float = 40, final_min: float = 0) -> dict:
-    """Bir projenin durumunu ve notunu hesaplar."""
+                   vize_weight: float = 40, final_min: float = 0, calc: str = CALC_CURRENT,
+                   manual_reason: str = "") -> dict:
+    """Bir projenin değerlendirme durumunu ve notunu hesaplar.
+
+    mean: hakem öncesi jüri notu (v2'de ağırlıklı, v1'de eşit ortalama). final: kesinleşen not
+    (hakem kararı varsa hakemin gerekçeli notu)."""
     done = [o for o in opinions if o.get("score") is not None]
     if len(done) < 3:
-        return {"status": "Eksik", "mean": None, "final": None, "flags": [],
-                "done": len(done)}
-    avg = round(mean(o["score"] for o in done), 1)
-    fl = flags(done, critical, labels, pass_mark, diff_threshold, vize_score, vize_weight, final_min)
+        return {"status": "Eksik", "mean": None, "final": None, "flags": [], "done": len(done)}
+    avg = jury_score([o["score"] for o in done], calc)
+    fl = flags(done, critical, labels, pass_mark, diff_threshold, vize_score, vize_weight, final_min, calc)
     if manual_flag:
-        fl.append("Koordinatör incelemeye aldı")
+        fl.append("Koordinatör incelemeye aldı" + (f": {manual_reason}" if manual_reason else ""))
     if decision is not None:
-        return {"status": "Hakem kararı", "mean": avg, "final": decision["final"],
-                "flags": fl, "done": 3}
+        return {"status": "Hakem kararı", "mean": avg, "final": decision["final"], "flags": fl, "done": 3}
     if fl:
         return {"status": "Hakemde", "mean": avg, "final": None, "flags": fl, "done": 3}
     return {"status": "Tamam", "mean": avg, "final": avg, "flags": [], "done": 3}
 
 
-def assign_external(students: list[tuple[int, int]], group_teachers: dict[int, list[int]],
-                    seed: int | None = None, tries: int = 60) -> dict[int, tuple[int, int]]:
-    """Her öğrenciye kendi grubunun dışından, birbirinden farklı gruplardan iki hoca atar.
+def success(final: float | None, term: float | None, below_min: bool, pass_mark: float) -> str:
+    """Akademik başarı durumu; değerlendirme durumundan (Eksik/Hakemde/Tamam) ayrı gösterilir."""
+    if final is None:
+        return "Belirsiz"
+    if below_min:
+        return "Kaldı (final barajı)"
+    if term is not None:
+        return "Geçti" if term >= pass_mark else "Kaldı"
+    return "Geçti (vize bekleniyor)" if final >= pass_mark else "Kaldı (vize bekleniyor)"
 
-    students: [(öğrenci_kayıt_id, grup_id), ...]
-    group_teachers: {grup_id: [hoca_id, ...]}
-    Dönüş: {öğrenci_kayıt_id: (hoca_1, hoca_2)}
-    Yük, hocalar arasında olabildiğince eşit dağıtılır.
+
+def plan_external(students: list[dict], internal: dict[int, str], external: list[int],
+                  load: Counter | None = None, seed: int | None = None, tries: int = 40) -> tuple[dict, dict]:
+    """Bağımsız jüri dağıtımı (yalnızca eksik görevler için).
+
+    students: [{"id": kayıt, "unit": öğrencinin birimi, "have": [atanmış hoca, ...], "need": eksik görev sayısı}]
+    internal: {hoca: birim} — stüdyonun yürütücüleri (öğrencinin biriminden olanlar onu değerlendiremez)
+    external: başka stüdyolardan koordinatörün seçtiği hocalar (stüdyoda yürütücü değiller)
+    load: hocaların mevcut bağımsız jüri yükü (kilitli ve atanmış görevler)
+    Öncelik: (1) farklı iki dış birimden birer yürütücü, (2) aynı dış birimden iki farklı yürütücü, (3) bir
+    yürütücü + başka stüdyodan bir hoca, (4) başka stüdyodan iki hoca. Aynı öğrenciye aynı hoca iki kez verilmez.
+    Her öncelik düzeyinde yük, hocalar arasında olabildiğince eşit dağıtılır.
+    Dönüş: ({kayıt: [yeni hoca, ...]}, {kayıt: (eksik kalan sayı, neden)})
     """
-    if len(group_teachers) < 3:
-        raise ValueError("Bağımsız görüş için en az üç grup gerekir.")
-    teacher_group = {t: g for g, ts in group_teachers.items() for t in ts}
-    teachers = sorted(teacher_group)
     rng = random.Random(seed) if seed is not None else random.SystemRandom()
+    base = Counter(load or {})
+    unit_of = {**{t: u for t, u in internal.items()}, **{t: None for t in external if t not in internal}}
+    pool = sorted(unit_of)
     best = None
     for _ in range(tries):
-        load = Counter({t: 0 for t in teachers})
-        result = {}
-        order = list(students)
+        ld = Counter(base)
+        res: dict[int, list[int]] = {}
+        order = [s for s in students if s["need"] > 0]
         rng.shuffle(order)
-        # En az seçeneği olan öğrenciler (kalabalık grup) önce atanır.
-        size = {g: len(ts) for g, ts in group_teachers.items()}
-        order.sort(key=lambda s: -size[s[1]])
-        for sid, gid in order:
-            pairs = [(a, b) for a in teachers for b in teachers
-                     if a < b and teacher_group[a] != gid and teacher_group[b] != gid
-                     and teacher_group[a] != teacher_group[b]]
-            rng.shuffle(pairs)
-            a, b = min(pairs, key=lambda p: (max(load[p[0]], load[p[1]]), load[p[0]] + load[p[1]]))
-            load.update([a, b])
-            result[sid] = (a, b)
-        cost = (max(load.values()) - min(load.values()), sum(v * v for v in load.values()))
+        # Seçeneği az olan öğrenciler önce
+        order.sort(key=lambda s: sum(1 for t in pool if unit_of[t] != s["unit"]))
+        for st in order:
+            have = list(st["have"])
+            cand = [t for t in pool if unit_of[t] != st["unit"] and t not in have]
+            picks: list[int] = []
+            for _k in range(st["need"]):
+                chosen = picks + have
+                units = {unit_of[t] for t in chosen if unit_of[t] is not None}
+
+                def key(t):
+                    ext = unit_of[t] is None
+                    same_unit = (not ext) and unit_of[t] in units
+                    return (ext, same_unit, ld[t], rng.random())
+                options = [t for t in cand if t not in picks]
+                if not options:
+                    break
+                t = min(options, key=key)
+                picks.append(t)
+                ld[t] += 1
+            res[st["id"]] = picks
+        cost = (sum(st["need"] - len(res.get(st["id"], [])) for st in order),
+                max(ld.values(), default=0) - min((ld[t] for t in pool), default=0),
+                sum(v * v for v in ld.values()))
         if best is None or cost < best[0]:
-            best = (cost, result)
-    return best[1]
+            best = (cost, res)
+    res = best[1] if best else {}
+    missing = {}
+    for st in students:
+        got = len(res.get(st["id"], []))
+        short = st["need"] - got
+        if short > 0:
+            avail = [t for t in pool if unit_of[t] != st["unit"]]
+            if not avail:
+                why = ("Öğrencinin biriminin dışında uygun hoca yok. Tek gruplu ya da bütünüyle ortak yürütülen "
+                       "stüdyoda başka stüdyolardan iki bağımsız jüri seçin.")
+            else:
+                why = (f"Yalnızca {len(avail)} uygun hoca var; aynı hoca iki görüş veremez. "
+                       "Başka stüdyodan bağımsız jüri ekleyin.")
+            missing[st["id"]] = (short, why)
+    return res, missing
+
+
+def assign_external(students: list[tuple[int, int]], group_teachers: dict[int, list[int]],
+                    seed: int | None = None, tries: int = 60) -> dict[int, tuple[int, int]]:
+    """Geriye uyumluluk: her grubun ayrı birim olduğu, dış hocanın bulunmadığı tam atama.
+    Tam atama yapılamazsa ValueError."""
+    internal = {t: g for g, ts in group_teachers.items() for t in ts}
+    res, missing = plan_external([{"id": sid, "unit": gid, "have": [], "need": 2} for sid, gid in students],
+                                 internal, [], seed=seed, tries=tries)
+    if missing:
+        raise ValueError(next(iter(missing.values()))[1])
+    return {k: tuple(v) for k, v in res.items()}
 
 
 def rater_report(rows: list[dict]) -> dict:
@@ -170,14 +292,19 @@ def rater_report(rows: list[dict]) -> dict:
 
 
 def parse_people(text: str) -> list[tuple[str, list[str]]]:
-    """'Grup;Hoca 1, Hoca 2' satırları. Excel'den sekmeyle yapıştırma da olur."""
+    """Her satır bir grup kodu ve o grubun yürütücülerini içerir. Excel'den sekmeyle yapıştırma da olur.
+
+    Hoca şöyle yazılabilir: 'Ad Soyad <eposta@kurum.edu.tr>', 'eposta@kurum.edu.tr', 'Ad Soyad [personel no]'
+    ya da yalnızca 'Ad Soyad'. Kimlik e-posta/personel numarasıdır; ad kimlik sayılmaz (bkz. service.resolve_teacher).
+    En az bir grup ve her grupta en az bir yürütücü yeterlidir.
+    """
     out, seen_g, seen_t = [], set(), set()
     for n, line in enumerate(text.strip().splitlines(), 1):
         if not line.strip():
             continue
         parts = [p.strip() for p in line.replace("\t", ";").split(";") if p.strip()]
         if len(parts) != 2:
-            raise ValueError(f"Hoca listesi {n}. satır: 'Grup;Hoca adı' biçiminde olmalı.")
+            raise ValueError(f"Hoca listesi {n}. satır: 'Grup;Hoca' biçiminde olmalı.")
         g, names = parts
         names = [" ".join(x.split()) for x in names.split(",") if x.strip()]
         if g.casefold() in seen_g:
@@ -190,8 +317,8 @@ def parse_people(text: str) -> list[tuple[str, list[str]]]:
             raise ValueError(f"'{g}' grubunda hoca yok.")
         seen_g.add(g.casefold())
         out.append((g, names))
-    if len(out) < 3:
-        raise ValueError("Bağımsız görüş için en az üç grup gerekir.")
+    if not out:
+        raise ValueError("En az bir grup ve bir yürütücü yazın.")
     return out
 
 
@@ -235,19 +362,20 @@ def parse_students(text: str, groups: set[str]) -> list[tuple[str, str, str, str
     return out
 
 
-def vize(v1: float | None, v2: float | None) -> float | None:
+def vize(v1: float | None, v2: float | None, calc: str = CALC_CURRENT) -> float | None:
     """İki vize jürisinin ortalaması. Biri eksikse vize de eksiktir."""
     if v1 is None or v2 is None:
         return None
-    return round((v1 + v2) / 2, 1)
+    return rnd((v1 + v2) / 2, calc)
 
 
-def term_grade(vz: float | None, final: float | None, vize_weight: float, final_min: float) -> dict:
+def term_grade(vz: float | None, final: float | None, vize_weight: float, final_min: float,
+               calc: str = CALC_CURRENT) -> dict:
     """Dönem sonu başarı notu (bilgi amaçlı): vize × ağırlık + final × (100 − ağırlık).
 
     Finalde asgari not (baraj) altında kalan öğrenci, ortalamadan bağımsız olarak başarısız sayılır.
     """
     if vz is None or final is None:
         return {"grade": None, "below_min": False}
-    g = round(vz * vize_weight / 100 + final * (100 - vize_weight) / 100, 1)
+    g = rnd(vz * vize_weight / 100 + final * (100 - vize_weight) / 100, calc)
     return {"grade": g, "below_min": final < final_min}

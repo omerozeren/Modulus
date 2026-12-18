@@ -47,8 +47,12 @@ class Rules(unittest.TestCase):
         r = rules.project_result([op(hi), op(hi), op(lowcrit)], None, CRIT["critical"], CRIT["labels"], 50)
         self.assertEqual(r["status"], "Hakemde")
         lo = [1] * 7
+        r = rules.project_result([op(lo), op(lo), op([1, 1, 2, 1, 1, 1, 1])], None, CRIT["critical"], CRIT["labels"], 50,
+                                 calc="v1")
+        self.assertEqual(r["status"], "Tamam")  # v1 (eski dönem): hepsi kalıyor, kritik ayrılık sonucu değiştirmez
         r = rules.project_result([op(lo), op(lo), op([1, 1, 2, 1, 1, 1, 1])], None, CRIT["critical"], CRIT["labels"], 50)
-        self.assertEqual(r["status"], "Tamam")  # hepsi kalıyor: kritik ayrılık sonucu değiştirmez
+        self.assertEqual(r["status"], "Hakemde")  # v2: üç görüş de kritik ölçütü <2 buldu → hakem (otomatik kaldı yok)
+        self.assertEqual([f for f in r["flags"] if "kritik" in f], [f"{CRIT['labels'][3]}: üç görüş de kritik ölçütü yetersiz buldu"])
 
     def test_flag_uses_term_grade_when_vize_known(self):
         # Görüşler 40 ve 60: yalnız finale bakılsa sınırın iki yanında; ama vize 90 iken dönem notu her durumda geçer.
@@ -129,17 +133,25 @@ class Web(unittest.TestCase):
         r = c.get("/", follow_redirects=True)
         self.assertIn("Sistem yöneticisi hesabını oluşturun", r.text)
         t = self.tok(r.text)
-        self.assertNotIn("Kurulum kodu", r.text)  # kurulum kodu kaldırıldı: ilk giren sistem yöneticisi olur
-        r = c.post("/ilk-kurulum", data={"csrf": t, "name": "Koord", "username": "koord",
-                                         "password": "kisa", "again": "kisa"}, follow_redirects=True)
+        # v0.5: ilk yönetici yalnızca sunucudaki tek kullanımlık kurulum koduyla oluşturulur
+        self.assertIn("Kurulum kodu", r.text)
+        code_file = Path(self.tmp.name) / "KURULUM_KODU.txt"
+        code = code_file.read_text(encoding="utf-8").split()[-1]
+        self.assertEqual(code, self.app.config["SETUP_CODE"])
+        good = {"csrf": t, "name": "Koord", "username": "koord", "password": "cok-gizli-parola",
+                "again": "cok-gizli-parola"}
+        r = c.post("/ilk-kurulum", data={**good, "code": "YANLIS-KOD"}, follow_redirects=True)
+        self.assertIn("Kurulum kodu hatalı", r.text)
+        self.assertTrue(code_file.exists())
+        r = c.post("/ilk-kurulum", data={**good, "code": code, "password": "kisa", "again": "kisa"},
+                   follow_redirects=True)
         self.assertIn("en az 12 karakterlik", r.text)
-        c.post("/ilk-kurulum", data={"csrf": t, "name": "Koord", "username": "koord",
-                                     "password": "cok-gizli-parola", "again": "cok-gizli-parola"})
+        c.post("/ilk-kurulum", data={**good, "code": code.lower()})
         self.assertFalse((Path(self.tmp.name) / "KURULUM_KODU.txt").exists())
         # İkinci kişi artık sistem yöneticisi olamaz
         c2 = self.app.test_client()
         t2 = self.tok(c2.get("/giris").text)
-        r = c2.post("/ilk-kurulum", data={"csrf": t2, "name": "Başka", "username": "baska",
+        r = c2.post("/ilk-kurulum", data={"csrf": t2, "name": "Başka", "username": "baska", "code": code,
                                           "password": "cok-gizli-parola", "again": "cok-gizli-parola"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.app.test_client().get("/ilk-kurulum").status_code, 302)
@@ -169,7 +181,7 @@ class Web(unittest.TestCase):
         h = self.app.test_client()
         t = self.tok(h.get("/giris").text)
         h.post("/giris", data={"csrf": t, "username": creds[0][0], "password": creds[0][1]})
-        r = h.get("/studyo/1/puanla")
+        r = h.get("/studyo/1/puanla", follow_redirects=True)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(h.get("/studyo/1").status_code, 403)
         # Vize: yürütücü kendi grubuna girer
@@ -179,7 +191,7 @@ class Web(unittest.TestCase):
         self.assertTrue(eids)
         r = h.post("/studyo/1/vize", data={"csrf": t, f"v1_{eids[0]}": "60", f"v2_{eids[0]}": "71,5",
                                            f"v1_{eids[-1]}": "150"}, follow_redirects=True)
-        self.assertIn("1 öğrencinin vize notu kaydedildi", r.text)
+        self.assertIn("2 vize notu kaydedildi", r.text)  # yalnızca değişen alanlar sayılır
         self.assertIn("kaydedilmedi: 150", r.text)
         self.assertEqual(d.execute("select vize1, vize2 from enrollments where id=?", (eids[0],)).fetchone(), (60.0, 71.5))
         # Başka grubun öğrencisine vize girilemez
@@ -194,8 +206,11 @@ class Web(unittest.TestCase):
         self.assertIn("Öğrenci eklendi", r.text)
         self.assertEqual(d.execute("select count(*) from reviews").fetchone()[0], 30)
         r = c.post("/studyo/1/islem", data={"csrf": t, "act": "close"}, follow_redirects=True)
-        self.assertIn("Dönem kapatıldı", r.text)
-        page = h.get("/studyo/1/puanla").text
+        self.assertEqual(r.status_code, 409)  # v0.5: eksik görüş/vize varken kapanmaz
+        self.assertIn("kilitlenmemiş görüş", r.text)
+        d.execute("update courses set closed=1 where id=1")
+        d.commit()
+        page = h.get("/studyo/1/puanla", follow_redirects=True).text
         self.assertFalse(re.findall(r'/studyo/1/puanla/(\d+)', page))  # kapalı dönemde form yok
         t = self.tok(page)
         any_rid = d.execute("select id from reviews where role='Ekip' limit 1").fetchone()[0]

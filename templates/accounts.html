@@ -1,11 +1,50 @@
 {% extends "base.html" %}{% block title %}Hesaplar{% endblock %}
 {% block body %}
-<h1>Hoca hesapları</h1>
-<p class="lead">Hesaplar stüdyo kurulurken hoca adlarından otomatik oluşur. Aynı ad sonraki dönemlerde aynı hesaba bağlanır.</p>
-{% if new %}<div class="flash"><b>{{ new[0] }}</b> için yeni parola: kullanıcı adı <code>{{ new[1] }}</code>, parola <code>{{ new[2] }}</code>. Bu bilgi bir kez gösterilir.</div>{% endif %}
-<div class="tablebox"><table><thead><tr><th>Ad</th><th>Kullanıcı adı</th><th>Koordinatörlük</th><th>Durum</th><th></th></tr></thead><tbody>
-{% for u in users %}<tr><td>{{ u.name }}</td><td><code>{{ u.username }}</code></td><td>{% for s in coord_of.get(u.id, []) %}Stüdyo {{ s }}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td><td>{{ 'Etkin' if u.active else 'Kapalı' }}</td>
-<td class="row">{% if not demo %}<form method="post" onsubmit="return confirm('Eski parola geçersiz olacak. Devam edilsin mi?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="reset"><input type="hidden" name="user_id" value="{{ u.id }}"><button class="ghost small">Parola yenile</button></form>{% endif %}
-<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="toggle"><input type="hidden" name="user_id" value="{{ u.id }}"><button class="ghost small">{{ 'Kapat' if u.active else 'Aç' }}</button></form></td></tr>
-{% endfor %}</tbody></table></div>
+<h1>Hesaplar</h1>
+<p class="lead">{% if is_sys %}Sistem yöneticisi olarak genel koordinatör, stüdyo koordinatörü, yürütücü ve hakem hesabı açabilirsiniz. Hesap kapatma, parola sıfırlama ve kimlik bilgisi tamamlama yalnızca sizdedir.{% else %}Yürütücü ve hakem hesabı açabilirsiniz. Hesap kapatma ve parola sıfırlama sistem yöneticisindedir.{% endif %} Hesap açmak göreve atamak değildir: dönemlik görevler (gruba yürütücü, hakem, bağımsız jüri) stüdyo sayfasında ayrıca atanır.</p>
+{% from "_sheet.html" import sheet, creds_box %}{{ creds_box(creds) }}
+
+<form method="post" class="card" id="yeni"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="create">
+<h2>Yeni hesap aç</h2>
+<div class="grid">
+<div class="field"><label for="acc_kind">Hesap türü</label><select id="acc_kind" name="kind">{% for v, l in kinds %}<option value="{{ v }}" {{ 'selected' if v == (request.form.get('kind') or 'yurutucu') }}>{{ l }}</option>{% endfor %}</select></div>
+{% if is_sys %}<div class="field" id="acc_studio_f"><label for="acc_studio">Koordinatörü olacağı stüdyo</label><select id="acc_studio" name="studio">{% for s in studios %}<option value="{{ s }}">Stüdyo {{ s }}{% if topics.get(s) %} · {{ topics[s] }}{% endif %}{% if current.get(s) %} (şimdiki: {{ current[s].name }}){% endif %}</option>{% endfor %}</select></div>{% endif %}
+</div>
+<p class="small">Tek kişi için satıra yazın; birden çok kişi için Excel'de “Ad soyad”, “Kurumsal e-posta” (ya da “Personel no”) hücrelerini kopyalayıp tabloya yapıştırın ya da Excel dosyası yükleyin. Sütun sırası farklıysa ya da ad ve soyad ayrı sütundaysa MODULUS eşleştirir; yanlışsa sütunun üstünden düzeltin. Kimlik e-posta ya da personel numarasıdır; ad soyad kimlik olarak kullanılmaz ve hesabı olan kişiye ikinci hesap açılmaz. <b>Yürütücü:</b> grup yürütür, fiziksel jüri notunu ve bağımsız jüri görüşlerini girer. <b>Hakem:</b> atandığı stüdyolarda hakeme giden projelere karar verir.{% if is_sys %} <b>Stüdyo koordinatörü</b> ve <b>genel koordinatör</b> tek satırla açılır; seçilen göreve atanır (varsa öncekinin yerini alır).{% endif %}{% if not demo %} Parolalar bir kez gösterilir.{% endif %}</p>
+{{ sheet("accounts", sheet_drafts.get("accounts") or [], check_url=url_for('accounts'), min_rows=3) }}
+<button class="clay">Hesapları aç</button>
+</form>
+
+<div class="tablebox"><table><thead><tr><th>Ad</th><th>Kullanıcı adı</th><th>E-posta / personel no</th><th>Tür</th><th>Koordinatörlük</th><th>Açan</th><th>Durum</th>{% if is_sys %}<th></th>{% endif %}</tr></thead><tbody>
+{% for u in users %}<tr><td>{{ u.name }}</td><td><code>{{ u.username }}</code></td>
+<td class="small">{% if is_sys %}<form method="post" class="row" style="gap:4px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="identity"><input type="hidden" name="user_id" value="{{ u.id }}"><input name="email" type="email" value="{{ u.email }}" placeholder="e-posta" aria-label="{{ u.name }} e-posta" style="min-width:150px"><input name="staff_no" type="text" value="{{ u.staff_no }}" placeholder="personel no" aria-label="{{ u.name }} personel no" style="width:110px"><button class="ghost small">Kaydet</button></form>{% else %}{{ u.email or u.staff_no or 'eksik' }}{% endif %}</td>
+<td>{{ KINDS.get(u.kind, 'Yürütücü') }}</td><td>{% if genel == u.id %}Genel koordinatör{% if coord_of.get(u.id) %}, {% endif %}{% endif %}{% for s in coord_of.get(u.id, []) %}Stüdyo {{ s }}{% if not loop.last %}, {% endif %}{% else %}{% if genel != u.id %}–{% endif %}{% endfor %}</td><td class="small">{{ u.creator or '–' }}</td><td>{{ 'Etkin' if u.active else 'Kapalı' }}</td>
+{% if is_sys %}<td class="row">{% if not demo %}<form method="post" onsubmit="return confirm('Eski parola geçersiz olacak. Devam edilsin mi?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="reset"><input type="hidden" name="user_id" value="{{ u.id }}"><button class="ghost small">Parola sıfırla</button></form>{% endif %}
+<form method="post" onsubmit="return confirm('Hesap durumu değişecek. Kapatılan hesabın kilitsiz görevleri serbest kalır. Devam edilsin mi?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="toggle"><input type="hidden" name="user_id" value="{{ u.id }}"><button class="ghost small">{{ 'Kapat' if u.active else 'Aç' }}</button></form></td>{% endif %}</tr>
+{% else %}<tr><td colspan="8">{% if is_sys %}Yalnızca sistem yöneticisi <code>{{ user.username }}</code> kayıtlı.{% else %}Henüz listelenecek hesap yok.{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% if is_sys %}
+{% macro used(x) %}{{ x.groups }} grup görevi · {{ x.reviews }} bağımsız görev{% if x.locked %} ({{ x.locked }} kilitli){% endif %}{% if x.coord %} · {{ x.coord }} koordinatörlük{% endif %}{% if x.moderator %} · {{ x.moderator }} hakemlik{% endif %}{% if x.pool %} · {{ x.pool }} jüri havuzu{% endif %}{% if x.drafts %} · {{ x.drafts }} taslak{% endif %}{% endmacro %}
+<div class="card" id="mukerrer" style="margin-top:16px">
+<h2>Olası mükerrer hesaplar</h2>
+<p class="small">Adı ya da kullanıcı adı birbirine benzeyen etkin hesaplar (unvan, büyük/küçük harf ve Türkçe karakter farkı sayılmaz). Bu yalnızca bir öneridir: aynı kişi olduklarından eminseniz <b>asıl hesabı</b> (hocanın girdiği hesap) seçip ön izleyin. Birleştirmede fazla hesabın dönem görevleri, bağımsız jüri ve hakem görevleri, koordinatörlükleri ve taslakları asıl hesaba geçer; fazla hesap silinmez, kapatılır. Puanlar, kilitler ve kararlar değişmez; işlem kayıt defterine yazılır.</p>
+{% if merge_preview %}{% set p = merge_preview %}<div class="flash" style="margin-top:8px"><b>Ön izleme — henüz hiçbir şey değişmedi.</b><br>
+<b>{{ p.drop.name }}</b> (<code>{{ p.drop.username }}</code>) → <b>{{ p.keep.name }}</b> (<code>{{ p.keep.username }}</code>)<br>
+Taşınacak: {{ used(p.moved) }}.{% if p.released %} Asıl hesabın kendi birimine düşen {{ p.released }} kilitsiz bağımsız görev serbest bırakılacak (koordinatör yeniden dağıtır).{% endif %}
+<form method="post" class="row" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="merge"><input type="hidden" name="keep" value="{{ p.keep.id }}"><input type="hidden" name="drop" value="{{ p.drop.id }}"><input type="hidden" name="confirm" value="1"><button class="clay small">Birleştir ve {{ p.drop.username }} hesabını kapat</button><a class="btn ghost small" href="{{ url_for('accounts') }}#mukerrer">Vazgeç</a></form></div>{% endif %}
+{% for a, b, ua, ub in dups %}<div class="row" style="border-top:1px solid var(--line);padding:8px 0;gap:12px;align-items:flex-start">
+<div style="flex:1"><b>{{ a.name }}</b> <code>{{ a.username }}</code>{% if a.email %} · {{ a.email }}{% endif %}{% if not a.last_login %} <span class="small">· giriş kaydı yok</span>{% endif %}<br><span class="small">{{ used(ua) }}</span></div>
+<div style="flex:1"><b>{{ b.name }}</b> <code>{{ b.username }}</code>{% if b.email %} · {{ b.email }}{% endif %}{% if not b.last_login %} <span class="small">· giriş kaydı yok</span>{% endif %}<br><span class="small">{{ used(ub) }}</span></div>
+<form method="post" class="row" style="gap:6px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="merge">
+<select name="keep" aria-label="Asıl hesap" onchange="this.form.drop.value=this.value=='{{ a.id }}'?'{{ b.id }}':'{{ a.id }}'"><option value="{{ a.id }}">Asıl: {{ a.username }}</option><option value="{{ b.id }}">Asıl: {{ b.username }}</option></select><input type="hidden" name="drop" value="{{ b.id }}"><button class="ghost small">Ön izle</button></form></div>
+{% else %}<p class="small">Benzer adlı etkin hesap bulunmadı.</p>{% endfor %}
+<details style="margin-top:8px"><summary class="small">Listede olmayan iki hesabı birleştir</summary>
+<form method="post" class="row" style="gap:6px;margin-top:6px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="merge">
+<label class="small">Asıl hesap <select name="keep" data-search>{% for u in active_teachers %}<option value="{{ u.id }}">{{ u.name }} · {{ u.username }}</option>{% endfor %}</select></label>
+<label class="small">Kapatılacak hesap <select name="drop" data-search>{% for u in active_teachers %}<option value="{{ u.id }}">{{ u.name }} · {{ u.username }}</option>{% endfor %}</select></label>
+<button class="ghost small">Ön izle</button></form></details>
+</div>
+{% endif %}
+{% if is_sys %}<script>
+const k=document.getElementById('acc_kind'),sf=document.getElementById('acc_studio_f');(k.onchange=()=>sf.style.display=k.value==='koordinator'?'':'none')();
+</script>{% endif %}
 {% endblock %}

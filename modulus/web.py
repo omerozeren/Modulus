@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import os
@@ -13,18 +14,27 @@ import zipfile
 from functools import wraps
 from pathlib import Path
 
-from flask import (Flask, Response, abort, flash, g, redirect, render_template, request,
+from flask import (Flask, Response, abort, flash, g, jsonify, redirect, render_template, request,
                    send_file, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import db as dbm
 from . import files as fs
-from . import miak, rules, service
+from . import jury, miak, rules, service
+from . import sheet as sheetmod
+from . import xlsx
 
 BASE = Path(__file__).resolve().parent.parent
 
 
-ROLE_LABEL = {"Ekip": "Fiziksel jüri", "Dış 1": "Dış 1", "Dış 2": "Dış 2", "Moderatör": "Hakem"}
+ROLE_LABEL = service.ROLE_NAMES  # "Dış 1" → "Bağımsız jüri 1" (veritabanındaki rol adları değişmez)
+
+
+def fmt_score(v) -> str:
+    """Puan gösterimi: tek ondalık, yarım yukarı (rules.r1); 81.25 → 81.3, 75.0 → 75."""
+    if v is None:
+        return "–"
+    return f"{rules.r1(v):g}"
 
 
 def fmt_level(v) -> str:
@@ -43,10 +53,23 @@ STUDIOS = json.loads((Path(__file__).with_name("studios.json")).read_text(encodi
 STUDIO_KEYS = list(STUDIOS)
 
 
-def create_app(data_dir: Path, demo: bool = False) -> Flask:
+def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Flask:
+    if pilot and demo:
+        raise ValueError("Pilot ile deneme kipi birlikte kullanılamaz.")
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "modulus.db"
+    new_pilot = pilot and not db_path.exists() and not (data_dir / dbm.SETUP_FILE).exists()
     dbm.init(db_path)
+    if new_pilot:
+        # Yalnızca yeni veritabanına yaz. Mevcut kurulumların parolasını ve kayıtlarını koru.
+        d = dbm.connect(db_path)
+        try:
+            d.execute("insert into users(username,name,role,pw_hash,must_change) "
+                      "select 'admin','Sistem Yöneticisi','admin',?,1 where not exists(select 1 from users)",
+                      (generate_password_hash(dbm.LEGACY_ADMIN_PASSWORD, method=service.HASH),))
+            d.commit()
+        finally:
+            d.close()
     key_file = data_dir / "secret.key"
     if not key_file.exists():
         key_file.write_text(secrets.token_hex(32))
@@ -66,27 +89,40 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
                       PERMANENT_SESSION_LIFETIME=60 * 60 * 8, DEMO=demo, DB=db_path)
     app.jinja_env.filters["fromjson"] = json.loads
     app.jinja_env.filters["lvl"] = fmt_level
+    app.jinja_env.filters["r1"] = fmt_score
     app.config["DATA"] = data_dir
-    try:
-        (data_dir / "KURULUM_KODU.txt").unlink()  # eski sürümlerden kalan kurulum kodu dosyası
-    except OSError:
-        pass
+    # Yeni veritabanında sayısal kimlikler başa döner. Eski tarayıcı taslaklarını buraya taşımayalım.
+    app.jinja_env.globals["instance_id"] = hashlib.sha256(app.secret_key.encode()).hexdigest()[:24]
+    if not demo:
+        app.config["INITIAL_PASSWORD"] = dbm.flag_legacy_admin(db_path)
+        if not dbm.has_admin(db_path):
+            app.config["SETUP_CODE"] = dbm.setup_code(data_dir)
     attempts: dict[str, list[float]] = {}
 
     @app.before_request
     def before():
         g.d = dbm.connect(db_path)
         g.user = None
+        g.mode = None
         uid = session.get("uid")
         if uid:
             u = g.d.execute("select * from users where id=? and active=1", (uid,)).fetchone()
             if u and u["version"] == session.get("ver"):
                 g.user = u
+                g.modes = service.login_modes(g.d, u)
+                if session.get("mode") not in g.modes:
+                    # Eski oturum ya da yetkisi kalkmış giriş türü (ör. koordinatörlük devredildi).
+                    session["mode"] = service.default_mode(g.d, u)
+                g.mode = session["mode"]
             else:
                 session.clear()
         session.setdefault("csrf", secrets.token_urlsafe(24))
         if request.method == "POST" and request.form.get("csrf") != session["csrf"]:
             abort(400, "Oturum süresi doldu. Sayfayı yenileyip tekrar deneyin.")
+        if g.user and g.user["must_change"] and not demo and request.endpoint not in ("change_password", "logout",
+                                                                                     "static", "health"):
+            flash("İlk girişte devam etmek için başlangıç parolanızı değiştirin.")
+            return redirect(url_for("change_password"))
 
     @app.teardown_request
     def teardown(exc):
@@ -107,7 +143,13 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
         u = g.get("user")
         return {"user": u, "demo": demo, "csrf": session.get("csrf"), "LEVEL_NAMES": rules.LEVEL_NAMES,
                 "ROLE_LABEL": ROLE_LABEL, "is_sys": bool(u and u["role"] == "admin"),
-                "my_studios": sorted(my_studios(), key=miak._roman) if u else []}
+                "my_studios": sorted(my_studios(), key=miak._roman) if u else [],
+                "mode": g.get("mode"), "mode_label": service.mode_label(g.get("mode")),
+                "modes": [(m, service.mode_label(m)) for m in g.get("modes", [])] if u else [],
+                "can_accounts": bool(u and (is_sys() or is_genel() or my_studios())),
+                "is_genel": is_genel(), "can_reports": bool(u and (is_sys() or is_genel())),
+                "mode_name": service.mode_label, "sheet_drafts": g.get("sheet_drafts") or {},
+                "new_creds": g.get("new_creds") or []}
 
     def coord_map() -> dict[int, list[str]]:
         """Kullanıcı → koordinatörü olduğu stüdyolar (deneme kipi giriş listesi için)."""
@@ -127,11 +169,38 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
         if is_sys():
             return set(STUDIO_KEYS) | {r[0] for r in g.d.execute("select distinct studio from courses")}
         if "studios" not in g:
-            g.studios = service.coordinated_studios(g.d, g.user["id"])
+            # Koordinatör yetkisi yalnızca o stüdyonun koordinatör girişiyle kullanılır.
+            m = g.get("mode") or ""
+            g.studios = ({m[6:]} & service.coordinated_studios(g.d, g.user["id"])) if m.startswith("coord:") else set()
         return g.studios
+
+    def is_genel() -> bool:
+        """Genel koordinatör girişi: bütün stüdyoları izler ve raporlar; yönetim işlemi yapmaz."""
+        return bool(g.get("user") and g.get("mode") == "genel")
 
     def can_manage(c) -> bool:
         return is_sys() or c["studio"] in my_studios()
+
+    def can_view(c) -> bool:
+        return can_manage(c) or is_genel()
+
+    def viewed_course(cid):
+        """Yönetici, stüdyonun koordinatörü ya da genel koordinatör (salt izleme) değilse 403."""
+        c = course_or_404(cid)
+        if not can_view(c):
+            abort(403)
+        return c
+
+    def report_required(f):
+        """Sistem yöneticisi ya da genel koordinatör."""
+        @wraps(f)
+        def w(*a, **k):
+            if not g.user:
+                return redirect(url_for("login", next=request.path))
+            if not (is_sys() or is_genel()):
+                abort(403)
+            return f(*a, **k)
+        return w
 
     def managed_course(cid):
         """Sistem yöneticisi ya da stüdyonun koordinatörü değilse 403."""
@@ -141,12 +210,12 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
         return c
 
     def staff_required(f):
-        """Sistem yöneticisi ya da en az bir stüdyonun koordinatörü."""
+        """Sistem yöneticisi, genel koordinatör ya da stüdyo koordinatörü (koordinatör girişiyle)."""
         @wraps(f)
         def w(*a, **k):
             if not g.user:
                 return redirect(url_for("login", next=request.path))
-            if not (is_sys() or my_studios()):
+            if not (is_sys() or is_genel() or my_studios()):
                 abort(403)
             return f(*a, **k)
         return w
@@ -164,7 +233,8 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
             flash(f"Size atanan {n} bağımsız görüşü kilitleyene kadar bu stüdyonun puanlarını göremezsiniz.")
             abort(redirect(url_for("course", cid=c["id"])))
 
-    def login_required(role=None):
+    def login_required(role=None, mode=None):
+        """role: kullanıcı rolü (ör. 'admin'); mode: gereken giriş türü ('yurutucu', 'hakem')."""
         def deco(f):
             @wraps(f)
             def w(*a, **k):
@@ -172,9 +242,55 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
                     return redirect(url_for("login", next=request.path))
                 if role and g.user["role"] != role:
                     abort(403)
+                if mode and g.mode != mode:
+                    text = f"Bu sayfa {service.mode_label(mode).lower()} girişine özeldir."
+                    text += (" Üst menüden giriş türünü değiştirebilirsiniz." if mode in g.modes
+                             else " Hesabınızın bu giriş türüne yetkisi yok.")
+                    return render_template("message.html", title="Giriş türü uygun değil", text=text), 403
                 return f(*a, **k)
             return w
         return deco
+
+    def sheet_rows(field="rows"):
+        """Tablo bileşeninin gönderdiği satırlar (JSON). Bozuk veri 400."""
+        try:
+            rows = json.loads(request.form.get(field) or "[]")
+        except ValueError:
+            abort(400)
+        if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+            abort(400)
+        if len(rows) > sheetmod.MAX_ROWS:
+            abort(413)
+        return [{k: ("" if v is None else v) if k == "remove" else str(v if v is not None else "")[:300]
+                 for k, v in r.items()} for r in rows]
+
+    def keep_failed(key, rows, results):
+        """Kaydedilemeyen satırlar tabloda, hata iletileriyle birlikte yeniden gösterilir (veri kaybolmaz)."""
+        failed = [{**r, "_res": x} for r, x in zip(rows, results) if x["status"] == "hata"]
+        g.sheet_drafts = {**(g.get("sheet_drafts") or {}), key: failed}
+        return failed
+
+    app.jinja_env.globals["SHEET_KINDS"] = sheetmod.KINDS
+
+    @app.template_global()
+    def with_drafts(existing, drafts):
+        """Kayıtlı satırlar + kaydedilemeyen taslaklar: taslak kayıtlı bir satıra aitse onun yerine geçer."""
+        by_id = {str(r.get("id")): r for r in drafts or [] if r.get("id")}
+        out = [{**r, **by_id[str(r["id"])], "id": r["id"], "locked": r.get("locked")} if str(r.get("id")) in by_id else r
+               for r in existing or []]
+        return out + [r for r in drafts or [] if not r.get("id")]
+
+    def sheet_flash(results, what):
+        from collections import Counter
+        n = Counter(x["status"] for x in results)
+        parts = [f"{n['yeni'] + n['uyari']} {what} eklendi" if n["yeni"] + n["uyari"] else "",
+                 f"{n['tamam']} kayıt tamamlandı" if n["tamam"] else "",
+                 f"{n['cikar']} kayıt çıkarıldı" if n["cikar"] else "",
+                 f"{n['hata']} satır kaydedilemedi; tabloda işaretli, düzeltip yeniden kaydedin" if n["hata"] else ""]
+        flash(". ".join(x for x in parts if x) + "." if any(parts) else "Değişiklik yok.")
+        warns = [x["msg"] for x in results if x["status"] == "uyari"]
+        if warns:
+            flash(f"{len(warns)} uyarı: " + " · ".join(warns[:3]) + (" …" if len(warns) > 3 else ""))
 
     def course_or_404(cid):
         c = g.d.execute("select * from courses where id=?", (cid,)).fetchone()
@@ -186,6 +302,38 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
         if c["closed"]:
             flash("Bu dönem kapatıldı; değişiklik yapılamaz.")
             abort(redirect(request.referrer or url_for("home")))
+
+    def template_rubric(studio: str, labels: list[str]) -> list[list[str]]:
+        """Stüdyo şablonundaki 0–4 düzey açıklamaları; adı şablondakiyle aynı olan ölçütler için."""
+        tpl = STUDIOS.get(studio) or {}
+        tl, tr = tpl.get("labels", []), tpl.get("rubric", [])
+        return [tr[i] if i < len(tl) and i < len(tr) and lab.strip() == tl[i] else [] for i, lab in enumerate(labels)]
+
+    def full_criteria(c) -> dict:
+        """Ölçütler + düzey açıklamaları + stüdyo asgari yeterliliği. Açıklamaları olmayan eski dönemler için
+        stüdyo şablonundaki metinler (ölçüt adı aynıysa) kullanılır."""
+        crit = dbm.criteria(c)
+        n = len(crit["labels"])
+        rub = list(crit.get("rubric") or [])[:n]
+        rub += [[]] * (n - len(rub))
+        tpl = template_rubric(c["studio"], crit["labels"])
+        crit["rubric"] = [r or tpl[i] for i, r in enumerate(rub)]
+        tpl_s = STUDIOS.get(c["studio"]) or {}
+        if not crit.get("minimum"):
+            crit["minimum"] = tpl_s.get("minimum", "")
+        ev = list(crit.get("evidence") or [])[:n]
+        ev += [""] * (n - len(ev))
+        tl, te = tpl_s.get("labels", []), tpl_s.get("evidence", [])
+        crit["evidence"] = [x or (te[i] if i < len(tl) and i < len(te) and crit["labels"][i] == tl[i] else "")
+                            for i, x in enumerate(ev)]
+        crit["aim"], crit["outcomes"] = tpl_s.get("aim", ""), tpl_s.get("outcomes", [])
+        return crit
+
+    def calc_text(c) -> str:
+        if c["calc"] == "v1":
+            return ("Hesap kuralı v1 (v0.4 dönemi): final = üç görüşün eşit ortalaması; bu dönem için korunur.")
+        return ("Hesap kuralı v2: final = fiziksel jüri %50 + bağımsız jüri 1 %25 + bağımsız jüri 2 %25; "
+                "tek ondalık, yarım yukarı yuvarlama.")
 
     def benchmark() -> float:
         r = g.d.execute("select value from meta where key='miak_benchmark'").fetchone()
@@ -205,12 +353,22 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
     # ------------------------------------------------------------------ giriş
     @app.route("/ilk-kurulum", methods=["GET", "POST"])
     def first_run():
+        """İlk sistem yöneticisi: sunucunun veri klasöründeki tek kullanımlık kurulum koduyla oluşturulur."""
         if g.d.execute("select 1 from users where role='admin'").fetchone():
             return redirect(url_for("login"))
         if request.method == "POST":
             f = request.form
             name, username, pw = f.get("name", "").strip(), f.get("username", "").strip().lower(), f.get("password", "")
-            if not name or not username or len(pw) < 12 or pw != f.get("again"):
+            code = dbm.setup_code(data_dir, create=False)
+            key = "setup:" + (request.remote_addr or "?")
+            now = time.time()
+            attempts[key] = [t for t in attempts.get(key, []) if now - t < 900]
+            if len(attempts[key]) >= 5:
+                flash("Çok sayıda hatalı deneme. 15 dakika sonra tekrar deneyin.")
+            elif not code or not secrets.compare_digest(f.get("code", "").strip().upper(), code):
+                attempts[key].append(now)
+                flash(f"Kurulum kodu hatalı. Kod sunucudaki veri klasöründe {dbm.SETUP_FILE} dosyasındadır.")
+            elif not name or not username or len(pw) < 12 or pw != f.get("again"):
                 flash("Ad, kullanıcı adı ve en az 12 karakterlik aynı parolayı iki kez yazın.")
             else:
                 # Yalnızca hiç sistem yöneticisi yoksa: aynı anda iki kişi denerse ilk gelen olur.
@@ -219,16 +377,30 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
                                 (username, name, generate_password_hash(pw, method=service.HASH))).rowcount
                 if not n:
                     return redirect(url_for("login"))
+                try:
+                    (data_dir / dbm.SETUP_FILE).unlink()  # kod tek kullanımlıktır
+                except OSError:
+                    pass
                 dbm.log(g.d, None, "sistem yöneticisi oluşturuldu", username)
-                flash("Sistem yöneticisi hesabı oluşturuldu. Giriş yapıp stüdyo koordinatörlerini tanımlayın.")
+                flash("Sistem yöneticisi hesabı oluşturuldu. Giriş yapıp koordinatörleri tanımlayın.")
                 return redirect(url_for("login"))
-        return render_template("first.html")
+        return render_template("first.html", setup_file=dbm.SETUP_FILE)
 
     @app.route("/giris", methods=["GET", "POST"])
     def login():
         if not g.d.execute("select 1 from users where role='admin'").fetchone():
             return redirect(url_for("first_run"))
         users = g.d.execute("select id,name,role from users where active=1 order by role, name").fetchall() if demo else []
+        login_types = [("admin", "Yönetici girişi"), ("genel", "Genel koordinatör girişi")] + \
+            [(f"coord:{s}", f"Stüdyo {s} koordinatör girişi") for s in STUDIO_KEYS] + \
+            [("yurutucu", "Yürütücü girişi"), ("hakem", "Hakem girişi")]
+        if not g.d.execute("select 1 from users where active=1 and role='teacher'").fetchone():
+            login_types = login_types[:1]
+
+        def page():
+            return render_template("login.html", users=users, coord_of=coord_map(), login_types=login_types,
+                                   chosen="admin" if len(login_types) == 1 else request.form.get("mode", ""),
+                                   genel=service.general_coordinator(g.d))
         if request.method == "POST":
             f = request.form
             key = request.remote_addr or "?"
@@ -236,7 +408,7 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
             attempts[key] = [t for t in attempts.get(key, []) if now - t < 300]
             if len(attempts[key]) >= 10:
                 flash("Çok sayıda hatalı deneme. Beş dakika sonra tekrar deneyin.")
-                return render_template("login.html", users=users, coord_of=coord_map())
+                return page()
             if demo:
                 u = g.d.execute("select * from users where id=? and active=1", (f.get("uid"),)).fetchone()
                 ok = u is not None
@@ -244,16 +416,36 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
                 u = g.d.execute("select * from users where username=? and active=1",
                                 (f.get("username", "").strip().lower(),)).fetchone()
                 ok = bool(u and u["pw_hash"] and check_password_hash(u["pw_hash"], f.get("password", "")))
+            mode = f.get("mode", "")
+            modes = service.login_modes(g.d, u) if ok else []
             if not ok:
                 attempts[key].append(now)
                 flash("Kullanıcı adı veya parola hatalı.")
+            elif mode and mode not in modes:
+                flash(f"Bu hesapla {dict(login_types).get(mode, 'bu giriş türüyle').lower()} yapılamaz. "
+                      f"Hesabınızın giriş türleri: {', '.join(service.mode_label(m) for m in modes) or 'yok'}.")
+            elif not modes:
+                flash("Bu hesabın kullanabileceği bir giriş türü yok.")
             else:
+                g.d.execute("update users set last_login=current_timestamp where id=?", (u["id"],))
                 session.clear()
                 session.permanent = True
-                session.update(uid=u["id"], ver=u["version"], csrf=secrets.token_urlsafe(24))
+                session.update(uid=u["id"], ver=u["version"], csrf=secrets.token_urlsafe(24),
+                               mode=mode or service.default_mode(g.d, u))
                 nxt = request.args.get("next", "")
                 return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("home"))
-        return render_template("login.html", users=users, coord_of=coord_map())
+        return page()
+
+    @app.post("/giris-turu")
+    @login_required()
+    def switch_mode():
+        """Parola sormadan, hesabın yetkili olduğu başka bir giriş türüne geçer."""
+        mode = request.form.get("mode", "")
+        if mode not in g.modes:
+            abort(403)
+        session["mode"] = mode
+        flash(f"{service.mode_label(mode)} olarak devam ediyorsunuz.")
+        return redirect(url_for("home"))
 
     @app.post("/cikis")
     def logout():
@@ -270,7 +462,10 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
             elif len(f.get("new", "")) < 10 or f.get("new") != f.get("again"):
                 flash("Yeni parola en az 10 karakter olmalı ve iki kez aynı yazılmalı.")
             else:
-                g.d.execute("update users set pw_hash=?, version=version+1 where id=?",
+                if not demo and check_password_hash(g.user["pw_hash"] or "", f["new"]):
+                    flash("Yeni parola eskisiyle aynı olamaz.")
+                    return render_template("password.html")
+                g.d.execute("update users set pw_hash=?, version=version+1, must_change=0 where id=?",
                             (generate_password_hash(f["new"], method=service.HASH), g.user["id"]))
                 session["ver"] = g.user["version"] + 1
                 flash("Parolanız değişti.")
@@ -281,13 +476,16 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
     @app.route("/")
     @login_required()
     def home():
-        if g.user["role"] == "admin":
+        tasks = [] if g.mode == "admin" else service.pending_summary(g.d, g.user["id"], g.modes)
+        if g.mode == "admin":
             courses = g.d.execute("select * from courses order by created_at desc, id desc").fetchall()
             cards = []
             for c in courses:
                 s = service.summary(service.course_results(g.d, c), c["pass_mark"])
                 cards.append((c, s))
             return render_template("admin_home.html", cards=cards, coords=service.coordinators(g.d))
+        if g.mode == "genel":
+            return redirect(url_for("overview"))
         uid = g.user["id"]
         coord_cards = []
         if my_studios():
@@ -296,29 +494,71 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
                                  tuple(my_studios())):
                 s = service.summary(service.course_results(g.d, c), c["pass_mark"]) if not blind_pending(c) else None
                 coord_cards.append((c, s))
-        rows = g.d.execute(
-            "select distinct c.* from courses c left join groups gr on gr.course_id=c.id "
-            "left join group_teachers gt on gt.group_id=gr.id left join moderators m on m.course_id=c.id "
-            "where gt.user_id=? or m.user_id=? order by c.created_at desc, c.id desc", (uid, uid)).fetchall()
+        # Koordinatör girişinde yalnızca stüdyo yönetimi; yürütücü ve hakem girişlerinde kendi görevleri.
+        rows = []
+        if g.mode == "hakem":
+            rows = g.d.execute("select c.* from courses c join moderators m on m.course_id=c.id where m.user_id=? "
+                               "order by c.created_at desc, c.id desc", (uid,)).fetchall()
+        elif g.mode == "yurutucu":
+            rows = g.d.execute("select distinct c.* from courses c where c.id in (select gr.course_id from groups gr "
+                               "join group_teachers gt on gt.group_id=gr.id where gt.user_id=?) or c.id in "
+                               "(select e.course_id from reviews r join enrollments e on e.id=r.enrollment_id "
+                               "where r.user_id=? and r.role in ('Dış 1','Dış 2')) "
+                               "order by c.created_at desc, c.id desc", (uid, uid)).fetchall()
         cards = []
         for c in rows:
             grp = dbm.teacher_group(g.d, c["id"], uid)
-            todo = 0
-            if grp:
-                todo = g.d.execute(
-                    "select count(*) from reviews r join enrollments e on e.id=r.enrollment_id "
-                    "where e.course_id=? and e.absent=0 and r.locked_at is null and "
-                    "((r.role='Ekip' and e.group_id=?) or (r.role in ('Dış 1','Dış 2') and r.user_id=?))",
-                    (c["id"], grp["id"], uid)).fetchone()[0]
-            is_mod = g.d.execute("select 1 from moderators where course_id=? and user_id=?",
-                                 (c["id"], uid)).fetchone() is not None
-            cards.append({"c": c, "group": grp, "todo": todo, "is_mod": is_mod})
-        return render_template("teacher_home.html", cards=cards, coord_cards=coord_cards)
+            if g.mode == "hakem":
+                items = service.moderation_items(g.d, c, uid)
+                cards.append({"c": c, "group": None, "is_mod": True,
+                              "todo": sum(1 for it in items if it["status"] == "Hakemde")})
+                continue
+            todo = g.d.execute(
+                "select count(*) from reviews r join enrollments e on e.id=r.enrollment_id "
+                "where e.course_id=? and e.absent=0 and r.locked_at is null and "
+                "((r.role='Ekip' and e.group_id=?) or (r.role in ('Dış 1','Dış 2') and r.user_id=?))",
+                (c["id"], grp["id"] if grp else -1, uid)).fetchone()[0]
+            cards.append({"c": c, "group": grp, "todo": todo, "is_mod": False})
+        return render_template("teacher_home.html", cards=cards, coord_cards=coord_cards, tasks=tasks)
+
+    # ------------------------------------------------------------------ genel koordinatör
+    @app.get("/genel")
+    @report_required
+    def overview():
+        """Sekiz stüdyonun durumu, dönem karşılaştırması, kritik eksikler, hakem kararları, puan farklılıkları."""
+        rows = []
+        decisions = []
+        for c in g.d.execute("select * from courses order by studio, created_at, id").fetchall():
+            hidden = blind_pending(c)
+            res = service.course_results(g.d, c)
+            crit = dbm.criteria(c)
+            s = service.summary(res, c["pass_mark"])
+            done = [it for it in res if it["status"] not in ("Eksik", "Devamsız")]
+            spreads = [max(o["score"] for o in it["opinions"]) - min(o["score"] for o in it["opinions"]) for it in done]
+            crit_low = sum(1 for it in done if any(min(o["levels"][i] for o in it["opinions"]) < 2
+                                                   for i in crit["critical"]))
+            rows.append({"c": c, "s": s, "hidden": hidden, "spread": rules.r1(sum(spreads) / len(spreads)) if spreads else None,
+                         "big": sum(1 for x in spreads if c["diff_threshold"] and x >= c["diff_threshold"]),
+                         "crit_low": crit_low, "unassigned": sum(it["unassigned"] for it in res)})
+            if not hidden:
+                for it in res:
+                    if it["decision"]:
+                        decisions.append((c, it))
+        studios = sorted({r["c"]["studio"] for r in rows} | set(STUDIO_KEYS), key=miak._roman)
+        return render_template("overview.html", rows=rows, decisions=decisions[-50:], studios=studios,
+                               coords=service.coordinators(g.d),
+                               tasks=service.pending_summary(g.d, g.user["id"], g.modes) if not is_sys() else [])
 
     # ------------------------------------------------------------------ yeni stüdyo
     @app.route("/yeni", methods=["GET", "POST"])
     @staff_required
     def new_course():
+        def setup_people():
+            """Kurulum tablosunda seçilebilecek kayıtlı yürütücüler: aynı kişi için ikinci hesap açılmasın."""
+            return [{"name": u["name"], "email": u["email"] or "", "username": u["username"]} for u in g.d.execute(
+                "select name, email, username from users where role='teacher' and active=1 and kind<>'hakem' "
+                "order by name")]
+
         f = request.form
         allowed = {k: v for k, v in STUDIOS.items() if k in my_studios()}
         if request.method == "POST":
@@ -328,65 +568,150 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
             crit = {"topic": f.get("topic", ""), "labels": [f.get(f"label{i}", "") for i in range(n)],
                     "weights": [f.get(f"w{i}", "0") or "0" for i in range(n)],
                     "desc": [f.get(f"desc{i}", "") for i in range(n)],
-                    "critical": [i for i in range(n) if f.get(f"crit{i}")]}
+                    "critical": [i for i in range(n) if f.get(f"crit{i}")],
+                    "minimum": f.get("minimum", "")}
             tpl = STUDIOS.get(f.get("studio", ""))
             if tpl and [s.strip() for s in crit["labels"]] == tpl["labels"]:
                 crit["miak"] = tpl.get("miak")  # şablon ölçütleri değişmediyse önerilen MiAK eşlemesi gelir
+            crit["rubric"] = template_rubric(f.get("studio", ""), crit["labels"])
+            tpl_s = STUDIOS.get(f.get("studio", "")) or {}
+            crit["evidence"] = [tpl_s.get("evidence", [""] * n)[i] if i < len(tpl_s.get("labels", [])) and
+                                crit["labels"][i].strip() == tpl_s["labels"][i] else "" for i in range(n)]
+            tables = "people_rows" in f  # Excel mantığında tablolar (eski metin kutuları da desteklenir)
+            people_rows = sheet_rows("people_rows") if tables else None
+            student_rows = sheet_rows("students_rows") if tables else None
+            drafts = {"people": people_rows or [], "students": student_rows or []}
             try:
+                if tables:
+                    # Satır hataları önce işaretlenir; hiçbir şey kaydedilmez, tablolar girilen hâliyle geri gelir.
+                    pc = sheetmod.validate(people_rows, "teachers_group")
+                    codes = {r.get("group", "").strip() for r in people_rows if r.get("group", "").strip()}
+                    sc = sheetmod.validate(student_rows, "students_group", codes)
+                    for key, rows, chk in (("people", people_rows, pc), ("students", student_rows, sc)):
+                        drafts[key] = [{**r, "_res": {"status": "hata", "msg": "; ".join(x["errors"].values()),
+                                                      "errors": x["errors"]}} if x["errors"] else r
+                                       for r, x in zip(rows, chk)]
+                    if any(x["errors"] for x in pc + sc):
+                        raise ValueError("Tablolarda işaretli hücreleri düzeltin; girdiğiniz bilgiler korunuyor.")
                 cid, creds = service.create_course(
                     g.d, term=f.get("term", ""), studio=f.get("studio", "III"), crit=crit,
-                    pass_mark=float(f.get("pass_mark") or 50), diff_threshold=float(f.get("diff") or 0),
+                    pass_mark=float(f.get("pass_mark") or 50),
+                    diff_threshold=float(f.get("diff") if f.get("diff", "") != "" else rules.DEFAULT_DIFF),
+                    vize_weight=float(f.get("vize_weight") or 40), final_min=float(f.get("final_min") or 35),
                     people=f.get("people", ""), students=f.get("students", ""), actor=g.user["id"],
-                    submission_url=f.get("submission_url", ""), demo=demo)
+                    submission_url=f.get("submission_url", ""), demo=demo, distribute_now=False,
+                    people_rows=people_rows, student_rows=student_rows)
             except (ValueError, KeyError) as ex:
                 g.d.rollback()
                 flash(str(ex))
-                return render_template("new_course.html", studios=allowed, form=f)
+                return render_template("new_course.html", studios=allowed, form=f, drafts=drafts, people=setup_people()), 422
             if creds:
                 return render_template("credentials.html", creds=creds, cid=cid)
-            flash("Stüdyo oluşturuldu.")
-            return redirect(url_for("course", cid=cid))
-        return render_template("new_course.html", studios=allowed, form={})
+            flash("Stüdyo oluşturuldu. Bağımsız jüri dağıtımını aşağıdaki ön izlemeden onaylayın.")
+            return redirect(url_for("course", cid=cid) + "#dagitim")
+        return render_template("new_course.html", studios=allowed, form={}, drafts={"people": [], "students": []},
+                               people=setup_people())
 
     # ------------------------------------------------------------------ koordinatör
     @app.route("/studyo/<int:cid>")
     @login_required()
     def course(cid):
-        c = managed_course(cid)
+        c = viewed_course(cid)
+        manage = can_manage(c)
+        if manage and not c["closed"]:
+            service.assign_moderators(g.d, c)
         results = service.course_results(g.d, c)
-        crit = dbm.criteria(c)
+        crit = full_criteria(c)
         rep = rules.rater_report(service.rater_rows(results))
         names = dict(g.d.execute("select id,name from users"))
         groups = g.d.execute("select * from groups where course_id=? order by id", (cid,)).fetchall()
-        teachers = {gr["id"]: [names[r[0]] for r in g.d.execute(
-            "select user_id from group_teachers where group_id=?", (gr["id"],))] for gr in groups}
+        gteachers = {gr["id"]: g.d.execute("select u.* from group_teachers gt join users u on u.id=gt.user_id "
+                                           "where gt.group_id=? order by u.name", (gr["id"],)).fetchall() for gr in groups}
+        teachers = {k: [u["name"] for u in v] for k, v in gteachers.items()}
         mods = g.d.execute("select u.* from moderators m join users u on u.id=m.user_id where course_id=?",
                            (cid,)).fetchall()
         coord = service.coordinators(g.d).get(c["studio"])
-        all_users = [u for u in g.d.execute("select * from users where role='teacher' and active=1 order by name")
-                     if not coord or u["id"] != coord["id"]]  # koordinatör kendi stüdyosunda hakem olamaz
-        no_mod = {it["e"]["id"] for it in results if it["status"] == "Hakemde"
-                  and "Moderatör" not in it["ops"] and not service.eligible_moderators(g.d, cid, it)}
+        active = g.d.execute("select * from users where role='teacher' and active=1 order by name").fetchall()
+        in_course = {u["id"] for v in gteachers.values() for u in v}
+        all_users = [u for u in active if not coord or u["id"] != coord["id"]]  # koordinatör kendi stüdyosunda hakem olamaz
+        pool = service.external_pool(g.d, cid)
+        pool_ids = {u["id"] for u in pool}
+        ext_candidates = [u for u in active if u["kind"] != "hakem" and u["id"] not in in_course and u["id"] not in pool_ids]
+        no_mod = {it["e"]["id"] for it in results if it["status"] == "Hakemde" and "Moderatör" not in it["ops"]}
+        plan = service.distribute(g.d, cid, g.user["id"], dry=True) if manage and not c["closed"] else None
         flt = request.args.get("durum", "")
         shown = [r for r in results if not flt or r["status"] == flt]
         crit.setdefault("miak", [[] for _ in crit["labels"]])
+        notes, prev_notes = service.improvement_notes(g.d, c)
         return render_template("course.html", c=c, crit=crit, results=shown, all_results=results,
                                miak=miak, miak_rep=miak.course_report(crit, results, benchmark()),
                                miak_warn=miak.mapping_warning(crit), bench=benchmark(),
                                guest_rows=service.guest_report(g.d, c, results), coord=coord,
-                               blind=blind_pending(c),
+                               blind=blind_pending(c), manage=manage,
                                s=service.summary(results, c["pass_mark"]), rep=rep, names=names,
-                               groups=groups, teachers=teachers, mods=mods, all_users=all_users,
+                               groups=groups, teachers=teachers, gteachers=gteachers, mods=mods, all_users=all_users,
+                               assignable=[u for u in active if u["id"] not in in_course and u["kind"] != "hakem"],
+                               pool=pool, ext_candidates=ext_candidates, plan=plan,
+                               reopens=service.reopen_history(g.d, cid), notes=notes, prev_notes=prev_notes,
                                locked=dbm.course_has_scores(g.d, cid), flt=flt,
+                               issues=service.close_issues(g.d, c, results) if not c["closed"] else [],
                                rater_list=sorted(rep["raters"].items(), key=lambda kv: -kv[1]["dev"]),
                                no_mod=no_mod,
+                               people=[{"name": u["name"], "email": u["email"] or "", "username": u["username"]}
+                                       for u in active if u["kind"] != "hakem"],
                                units_text="\n".join(k.replace("+", ",") for k in service.units(g.d, cid) if "+" in k))
+
+    @app.post("/tablo/cozumle")
+    @login_required()
+    def sheet_parse():
+        """Excel'den yapıştırılan metni ya da yüklenen .xlsx/.csv dosyasını tabloya çevirir: başlık ve sütun
+        tahmini, ad+soyad birleştirme, boş satır temizliği, mükerrer ve hatalı hücre denetimi. Hiçbir şey kaydetmez."""
+        f = request.form
+        kind = f.get("kind", "")
+        if kind not in sheetmod.KINDS:
+            abort(400)
+        try:
+            if "file" in request.files:
+                up = request.files["file"]
+                data = up.read(10 * 1024 * 1024 + 1)
+                if len(data) > 10 * 1024 * 1024:
+                    raise ValueError("Dosya 10 MB'tan büyük.")
+                grid = xlsx.read_file(up.filename or "", data)
+            elif f.get("grid"):
+                grid = json.loads(f["grid"])
+                if not isinstance(grid, list):
+                    raise ValueError("Tablo okunamadı.")
+            else:
+                grid = sheetmod.parse_text(f.get("text", ""))
+            roles = json.loads(f["roles"]) if f.get("roles") else None
+            header = {"1": True, "0": False}.get(f.get("header", ""))
+            res = sheetmod.from_grid(grid, kind, roles, header)
+            groups = json.loads(f.get("groups") or "null")
+        except (ValueError, TypeError) as ex:
+            return jsonify(error=str(ex) or "Tablo okunamadı."), 400
+        res["checks"] = sheetmod.validate(res["rows"], kind, set(groups) if isinstance(groups, list) else None)
+        return jsonify(res)
 
     @app.post("/studyo/<int:cid>/islem")
     @login_required()
     def course_action(cid):
-        c = managed_course(cid)
+        c = course_or_404(cid)
         f, act = request.form, request.form.get("act")
+        if act == "note" and can_view(c):
+            # MiAK iyileştirme notu: koordinatör, genel koordinatör ya da yönetici; notlar değiştirilmez.
+            code, text = f.get("code", ""), " ".join(f.get("note", "").split())[:600]
+            if code not in miak.OUTCOMES:
+                abort(400)
+            if text:
+                g.d.execute("insert or replace into improvement_notes(course_id,code,note,user_id) values(?,?,?,?)",
+                            (cid, code, text, g.user["id"]))
+            else:
+                g.d.execute("delete from improvement_notes where course_id=? and code=?", (cid, code))
+            dbm.log(g.d, g.user["id"], "MiAK iyileştirme notu", f"{cid} {code}")
+            flash("İyileştirme notu kaydedildi; aynı stüdyonun sonraki döneminde gösterilir.")
+            return redirect(url_for("course", cid=cid) + "#miak")
+        if not can_manage(c):
+            abort(403)
         if act == "reopen":
             if not is_sys():
                 abort(403)  # kapanmış dönemi yalnızca sistem yöneticisi yeniden açar
@@ -411,94 +736,162 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
                 flash(warn)
             return redirect(url_for("course", cid=cid) + "#miak")
         ensure_open(c)
-        if act == "close":
-            g.d.execute("update courses set closed=1 where id=?", (cid,))
-            dbm.log(g.d, g.user["id"], "dönem kapatıldı", str(cid))
-            flash("Dönem kapatıldı. Notlar artık değiştirilemez.")
-        elif act == "add_student":
-            try:
+        back = f.get("back", "")
+        try:
+            if act == "close":
+                issues = service.close_issues(g.d, c)
+                if issues:
+                    return render_template("close_check.html", c=c, issues=issues), 409
+                g.d.execute("update courses set closed=1 where id=?", (cid,))
+                dbm.log(g.d, g.user["id"], "dönem kapatıldı", str(cid))
+                flash("Dönem kapatıldı. Notlar artık değiştirilemez.")
+            elif act == "add_student":
                 service.add_student(g.d, c, f.get("number", "").strip(), f.get("name", "").strip(),
                                     f.get("group", ""), g.user["id"], f.get("url", "").strip())
-                flash("Öğrenci eklendi ve görüşleri atandı.")
-            except ValueError as ex:
-                g.d.rollback()
-                flash(str(ex))
-        elif act == "units":
-            try:
-                service.set_units(g.d, cid, f.get("units", ""), g.user["id"])
-                flash("Ortak yürüyen gruplar kaydedildi.")
-            except ValueError as ex:
-                g.d.rollback()
-                flash(str(ex))
-        elif act == "mod_add":
-            uid = int(f["user_id"])
-            coord = service.coordinators(g.d).get(c["studio"])
-            if coord and coord["id"] == uid:
-                flash("Stüdyo koordinatörü bütün puanları gördüğü için kendi stüdyosunda hakem olamaz.")
-            elif not g.d.execute("select 1 from users where id=? and role='teacher' and active=1", (uid,)).fetchone():
-                abort(400)
-            else:
-                g.d.execute("insert or ignore into moderators values(?,?)", (cid, uid))
-                dbm.log(g.d, g.user["id"], "hakem eklendi", f"{cid}:{uid}")
-        elif act == "mod_remove":
-            g.d.execute("delete from moderators where course_id=? and user_id=?", (cid, int(f["user_id"])))
-        elif act == "link":
-            try:
+                flash("Öğrenci eklendi; bağımsız jüri görevleri dağıtıldı (eksik kalan varsa dağıtım bölümünde görünür).")
+            elif act == "units":
+                text = f.get("units")
+                if text is None:  # her grup için açılır listeden seçilen ortak birim
+                    pick: dict[str, list[str]] = {}
+                    for gr in g.d.execute("select id, code from groups where course_id=? order by id", (cid,)):
+                        v = f.get(f"unit_{gr['id']}", "")
+                        if v:
+                            pick.setdefault(v, []).append(gr["code"])
+                    lonely = [k for k, v in pick.items() if len(v) < 2]
+                    if lonely:
+                        raise ValueError("Ortak birimde en az iki grup olmalı: " + ", ".join(
+                            f"Ortak birim {k}" for k in lonely) + " tek grupla seçildi.")
+                    text = "\n".join(",".join(v) for v in pick.values())
+                service.set_units(g.d, cid, text, g.user["id"])
+                service.release_invalid(g.d, cid)
+                flash("Ortak yürüyen gruplar kaydedildi. Yeni birim yapısına uymayan kilitsiz görevler serbest bırakıldı.")
+            elif act == "distribute":
+                res = service.distribute(g.d, cid, g.user["id"])
+                miss = sum(v[0] for v in res["missing"].values())
+                flash(f"{res['assigned']} bağımsız jüri görevi dağıtıldı." + (f" {miss} görev eksik kaldı." if miss else ""))
+                back = "dagitim"
+            elif act == "ext_add":
+                service.add_external_rater(g.d, c, int(f["user_id"]), g.user["id"])
+                flash("Bağımsız jüri havuzuna eklendi. Dağıtımı ön izlemeden onaylayın.")
+                back = "dagitim"
+            elif act == "ext_remove":
+                service.remove_external_rater(g.d, c, int(f["user_id"]), g.user["id"])
+                back = "dagitim"
+            elif act == "gt_sheet":
+                gid = int(f["group_id"])
+                if not g.d.execute("select 1 from groups where id=? and course_id=?", (gid, cid)).fetchone():
+                    abort(404)
+                rows = sheet_rows()
+                res, creds = service.apply_group_teachers(g.d, c, gid, rows, g.user["id"], demo, f.get("dry") == "1")
+                if f.get("dry") == "1":
+                    return jsonify(results=res)
+                sheet_flash(res, "yürütücü")
+                g.new_creds = creds
+                if creds or any(x["status"] == "hata" for x in res):
+                    keep_failed(f"gt{gid}", rows, res)
+                    g.d.commit()
+                    return course(cid), (422 if any(x["status"] == "hata" for x in res) else 200)
+                back = "gorev"
+            elif act == "gt_add":
+                service.add_group_teacher(g.d, c, int(f["group_id"]), int(f["user_id"]), g.user["id"])
+                flash("Yürütücü gruba eklendi.")
+                back = "gorev"
+            elif act == "gt_remove":
+                service.remove_group_teacher(g.d, c, int(f["group_id"]), int(f["user_id"]), g.user["id"])
+                flash("Yürütücü bu dönemin görevinden çıkarıldı; hesabı ve diğer görevleri etkilenmedi.")
+                back = "gorev"
+            elif act == "mod_add":
+                uid = int(f["user_id"])
+                coord = service.coordinators(g.d).get(c["studio"])
+                if coord and coord["id"] == uid:
+                    flash("Stüdyo koordinatörü bütün puanları gördüğü için kendi stüdyosunda hakem olamaz.")
+                elif not g.d.execute("select 1 from users where id=? and role='teacher' and active=1", (uid,)).fetchone():
+                    abort(400)
+                else:
+                    g.d.execute("insert or ignore into moderators values(?,?)", (cid, uid))
+                    dbm.log(g.d, g.user["id"], "hakem eklendi", f"{cid}:{uid}")
+                    service.assign_moderators(g.d, c)
+            elif act == "mod_remove":
+                uid = int(f["user_id"])
+                g.d.execute("delete from moderators where course_id=? and user_id=?", (cid, uid))
+                service.assign_moderators(g.d, c)  # kilitsiz atamaları başka hakeme aktarır
+            elif act == "link":
                 url = rules.safe_url(f.get("url", ""))
-            except ValueError as ex:
-                flash(str(ex))
-                return redirect(url_for("course", cid=cid))
-            g.d.execute("update enrollments set project_url=? where id=? and course_id=?", (url, int(f["eid"]), cid))
-        elif act == "flag":
-            g.d.execute("update enrollments set manual_flag=1 where id=? and course_id=?", (int(f["eid"]), cid))
-            dbm.log(g.d, g.user["id"], "incelemeye alındı", f["eid"])
-        elif act == "absent":
-            val = 1 if f.get("value") == "1" else 0
-            g.d.execute("update enrollments set absent=? where id=? and course_id=?", (val, int(f["eid"]), cid))
-            dbm.log(g.d, g.user["id"], "devam durumu", f"{f['eid']}={val}")
-        elif act == "settings":
-            try:
-                pm, dt = float(f["pass_mark"]), float(f.get("diff") or 0)
-                vw, fm = float(f.get("vize_weight") or 40), float(f.get("final_min") or 0)
-                if not 0 < pm < 100 or dt < 0 or not 0 <= vw <= 100 or not 0 <= fm <= 100:
-                    raise ValueError
-            except ValueError:
-                flash("Geçme notu 1–99, fark eşiği 0 veya üstü, vize ağırlığı ve final barajı 0–100 olmalı.")
-                return redirect(url_for("course", cid=cid))
-            try:
+                g.d.execute("update enrollments set project_url=? where id=? and course_id=?", (url, int(f["eid"]), cid))
+            elif act == "flag":
+                reason = " ".join(f.get("reason", "").split())[:400]
+                if len(reason) < 5:
+                    raise ValueError("Hakeme göndermek için gerekçe yazın.")
+                g.d.execute("update enrollments set manual_flag=1, manual_reason=? where id=? and course_id=?",
+                            (reason, int(f["eid"]), cid))
+                dbm.log(g.d, g.user["id"], "incelemeye alındı", f"{f['eid']}: {reason}")
+                service.assign_moderators(g.d, c)
+            elif act == "absent":
+                service.set_absent(g.d, c, int(f["eid"]), f.get("value") == "1", g.user["id"])
+            elif act == "review_reopen":
+                rv = g.d.execute("select r.id from reviews r join enrollments e on e.id=r.enrollment_id "
+                                 "where r.id=? and e.course_id=?", (int(f["rid"]), cid)).fetchone()
+                if not rv:
+                    abort(404)
+                service.reopen_review(g.d, rv["id"], f.get("reason", ""), g.user["id"])
+                flash("Görüş, ilgili değerlendiricinin düzeltmesi için yeniden açıldı. Eski değer ve gerekçe kaydedildi.")
+            elif act == "settings":
                 url = rules.safe_url(f.get("submission_url", ""))
-            except ValueError as ex:
-                flash(str(ex))
-                return redirect(url_for("course", cid=cid))
-            g.d.execute("update courses set pass_mark=?, diff_threshold=?, submission_url=?, vize_weight=?, "
-                        "final_min=? where id=?", (pm, dt, url, vw, fm, cid))
-            dbm.log(g.d, g.user["id"], "ayar değişti", f"geçme={pm} fark={dt} vize%={vw} baraj={fm}")
-            flash("Ayarlar kaydedildi.")
-        elif act == "criteria":
-            if dbm.course_has_scores(g.d, cid):
-                flash("Puanlama başladığı için ölçütler değiştirilemez.")
-                return redirect(url_for("course", cid=cid))
-            n = len(dbm.criteria(c)["labels"])
-            try:
+                if dbm.course_has_scores(g.d, cid):
+                    # Puanlama başladıktan sonra akademik kurallar değişmez; yalnızca teslim bağlantısı.
+                    g.d.execute("update courses set submission_url=? where id=?", (url, cid))
+                    flash("Puanlama başladığı için yalnızca teslim bağlantısı kaydedildi; geçme sınırı, ağırlıklar, "
+                          "baraj ve hakeme gönderme puan farkı kilitli.")
+                else:
+                    try:
+                        pm, dt = float(f["pass_mark"]), float(f.get("diff") or 0)
+                        vw, fm = float(f.get("vize_weight") or 40), float(f.get("final_min") or 0)
+                        if not 0 < pm < 100 or dt < 0 or not 0 <= vw <= 100 or not 0 <= fm <= 100:
+                            raise ValueError
+                    except ValueError:
+                        raise ValueError("Geçme sınırı 1–99, hakeme gönderme puan farkı 0 veya üstü, vize ağırlığı ve "
+                                         "final barajı 0–100 olmalı.")
+                    g.d.execute("update courses set pass_mark=?, diff_threshold=?, submission_url=?, vize_weight=?, "
+                                "final_min=? where id=?", (pm, dt, url, vw, fm, cid))
+                    dbm.log(g.d, g.user["id"], "ayar değişti", f"geçme={pm} fark={dt} vize%={vw} baraj={fm}")
+                    flash("Ayarlar kaydedildi.")
+            elif act == "criteria":
+                if dbm.course_has_scores(g.d, cid):
+                    raise ValueError("Puanlama başladığı için ölçütler ve tanımları değiştirilemez.")
+                old = full_criteria(c)
+                n = len(old["labels"])
+                labels = [f.get(f"label{i}", "") for i in range(n)]
+                rubric = []
+                for i in range(n):
+                    vals = [f.get(f"rub{i}_{v}", None) for v in rules.LEVELS]
+                    if all(v is None for v in vals):  # form açıklamaları göndermediyse eskisi korunur
+                        rubric.append(old["rubric"][i] if labels[i].strip() == old["labels"][i] else [])
+                    else:
+                        rubric.append([v or "" for v in vals] if any(vals) else [])
                 crit = rules.validate_criteria({
-                    "topic": f.get("topic", ""), "labels": [f.get(f"label{i}", "") for i in range(n)],
+                    "topic": f.get("topic", ""), "labels": labels,
                     "weights": [f.get(f"w{i}", "0") for i in range(n)],
-                    "desc": [f.get(f"desc{i}", "") for i in range(n)],
+                    "desc": [f.get(f"desc{i}", old["desc"][i]) for i in range(n)],
                     "critical": [i for i in range(n) if f.get(f"crit{i}")],
-                    "miak": dbm.criteria(c).get("miak")})
-            except ValueError as ex:
-                flash(str(ex))
-                return redirect(url_for("course", cid=cid))
-            g.d.execute("update courses set criteria=? where id=?", (json.dumps(crit, ensure_ascii=False), cid))
-            flash("Ölçütler kaydedildi.")
-        else:
-            abort(400)
-        return redirect(url_for("course", cid=cid) + "#" + f.get("back", ""))
+                    "minimum": f.get("minimum", old["minimum"]),
+                    "evidence": [f.get(f"ev{i}", old["evidence"][i]) for i in range(n)],
+                    "rubric": rubric, "miak": dbm.criteria(c).get("miak")})
+                # Düzey 2 açıklaması değiştiyse asgari yeterlilik metni de ona eşitlenir.
+                crit["desc"] = [r[2] if r else dsc for r, dsc in zip(crit["rubric"], crit["desc"])]
+                g.d.execute("update courses set criteria=? where id=?", (json.dumps(crit, ensure_ascii=False), cid))
+                dbm.log(g.d, g.user["id"], "ölçütler ve tanımlar", str(cid))
+                flash("Ölçütler kaydedildi (düzey açıklamaları ve kanıtlar dahil).")
+            else:
+                abort(400)
+        except (ValueError, KeyError) as ex:
+            g.d.rollback()
+            flash(str(ex) if isinstance(ex, ValueError) else "Eksik bilgi.")
+        return redirect(url_for("course", cid=cid) + "#" + back)
 
     @app.get("/studyo/<int:cid>/csv")
     @login_required()
     def export(cid):
-        c = managed_course(cid)
+        c = viewed_course(cid)
         ensure_not_blind(c)
         crit = dbm.criteria(c)
         results = service.course_results(g.d, c)
@@ -509,23 +902,27 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
             v = "" if v is None else str(v)
             return "'" + v if v[:1] in ("=", "+", "-", "@") else v
 
-        w.writerow([f"{c['term']} · Stüdyo {c['studio']}", safe(crit["topic"]), f"Geçme notu {c['pass_mark']:g}"])
-        w.writerow(["Numara", "Ad Soyad", "Grup", "Etiket", "Vize 1", "Vize 2", "Vize", "Fiziksel jüri", "Dış 1",
-                    "Dış 2", "Ortalama", "Hakem", "Final (jüri notu)", f"Dönem notu (vize %{c['vize_weight']:g})",
-                    "Durum", "Uyarılar", "Hakem gerekçesi", "Fiziksel jüri dökümü"])
+        w.writerow([f"{c['term']} · Stüdyo {c['studio']}", safe(crit["topic"]), f"Geçme notu {c['pass_mark']:g}",
+                    calc_text(c)])
+        jury_col = "Hakem öncesi jüri notu (%50/%25/%25)" if c["calc"] != "v1" else "Hakem öncesi jüri notu (eşit ortalama)"
+        w.writerow(["Numara", "Ad Soyad", "Grup", "Etiket", "Vize 1", "Vize 2", "Vize", "Fiziksel jüri",
+                    "Bağımsız jüri 1", "Bağımsız jüri 2", jury_col, "Hakem kör görüşü", "Final (kesin)",
+                    f"Dönem notu (vize %{c['vize_weight']:g})", "Değerlendirme durumu", "Başarı durumu", "Uyarılar",
+                    "Hakem gerekçesi", "Fiziksel jüri dökümü"])
         for it in results:
             e, ops, dec = it["e"], it["ops"], it["decision"]
             mod = ops.get("Moderatör")
-            guest_txt = " | ".join(f"{p['name']}: {p['score']:g}" for p in it["panel"])
+            guest_txt = " | ".join(f"{p['name']}: {fmt_score(p['score'])}" for p in it["panel"])
             w.writerow([e["number"], safe(e["student_name"]), e["group_code"], e["label"],
                         "" if e["vize1"] is None else e["vize1"], "" if e["vize2"] is None else e["vize2"],
                         "" if it["vize"] is None else it["vize"],
-                        *[ops[k]["score"] if ops[k]["locked_at"] else "" for k in ("Ekip", "Dış 1", "Dış 2")],
+                        *[fmt_score(ops[k]["score"]) if k in ops and ops[k]["locked_at"] else ""
+                          for k in ("Ekip", "Dış 1", "Dış 2")],
                         it["mean"] if it["mean"] is not None else "",
-                        mod["score"] if mod and mod["locked_at"] else "",
+                        fmt_score(mod["score"]) if mod and mod["locked_at"] else "",
                         it["final"] if it["final"] is not None else "",
                         ("" if it["term"] is None else it["term"]) if not it["below_min"] else f"{it['term']} (final barajı altında)",
-                        it["status"], safe(" | ".join(it["flags"])), safe(dec["reason"] if dec else ""),
+                        it["status"], it["success"], safe(" | ".join(it["flags"])), safe(dec["reason"] if dec else ""),
                         safe(guest_txt)])
         w.writerow([])
         w.writerow(["Ölçüt", "Ağırlık", "Kritik", *[f"Düzey {i}" for i in rules.LEVELS]])
@@ -542,8 +939,8 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
         no = request.args.get("no", "").strip()
         st, hist = service.student_history(g.d, no) if no else (None, [])
         # Koordinatör yalnızca kendi stüdyolarını, kendi görüşlerini kilitledikten sonra görür.
-        hidden = sum(1 for h in hist if not can_manage(h["course"]) or blind_pending(h["course"]))
-        hist = [h for h in hist if can_manage(h["course"]) and not blind_pending(h["course"])]
+        hidden = sum(1 for h in hist if not can_view(h["course"]) or blind_pending(h["course"]))
+        hist = [h for h in hist if can_view(h["course"]) and not blind_pending(h["course"])]
         if hidden:
             flash(f"Yetkiniz dışındaki {hidden} stüdyo kaydı gösterilmiyor.")
         if no and not st:
@@ -553,27 +950,138 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
         return render_template("student.html", no=no, st=st, hist=hist, hits=[])
 
     @app.route("/hesaplar", methods=["GET", "POST"])
-    @login_required("admin")
+    @staff_required
     def accounts():
-        new = None
-        if request.method == "POST":
-            uid = int(request.form["user_id"])
-            u = g.d.execute("select * from users where id=? and role='teacher'", (uid,)).fetchone()
-            if not u:
-                abort(404)
-            if request.form.get("act") == "reset":
-                pw = service.new_password()
-                g.d.execute("update users set pw_hash=?, version=version+1 where id=?",
-                            (generate_password_hash(pw, method=service.HASH), uid))
-                dbm.log(g.d, g.user["id"], "parola yenilendi", u["username"])
-                new = (u["name"], u["username"], pw)
-            elif request.form.get("act") == "toggle":
-                g.d.execute("update users set active=1-active, version=version+1 where id=?", (uid,))
-        users = g.d.execute("select * from users where role='teacher' order by name").fetchall()
+        """Hesap açma ve yönetme.
+
+        Sistem yöneticisi: genel koordinatör, stüdyo koordinatörü, yürütücü ve hakem hesabı açar; hesap kapatma,
+        parola sıfırlama ve kimlik bilgisi tamamlama yalnızca ondadır.
+        Genel koordinatör ve stüdyo koordinatörü: yalnızca yürütücü ve hakem hesabı açar. Dönemlik görev ataması
+        (gruba yürütücü, hakem, bağımsız jüri) stüdyo sayfasında ayrı bir işlemdir.
+        """
+        sys_ = is_sys()
+        kinds = ([("genel", "Genel koordinatör"), ("koordinator", "Stüdyo koordinatörü")] if sys_ else []) + \
+            list(service.KINDS.items())
         coord_of: dict[int, list[str]] = {}
         for studio, u in service.coordinators(g.d).items():
             coord_of.setdefault(u["id"], []).append(studio)
-        return render_template("accounts.html", users=users, new=new, coord_of=coord_of)
+        creds = []
+        if request.method == "POST":
+            f, act = request.form, request.form.get("act")
+            if act == "create":
+                kind = f.get("kind", "")
+                if kind not in dict(kinds):
+                    abort(403)  # koordinatörler yönetici/koordinatör hesabı açamaz
+                studio = f.get("studio") if kind == "koordinator" else None
+                if studio is not None and studio not in STUDIO_KEYS:
+                    abort(400)
+                if "rows" in f:  # Excel mantığında tablo: bir ya da çok satır
+                    rows = sheet_rows()
+                    try:
+                        res, new = service.create_accounts_bulk(g.d, rows, kind, g.user["id"], demo, studio,
+                                                                f.get("dry") == "1")
+                    except ValueError as ex:
+                        if f.get("dry") == "1":
+                            return jsonify(error=str(ex)), 400
+                        flash(str(ex))
+                        res, new = [{"status": "hata", "msg": str(ex), "errors": {}} for _ in rows], []
+                    if f.get("dry") == "1":
+                        return jsonify(results=res)
+                    sheet_flash(res, "hesap")
+                    keep_failed("accounts", rows, res)
+                    creds = new
+                    g.new_creds = new
+                    return render_accounts(creds, 422 if any(x["status"] == "hata" for x in res) else 200)
+                try:
+                    _, username, pw = service.create_account(g.d, f.get("name", ""), kind, g.user["id"], demo, studio,
+                                                             f.get("email", ""), f.get("staff_no", ""))
+                except ValueError as ex:
+                    g.d.rollback()
+                    flash(str(ex))
+                    return redirect(url_for("accounts"))
+                label = f"Stüdyo {studio} koordinatörü" if studio else dict(kinds)[kind]
+                if pw:
+                    return render_template("credentials.html", creds=[(" ".join(f["name"].split()), username, pw)],
+                                           back=url_for("accounts"), title="Hesap açıldı",
+                                           intro=f"{label} hesabı oluşturuldu. Parola yalnızca bir kez gösterilir.")
+                flash(f"{label} hesabı açıldı: {username}")
+                return redirect(url_for("accounts"))
+            if not sys_:
+                abort(403)  # kapatma, parola sıfırlama ve kimlik düzeltme yalnızca sistem yöneticisinde
+            if act == "merge":
+                # Önce ön izleme (hiçbir şey kaydedilmez), sonra yöneticinin onayıyla birleştirme.
+                keep, drop = f.get("keep", type=int), f.get("drop", type=int)
+                if not keep or not drop:
+                    abort(400)
+                try:
+                    res = service.merge_accounts(g.d, keep, drop, g.user["id"], dry=f.get("confirm") != "1")
+                except ValueError as ex:
+                    flash(str(ex))
+                    return render_accounts([], 422)
+                if f.get("confirm") == "1":
+                    flash(f"{res['drop']['username']} hesabı {res['keep']['username']} hesabıyla birleştirildi ve "
+                          f"kapatıldı." + (f" {res['released']} kilitsiz bağımsız görev yeniden dağıtılmak üzere "
+                                            f"serbest bırakıldı." if res["released"] else ""))
+                    return redirect(url_for("accounts") + "#mukerrer")
+                g.merge_preview = res
+                return render_accounts([])
+            u = g.d.execute("select * from users where id=? and role='teacher'", (int(f.get("user_id", 0)),)).fetchone()
+            if not u:
+                abort(404)
+            if act == "reset":
+                pw = service.new_password()
+                g.d.execute("update users set pw_hash=?, version=version+1 where id=?",
+                            (generate_password_hash(pw, method=service.HASH), u["id"]))
+                dbm.log(g.d, g.user["id"], "parola yenilendi", u["username"])
+                creds = [(u["name"], u["username"], pw)]
+            elif act == "toggle":
+                g.d.execute("update users set active=1-active, version=version+1 where id=?", (u["id"],))
+                dbm.log(g.d, g.user["id"], "hesap durumu", f"{u['username']}: {'kapalı' if u['active'] else 'etkin'}")
+                if u["active"]:  # kapanan hesabın kilitsiz görevleri başkasına dağıtılabilir
+                    for (cid_,) in g.d.execute("select distinct e.course_id from reviews r join enrollments e "
+                                               "on e.id=r.enrollment_id where r.user_id=? and r.locked_at is null",
+                                               (u["id"],)).fetchall():
+                        service.release_invalid(g.d, cid_)
+            elif act == "identity":
+                try:
+                    service.update_identity(g.d, u["id"], f.get("email", ""), f.get("staff_no", ""), g.user["id"])
+                    flash("Kimlik bilgisi kaydedildi.")
+                except ValueError as ex:
+                    flash(str(ex))
+            else:
+                abort(400)
+        return render_accounts(creds)
+
+    def render_accounts(creds, status=200):
+        sys_ = is_sys()
+        kinds = ([("genel", "Genel koordinatör"), ("koordinator", "Stüdyo koordinatörü")] if sys_ else []) + \
+            list(service.KINDS.items())
+        coord_of: dict[int, list[str]] = {}
+        for studio, u in service.coordinators(g.d).items():
+            coord_of.setdefault(u["id"], []).append(studio)
+        if sys_ or is_genel():
+            users = g.d.execute("select u.*, c.name as creator from users u left join users c on c.id=u.created_by "
+                                "where u.role='teacher' order by u.name").fetchall()
+        else:
+            # Koordinatör: kendi açtığı hesaplar ile kendi stüdyosunda görevli yürütücü, hakem ve bağımsız jüriler.
+            marks = ",".join("?" * len(my_studios()))
+            st = tuple(my_studios())
+            users = g.d.execute(
+                "select u.*, c.name as creator from users u left join users c on c.id=u.created_by "
+                "where u.role='teacher' and (u.created_by=? or u.id in (select gt.user_id from group_teachers gt "
+                "join groups gr on gr.id=gt.group_id join courses co on co.id=gr.course_id "
+                f"where co.studio in ({marks})) or u.id in (select m.user_id from moderators m "
+                f"join courses co on co.id=m.course_id where co.studio in ({marks})) or u.id in (select x.user_id "
+                f"from external_raters x join courses co on co.id=x.course_id where co.studio in ({marks}))) order by u.name",
+                (g.user["id"], *st, *st, *st)).fetchall()
+        return render_template("accounts.html", users=users, creds=creds, coord_of=coord_of,
+                               kinds=kinds, studios=STUDIO_KEYS, KINDS=service.KINDS, genel=service.general_coordinator(g.d),
+                               topics={k: v["topic"] for k, v in STUDIOS.items()},
+                               current=service.coordinators(g.d),
+                               dups=[(a, b, service.account_usage(g.d, a["id"]), service.account_usage(g.d, b["id"]))
+                                     for a, b in service.possible_duplicates(g.d)] if sys_ else [],
+                               merge_preview=g.get("merge_preview"),
+                               active_teachers=[u for u in users if u["active"]] if sys_ else []), status
 
     @app.route("/koordinatorler", methods=["GET", "POST"])
     @login_required("admin")
@@ -586,11 +1094,30 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
             f = request.form
             for s in studios:
                 choice, new_name = f.get(f"u_{s}", ""), " ".join(f.get(f"new_{s}", "").split())
+                nn, ne = " ".join(f.get(f"newname_{s}", "").split()), f.get(f"newemail_{s}", "").strip()
+                if nn or ne:
+                    if not ne:
+                        flash(f"Stüdyo {s}: yeni koordinatörün kurumsal e-postasını yazın.")
+                        return redirect(url_for("coordinators_page"))
+                    new_name = f"{nn or ne.split('@')[0]} <{ne}>"
                 if new_name:
-                    uid, pw = service.ensure_teacher(g.d, new_name, demo)
+                    try:
+                        ident = service.parse_ident(new_name)
+                        if not ident["email"] and not ident["staff_no"]:
+                            raise ValueError(f"Stüdyo {s}: yeni hesap için 'Ad Soyad <e-posta>' biçiminde yazın.")
+                        row = service.find_account(g.d, ident["email"], ident["staff_no"])
+                        if row:
+                            uid, pw = row["id"], None
+                        else:
+                            uid, username, pw = service.create_account(g.d, ident["name"], "yurutucu", g.user["id"],
+                                                                       demo, email=ident["email"],
+                                                                       staff_no=ident["staff_no"])
+                    except ValueError as ex:
+                        g.d.rollback()
+                        flash(str(ex))
+                        return redirect(url_for("coordinators_page"))
                     if pw:
-                        username = g.d.execute("select username from users where id=?", (uid,)).fetchone()[0]
-                        creds.append((new_name, username, pw))
+                        creds.append((ident["name"], username, pw))
                 elif choice:
                     uid = int(choice)
                     if not g.d.execute("select 1 from users where id=? and role='teacher' and active=1",
@@ -606,6 +1133,12 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
                 else:
                     g.d.execute("insert or replace into studio_coordinators values(?,?)", (s, uid))
                 dbm.log(g.d, g.user["id"], "koordinatör atandı", f"Stüdyo {s}: {uid or '—'}")
+            gsel = f.get("genel", "")
+            if gsel != str(service.general_coordinator(g.d) or ""):
+                if gsel and not g.d.execute("select 1 from users where id=? and role='teacher' and active=1",
+                                            (int(gsel),)).fetchone():
+                    abort(400)
+                service.set_general_coordinator(g.d, int(gsel) if gsel else None, g.user["id"])
             if creds:
                 return render_template("credentials.html", creds=creds, back=url_for("coordinators_page"),
                                        title="Koordinatör hesapları",
@@ -614,6 +1147,7 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
             return redirect(url_for("coordinators_page"))
         teachers = g.d.execute("select * from users where role='teacher' and active=1 order by name").fetchall()
         return render_template("coordinators.html", studios=studios, current=service.coordinators(g.d),
+                               genel=service.general_coordinator(g.d),
                                teachers=teachers, topics={k: v["topic"] for k, v in STUDIOS.items()})
 
     @app.get("/yedek")
@@ -640,9 +1174,11 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
 
     # ------------------------------------------------------------------ MiAK yeterlilik raporu
     @app.route("/miak", methods=["GET", "POST"])
-    @login_required("admin")
+    @report_required
     def miak_report():
         if request.method == "POST":
+            if not is_sys():
+                abort(403)
             try:
                 b = float(request.form.get("benchmark", "").replace(",", "."))
                 if not 0 < b <= 100:
@@ -664,7 +1200,7 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
                                unmapped=[c for c, crit, _ in data if not miak.course_codes(crit)])
 
     @app.get("/miak.csv")
-    @login_required("admin")
+    @report_required
     def miak_csv():
         data = all_course_data()
         term = request.args.get("donem", "")
@@ -691,157 +1227,503 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
         grp = dbm.teacher_group(g.d, cid, g.user["id"])
         return c, grp
 
-    @app.route("/studyo/<int:cid>/puanla")
-    @login_required("teacher")
-    def score_page(cid):
+    # ------------------------------------------------------------------ yürütücü çalışma alanları (v0.5)
+    # Vize · Konuk jüri · Final (kendi grubum) · Bağımsız görevlerim · Grubumun sonuçları. Her biri ayrı sayfadır;
+    # puanlama ekranında aynı anda tek öğrencinin formu açılır. Yürütücü yetkisiyle açılan hiçbir sayfa ya da veri
+    # yanıtı, başka hocaların bağımsız puanlarını, düzeylerini, gerekçelerini ya da kimliklerini içermez.
+    def scorer_course(cid):
+        """Grubun yürütücüsü ya da bu stüdyoda bağımsız jüri görevi olan hoca (başka stüdyodan da olabilir)."""
         c, grp = teacher_course(cid)
-        if not grp:
+        if not grp and not g.d.execute("select 1 from reviews r join enrollments e on e.id=r.enrollment_id "
+                                       "where e.course_id=? and r.user_id=? and r.role in ('Dış 1','Dış 2')",
+                                       (cid, g.user["id"])).fetchone():
             abort(403)
-        crit = dbm.criteria(c)
-        rows = g.d.execute(
-            "select r.*, e.label, e.absent, e.group_id, e.project_url, s.number, s.name as student_name, gr.code as group_code "
-            "from reviews r join enrollments e on e.id=r.enrollment_id join students s on s.id=e.student_id "
-            "join groups gr on gr.id=e.group_id where e.course_id=? and "
-            "((r.role='Ekip' and e.group_id=?) or (r.role in ('Dış 1','Dış 2') and r.user_id=?)) "
-            "order by r.role!='Ekip', r.locked_at is not null, e.id", (cid, grp["id"], g.user["id"])).fetchall()
-        team = [r for r in rows if r["role"] == "Ekip"]
-        ext = [r for r in rows if r["role"] != "Ekip"]
-        mine = [it for it in service.course_results(g.d, c) if it["e"]["group_id"] == grp["id"]]
-        guests = service.guests(g.d, cid, grp["id"])
-        return render_template("score.html", c=c, crit=crit, grp=grp, team=team, ext=ext, mine=mine,
-                               guests=guests, active_guests=[x for x in guests if x["active"]],
-                               panels=service.panel_for_course(g.d, cid),
-                               levels=lambda r: json.loads(r["levels"]) if r["levels"] else None)
+        return c, grp
 
-    @app.post("/studyo/<int:cid>/puanla/<int:rid>")
-    @login_required("teacher")
-    def score_submit(cid, rid):
+    def group_course(cid):
         c, grp = teacher_course(cid)
         if not grp:
             abort(403)
+        return c, grp
+
+    def tnav(c, grp):
+        """Üst menü sayaçları (yalnızca oturumdaki hocanın kendi işleri)."""
+        uid = g.user["id"]
+        ext = jury.ext_rows(g.d, c["id"], uid)
+        out = {"ext_done": sum(1 for x in ext if x["status"] == jury.DONE), "ext_total": len(ext), "grp": grp}
+        if grp:
+            team = jury.team_rows(g.d, c, grp["id"], uid)
+            out.update(team_done=sum(1 for x in team if x["final_status"] == jury.DONE), team_total=len(team),
+                       guest_waiting=sum(1 for x in team if x["guest_status"] != jury.DONE),
+                       n_guests=g.d.execute("select count(*) from jury_guests where group_id=? and active=1",
+                                            (grp["id"],)).fetchone()[0])
+        return out
+
+    def list_filter(items, status_key):
+        q, st = request.args.get("q", "").strip(), request.args.get("durum", "")
+        return [x for x in items if (not q or q in x["number"]) and (not st or x[status_key] == st)]
+
+    def member_values(src: dict | None) -> dict:
+        """Şablon için bir üyenin değerleri: {"k": {i: v}, "note", "st"}."""
+        return src or {"k": {}, "note": "", "st": ""}
+
+    @app.route("/studyo/<int:cid>/puanla")
+    @login_required(mode="yurutucu")
+    def score_page(cid):
+        c, grp = scorer_course(cid)
+        return redirect(url_for("final_page", cid=cid) if grp else url_for("ext_page", cid=cid))
+
+    # --- Konuk jüri
+    def render_guest(c, grp, eid, posted=None, bad=None, status=200):
+        crit = full_criteria(c)
+        uid = g.user["id"]
+        rows = jury.team_rows(g.d, c, grp["id"], uid)
+        guests_all = service.guests(g.d, c["id"], grp["id"])
+        nav = tnav(c, grp)
+        if not eid:
+            shown = list_filter(rows, "guest_status")
+            return render_template("t_guest.html", c=c, grp=grp, nav=nav, crit=crit, rows=rows, shown=shown,
+                                   guests=guests_all, item=None), status
+        pos, prev, nxt = jury.position(rows, "eid", eid)
+        if pos is None:
+            abort(404)
+        item = rows[pos - 1]
+        rv = jury.team_review(g.d, eid)
+        cols = jury.panel_guests(g.d, grp["id"], eid)
+        ent = jury.entry_scores(g.d, eid, crit)
+        dr = jury.drafts(g.d, uid, rv["id"])
+        locked_panel = {p["guest_id"]: p for p in service.panel_for_course(g.d, c["id"]).get(eid, [])}
+        vals, src = {}, {}
+        for x in cols:
+            gid = x["id"]
+            if posted is not None and gid in posted:
+                vals[gid], src[gid] = posted[gid], "posted"
+            elif gid in dr and not rv["locked_at"]:
+                vals[gid], src[gid] = dr[gid]["data"], "draft"
+            elif gid in ent:
+                e = ent[gid]
+                vals[gid] = {"k": {str(i): str(v) for i, v in enumerate(e["levels"] or [])}, "note": e["note"],
+                             "st": "katilmadi" if e["status"] == "katilmadi" else ""}
+                src[gid] = "entry"
+            elif gid in locked_panel:
+                vals[gid] = {"k": {str(i): str(v) for i, v in enumerate(locked_panel[gid]["levels"])}, "note": "", "st": ""}
+                src[gid] = "entry"
+            else:
+                vals[gid], src[gid] = member_values(None), ""
+        return render_template("t_guest.html", c=c, grp=grp, nav=nav, crit=crit, rows=rows, item=item, pos=pos,
+                               prev=prev, nxt=nxt, rv=rv, cols=cols, ent=ent, vals=vals, src=src,
+                               drafts_ts={k: v["ts"] for k, v in dr.items()}, guests=guests_all,
+                               remaining=sum(1 for x in rows if x["guest_status"] != jury.DONE),
+                               bad=bad or {}), status
+
+    @app.get("/studyo/<int:cid>/konuk")
+    @login_required(mode="yurutucu")
+    def guest_page(cid):
+        c, grp = group_course(cid)
+        return render_guest(c, grp, request.args.get("e", type=int))
+
+    @app.post("/studyo/<int:cid>/konuk/<int:eid>")
+    @login_required(mode="yurutucu")
+    def guest_submit(cid, eid):
+        c, grp = group_course(cid)
+        ensure_open(c)
+        if not g.d.execute("select 1 from enrollments where id=? and course_id=? and group_id=? and absent=0",
+                           (eid, cid, grp["id"])).fetchone():
+            abort(404)
+        crit = dbm.criteria(c)
+        n = len(crit["labels"])
+        f, act = request.form, request.form.get("act", "confirm")
+        cols = jury.panel_guests(g.d, grp["id"], eid)
+        posted = {x["id"]: jury.parse_member(f, f"g{x['id']}_", n) for x in cols if f"g{x['id']}_v" in f}
+        here = url_for("guest_page", cid=cid, e=eid)
+        rv = jury.team_review(g.d, eid)
+        try:
+            if act.startswith("clear:"):
+                gid = int(act[6:]) if act[6:].isdigit() else 0
+                if gid not in {x["id"] for x in cols}:
+                    abort(404)
+                jury.clear_guest(g.d, eid, gid, f.get(f"g{gid}_v", "0"), g.user["id"])
+                flash("Konuk girişi temizlendi.")
+                return redirect(here)
+            if act == "draft":
+                for gid, m in posted.items():
+                    jury.save_draft(g.d, g.user["id"], rv, gid, m, n, f.get(f"g{gid}_v"))
+                flash("Taslak kaydedildi (yalnızca sizin hesabınızda görünür).")
+                return redirect(here)
+            if act not in ("confirm", "confirm_final"):
+                abort(400)
+            errors = jury.confirm_guests(g.d, c, grp["id"], eid, crit, posted,
+                                         {gid: f.get(f"g{gid}_v", "0") for gid in posted}, g.user["id"])
+        except jury.Conflict as ex:
+            g.d.rollback()
+            for gid, m in posted.items():  # kendi girişiniz kaybolmasın: kişisel taslak olarak kalır
+                try:
+                    jury.save_draft(g.d, g.user["id"], rv, gid, m, n)
+                except jury.Conflict:
+                    pass
+            g.d.commit()
+            flash(str(ex))
+            return render_guest(c, grp, eid, status=409)
+        if errors:
+            flash("Onaylanmadı; diğer seçimleriniz korundu. " + " · ".join(m for m, _ in errors.values()) + ".")
+            return render_guest(c, grp, eid, posted=posted, bad=errors, status=422)
+        rows = jury.team_rows(g.d, c, grp["id"], g.user["id"])
+        _, _, nxt = jury.position(rows, "eid", eid)
+        flash("Konuk jüri kaydı onaylandı. Fiziksel jüri, Final ekranında yürütücü onayıyla kilitlenir.")
+        if act == "confirm_final":
+            return redirect(url_for("final_page", cid=cid, e=eid))
+        return redirect(url_for("guest_page", cid=cid, e=nxt["eid"]) if nxt else url_for("guest_page", cid=cid))
+
+    # --- Final · kendi grubum
+    def render_final(c, grp, eid, posted=None, bad=None, status=200):
+        crit = full_criteria(c)
+        uid = g.user["id"]
+        rows = jury.team_rows(g.d, c, grp["id"], uid)
+        nav = tnav(c, grp)
+        if not eid:
+            return render_template("t_final.html", c=c, grp=grp, nav=nav, crit=crit, rows=rows,
+                                   shown=list_filter(rows, "final_status"), item=None), status
+        pos, prev, nxt = jury.position(rows, "eid", eid)
+        if pos is None:
+            abort(404)
+        item = rows[pos - 1]
+        rv = jury.team_review(g.d, eid)
+        cols = jury.panel_guests(g.d, grp["id"], eid)
+        ent = jury.entry_scores(g.d, eid, crit)
+        panel = service.panel_for_course(g.d, c["id"]).get(eid, []) if rv["locked_at"] else []
+        dr = jury.drafts(g.d, uid, rv["id"])
+        own = posted if posted is not None else (dr[0]["data"] if 0 in dr and not rv["locked_at"] else member_values(None))
+        waiting = [x for x in cols if x["active"] and x["id"] not in ent]
+        shown_cols = [x for x in cols if x["id"] in ent and ent[x["id"]]["status"] == "puan"]
+        absent_cols = [x for x in cols if x["id"] in ent and ent[x["id"]]["status"] == "katilmadi"]
+        return render_template("t_final.html", c=c, grp=grp, nav=nav, crit=crit, rows=rows, item=item, pos=pos,
+                               prev=prev, nxt=nxt, rv=rv, ent=ent, own=own, waiting=waiting, gcols=shown_cols,
+                               absent_cols=absent_cols, panel=panel, own_ts=dr[0]["ts"] if 0 in dr else "",
+                               seen=json.dumps({str(k): str(v["version"]) for k, v in ent.items()}),
+                               reopened=service.open_reopen(g.d, rv["id"]) if not rv["locked_at"] else None,
+                               remaining=sum(1 for x in rows if x["final_status"] != jury.DONE),
+                               bad=bad or set()), status
+
+    @app.get("/studyo/<int:cid>/final")
+    @login_required(mode="yurutucu")
+    def final_page(cid):
+        c, grp = group_course(cid)
+        return render_final(c, grp, request.args.get("e", type=int))
+
+    # --- Bağımsız görevlerim
+    def render_ext(c, rid, posted=None, bad=None, status=200):
+        crit = full_criteria(c)
+        uid = g.user["id"]
+        rows = jury.ext_rows(g.d, c["id"], uid)
+        grp = dbm.teacher_group(g.d, c["id"], uid)
+        nav = tnav(c, grp)
+        if not rid:
+            return render_template("t_ext.html", c=c, grp=grp, nav=nav, crit=crit, rows=rows,
+                                   shown=list_filter(rows, "status"), item=None), status
+        pos, prev, nxt = jury.position(rows, "rid", rid)
+        if pos is None:
+            abort(404)
+        item = rows[pos - 1]
+        dr = jury.drafts(g.d, uid, rid)
+        own = posted if posted is not None else (dr[0]["data"] if 0 in dr and not item["locked_at"] else member_values(None))
+        return render_template("t_ext.html", c=c, grp=grp, nav=nav, crit=crit, rows=rows, item=item, pos=pos,
+                               prev=prev, nxt=nxt, own=own, own_ts=dr[0]["ts"] if 0 in dr else "",
+                               lv=json.loads(item["levels"]) if item["levels"] else None,
+                               reopened=service.open_reopen(g.d, rid) if not item["locked_at"] else None,
+                               remaining=sum(1 for x in rows if x["status"] != jury.DONE),
+                               bad=bad or set()), status
+
+    @app.get("/studyo/<int:cid>/bagimsiz")
+    @login_required(mode="yurutucu")
+    def ext_page(cid):
+        c, _ = scorer_course(cid)
+        return render_ext(c, request.args.get("r", type=int))
+
+    # --- Grubumun sonuçları (bağımsız görüşler bireysel olarak gösterilmez)
+    @app.get("/studyo/<int:cid>/sonuclar")
+    @login_required(mode="yurutucu")
+    def results_page(cid):
+        c, grp = group_course(cid)
+        out = []
+        for it in service.course_results(g.d, c):
+            e = it["e"]
+            if e["group_id"] != grp["id"]:
+                continue
+            team = it["ops"].get("Ekip")
+            out.append({"number": e["number"], "name": e["student_name"] or e["label"], "absent": e["absent"],
+                        "vize": it["vize"], "vize_wait": it["vize"] is None and (e["vize1"] is not None or
+                                                                               e["vize2"] is not None or
+                                                                               e["vize1_absent"] or e["vize2_absent"]),
+                        "panel_score": team["score"] if team is not None and team["locked_at"] else None,
+                        "panel": [{"name": p["name"], "score": p["score"]} for p in it["panel"]],
+                        "status": it["status"], "final": it["final"], "term": it["term"] if it["final"] is not None else None,
+                        "below_min": it["below_min"], "success": it["success"] if it["final"] is not None else "–"})
+        return render_template("t_results.html", c=c, grp=grp, nav=tnav(c, grp), rows=out)
+
+    # --- Kilitleme ve taslak
+    @app.post("/studyo/<int:cid>/puanla/<int:rid>")
+    @login_required(mode="yurutucu")
+    def score_submit(cid, rid):
+        c, grp = scorer_course(cid)
         ensure_open(c)
         crit = dbm.criteria(c)
+        n = len(crit["labels"])
         r = g.d.execute("select r.*, e.group_id, e.absent, e.course_id from reviews r "
                         "join enrollments e on e.id=r.enrollment_id where r.id=?", (rid,)).fetchone()
         if not r or r["course_id"] != cid or r["role"] == "Moderatör":
             abort(404)
-        mine = (r["role"] == "Ekip" and r["group_id"] == grp["id"]) or r["user_id"] == g.user["id"]
+        team = r["role"] == "Ekip"
+        mine = (team and grp and r["group_id"] == grp["id"]) or (not team and r["user_id"] == g.user["id"])
         if not mine:
             abort(403)
+        eid = r["enrollment_id"]
+        here = url_for("final_page", cid=cid, e=eid) if team else url_for("ext_page", cid=cid, r=rid)
         if r["locked_at"]:
             flash("Bu görüş zaten kilitli.")
-            return redirect(url_for("score_page", cid=cid))
+            return redirect(here)
         if r["absent"]:
-            flash("Devamsız işaretli öğrenci puanlanamaz.")
-            return redirect(url_for("score_page", cid=cid))
-        back = url_for("score_page", cid=cid) + f"#r{rid}"
-        n_crit = len(crit["labels"])
-        try:
-            levels = [int(request.form[f"k{i}"]) for i in range(n_crit)]
-            sc = rules.score(levels, crit["weights"])
-        except (KeyError, ValueError):
-            flash("Bütün ölçütleri işaretleyin" + (" (yürütücü notu zorunludur)." if r["role"] == "Ekip" else "."))
-            return redirect(back)
-        guest_levels: dict[int, list[int]] = {}
-        if r["role"] == "Ekip":
-            # Fiziksel jüri: konuk jüri üyelerinin notlarını yürütücü ayrı ayrı girer. Boş bırakılan konuk
-            # o öğrenciyi değerlendirmemiş sayılır; yarım bırakılan konuk hata verir.
-            for x in service.guests(g.d, cid, grp["id"], active_only=True):
-                raw = [request.form.get(f"g{x['id']}_k{i}", "") for i in range(n_crit)]
-                if not any(raw):
-                    continue
-                try:
-                    lv = [int(v) for v in raw]
-                    rules.score(lv, crit["weights"])
-                except ValueError:
-                    flash(f"{x['name']} için bütün ölçütleri işaretleyin ya da hepsini boş bırakın.")
-                    return redirect(back)
-                guest_levels[x["id"]] = lv
-        note = request.form.get("note", "").strip()[:600]
-        if any(rules.needs_note(lv, crit["critical"]) for lv in [levels, *guest_levels.values()]) and not note:
-            flash("Kritik bir ölçütte 0 veya 1 verildi. Kısa gerekçe yazın.")
-            return redirect(back)
-        if r["role"] == "Ekip":
+            flash("Dönem devamsızı işaretli öğrenci puanlanamaz.")
+            return redirect(url_for("final_page", cid=cid) if team else url_for("ext_page", cid=cid))
+        form = request.form
+        m = jury.parse_member(form, "", n)
+
+        def again(msg, bad, status=422):
+            flash(msg)
+            return (render_final(c, grp, eid, posted=m, bad=bad, status=status) if team
+                    else render_ext(c, rid, posted=m, bad=bad, status=status))
+        if form.get("act") == "draft":
+            jury.save_draft(g.d, g.user["id"], r, 0, m, n)
+            flash("Taslak kaydedildi (yalnızca sizin hesabınızda görünür).")
+            return redirect(here)
+        if form.get("st"):
+            abort(400)
+        msg, field = jury.check_member(m, crit, "Yürütücü ekip notu" if team else "Görüşünüz")
+        if msg:
+            return again(msg + ". Seçimleriniz korundu.", {field})
+        levels = [int(m["k"][str(i)]) for i in range(n)]
+        note = m["note"]
+        rows = (jury.team_rows(g.d, c, grp["id"], g.user["id"]) if team
+                else jury.ext_rows(g.d, cid, g.user["id"]))
+        if team:
             try:
-                sc = service.lock_panel(g.d, rid, crit, levels, guest_levels, note, g.user["id"])
+                seen = json.loads(form["seen"]) if form.get("seen") else None
+                sc, members = jury.lock_team(g.d, c, r, grp["id"], crit, levels, note, g.user["id"], seen)
+            except jury.Conflict as ex:
+                g.d.rollback()
+                jury.save_draft(g.d, g.user["id"], r, 0, m, n)
+                g.d.commit()
+                return again(str(ex), set(), 409)
             except ValueError as ex:
-                flash(str(ex))
-                return redirect(back)
-            detail = f"{rid}: {sc} (yürütücü + {len(guest_levels)} konuk)"
-            msg = (f"Fiziksel jüri notu kilitlendi: {sc:g} puan "
-                   f"(yürütücü ve {len(guest_levels)} konuk jüri üyesinin ortalaması)." if guest_levels
-                   else f"Fiziksel jüri notu kilitlendi: {sc:g} puan.")
+                return again(str(ex), {"guests"}, 409)
+            detail = f"{rid}: {sc} (yürütücü + {members - 1} konuk)"
+            msg = (f"Fiziksel jüri notu kilitlendi: {fmt_score(sc)} puan "
+                   f"(yürütücü ekip ve {members - 1} konuk jüri üyesinin eşit ortalaması)." if members > 1
+                   else f"Fiziksel jüri notu kilitlendi: {fmt_score(sc)} puan.")
+            _, _, nxt = jury.position(rows, "eid", eid)
+            nxt_url = url_for("final_page", cid=cid, e=nxt["eid"]) if nxt else url_for("final_page", cid=cid)
         else:
+            sc = rules.score(levels, crit["weights"])
             if not g.d.execute("update reviews set levels=?, score=?, note=?, user_id=?, locked_at=current_timestamp "
                                "where id=? and locked_at is null",
                                (json.dumps(levels), sc, note, g.user["id"], rid)).rowcount:
-                return redirect(back)
-            detail, msg = f"{rid}: {sc}", f"Görüş kilitlendi: {sc:g} puan."
+                return redirect(here)
+            service.finish_reopen(g.d, rid, g.user["id"])
+            jury.drop_drafts(g.d, rid)
+            detail, msg = f"{rid}: {sc}", f"Görüş kilitlendi: {fmt_score(sc)} puan."
+            _, _, nxt = jury.position(rows, "rid", rid)
+            nxt_url = url_for("ext_page", cid=cid, r=nxt["rid"]) if nxt else url_for("ext_page", cid=cid)
         dbm.log(g.d, g.user["id"], "görüş kilitlendi", detail)
+        service.assign_moderators(g.d, c)
         flash(msg)
-        return redirect(back)
+        return redirect(nxt_url)
+
+    @app.post("/studyo/<int:cid>/taslak")
+    @login_required(mode="yurutucu")
+    def draft_api(cid):
+        """Otomatik kayıt: kişisel taslak (kullanıcı + görüş + konuk). Yanıt yalnızca kayıt durumunu içerir."""
+        c, grp = scorer_course(cid)
+        if c["closed"]:
+            return jsonify(ok=False, conflict=True, msg="Dönem kapatıldı; değişiklik yapılamaz."), 409
+        f = request.form
+        try:
+            rid, gid = int(f.get("rid", 0)), int(f.get("gid", 0))
+            data = json.loads(f.get("data") or "{}")
+            if not isinstance(data, dict):
+                raise ValueError
+        except ValueError:
+            abort(400)
+        r = g.d.execute("select r.*, e.group_id, e.absent, e.course_id from reviews r "
+                        "join enrollments e on e.id=r.enrollment_id where r.id=?", (rid,)).fetchone()
+        if not r or r["course_id"] != cid or r["role"] == "Moderatör":
+            abort(404)
+        team = r["role"] == "Ekip"
+        if not ((team and grp and r["group_id"] == grp["id"]) or (not team and r["user_id"] == g.user["id"])):
+            abort(403)
+        if gid and (not team or not g.d.execute("select 1 from jury_guests where id=? and group_id=?",
+                                                (gid, r["group_id"])).fetchone()):
+            abort(404)
+        if r["absent"]:
+            return jsonify(ok=False, conflict=True, msg="Öğrenci dönem devamsızı işaretlendi; puanlanamaz."), 409
+        try:
+            ts = jury.save_draft(g.d, g.user["id"], r, gid, data, len(dbm.criteria(c)["labels"]), f.get("base"))
+        except jury.Conflict as ex:
+            return jsonify(ok=False, conflict=True, msg=str(ex)), 409
+        return jsonify(ok=True, ts=ts)
 
     @app.post("/studyo/<int:cid>/devam")
-    @login_required("teacher")
+    @login_required(mode="yurutucu")
     def attendance(cid):
-        c, grp = teacher_course(cid)
-        if not grp:
-            abort(403)
+        """Dönem devamsızı (eski bağlantılar için); yeni ekranda Vize tablosundaki düğme kullanılır."""
+        c, grp = group_course(cid)
         ensure_open(c)
-        eid, val = int(request.form["eid"]), 1 if request.form.get("value") == "1" else 0
-        n = g.d.execute("update enrollments set absent=? where id=? and course_id=? and group_id=?",
-                        (val, eid, cid, grp["id"])).rowcount
-        if n:
-            dbm.log(g.d, g.user["id"], "devam durumu", f"{eid}={val}")
-        return redirect(url_for("score_page", cid=cid) + "#devam")
+        service.set_absent(g.d, c, int(request.form["eid"]), request.form.get("value") == "1", g.user["id"], grp["id"])
+        return redirect(url_for("vize_page", cid=cid) + "#devam")
+
+    def vize_render(c, grp, values=None, orig=None, marks=None, status=200):
+        mine = [it for it in service.course_results(g.d, c) if it["e"]["group_id"] == grp["id"]]
+        return render_template("vize.html", c=c, grp=grp, mine=mine, values=values or {}, orig=orig or {}, nav=tnav(c, grp),
+                               marks=marks or {}, roster=service.group_roster_rows(g.d, c, grp["id"])), status
 
     @app.get("/studyo/<int:cid>/vize")
-    @login_required("teacher")
+    @login_required(mode="yurutucu")
     def vize_page(cid):
         c, grp = teacher_course(cid)
         if not grp:
             abort(403)
-        mine = [it for it in service.course_results(g.d, c) if it["e"]["group_id"] == grp["id"]]
-        return render_template("vize.html", c=c, grp=grp, mine=mine)
+        return vize_render(c, grp)
 
     @app.post("/studyo/<int:cid>/vize")
-    @login_required("teacher")
+    @login_required(mode="yurutucu")
     def vize(cid):
+        """Vize kaydı: yalnızca kullanıcının değiştirdiği alanlar yazılır. Ekran açıldıktan sonra aynı alanı başka
+        bir hoca değiştirdiyse üzerine yazılmaz; güncel değer gösterilir, diğer girişler korunur."""
         c, grp = teacher_course(cid)
         if not grp:
             abort(403)
         ensure_open(c)
-        rows = g.d.execute("select id, vize1, vize2 from enrollments where course_id=? and group_id=?",
-                           (cid, grp["id"])).fetchall()
-        changes, errors = [], []
+        f = request.form
+
+        def norm(raw):
+            raw = (raw or "").strip().replace(",", ".")
+            if raw == "":
+                return None
+            v = float(raw)
+            if not 0 <= v <= 100:
+                raise ValueError
+            return round(v, 1)
+        rows = g.d.execute("select id, vize1, vize2, vize1_absent, vize2_absent, absent from enrollments "
+                           "where course_id=? and group_id=?", (cid, grp["id"])).fetchall()
+        saved, saved_m, conflicts, errors = 0, 0, [], []
+        values, orig, marks = {}, {}, {}
         for e in rows:
-            vals = []
             for k in ("1", "2"):
-                raw = request.form.get(f"v{k}_{e['id']}", "").strip().replace(",", ".")
-                if raw == "":
-                    vals.append(None)
+                key = f"v{k}_{e['id']}"
+                if key not in f:
+                    continue
+                cur = e[f"vize{k}"]
+                try:
+                    new = norm(f.get(key))
+                except ValueError:
+                    errors.append(f.get(key))
+                    values[key], orig[key], marks[key] = f.get(key), f.get(f"o{key}", ""), "Geçersiz (0–100)"
                     continue
                 try:
-                    v = round(float(raw), 1)
-                    if not 0 <= v <= 100:
-                        raise ValueError
-                    vals.append(v)
+                    before = norm(f.get(f"o{key}", ""))
                 except ValueError:
-                    errors.append(raw)
-                    vals.append(e[f"vize{k}"])
-            if (vals[0], vals[1]) != (e["vize1"], e["vize2"]):
-                changes.append((vals[0], vals[1], e["id"]))
+                    before = cur
+                if new == before:
+                    continue  # kullanıcı bu alanı değiştirmedi: dokunma (başkasının kaydı korunur)
+                if cur != before and cur != new:
+                    conflicts.append((e["id"], k, new, cur))
+                    values[key] = f.get(key)
+                    orig[key] = "" if cur is None else f"{cur:g}"  # yeniden kaydederse bilerek üzerine yazar
+                    marks[key] = f"Başka bir hoca {'boş' if cur is None else f'{cur:g}'} olarak kaydetti"
+                    continue
+                if cur != new:
+                    g.d.execute(f"update enrollments set vize{k}=? where id=?", (new, e["id"]))
+                    saved += 1
+            for k in ("1", "2"):
+                # "Vizeye katılmadı": yalnızca o sınavın katılım durumu; puan üretmez, dönem devamsızlığı değildir.
+                key = f"m{k}_{e['id']}"
+                if f"p{key}" not in f:
+                    continue
+                new, before, cur = int(bool(f.get(key))), int(f.get(f"o{key}") == "1"), e[f"vize{k}_absent"]
+                if new == before:
+                    continue
+                if cur != before and cur != new:
+                    conflicts.append((e["id"], f"m{k}", new, cur))
+                    continue
+                if cur != new:
+                    g.d.execute(f"update enrollments set vize{k}_absent=? where id=?", (new, e["id"]))
+                    saved_m += 1
+        if saved:
+            dbm.log(g.d, g.user["id"], "vize notları", f"{cid}: {saved} alan")
+            flash(f"{saved} vize notu kaydedildi.")
+        if saved_m:
+            dbm.log(g.d, g.user["id"], "vize katılım", f"{cid}: {saved_m} alan")
+            flash(f"{saved_m} vize katılım işareti kaydedildi.")
+        dv = f.get("devam", "")
+        if dv:
+            # Dönem devamsızı: mevcut dönemlik devamsızlık alanı. Aynı formla gönderilir; vize girişleri kaybolmaz.
+            try:
+                eid_s, val = dv.split(":")
+                eid_, val = int(eid_s), val == "1"
+            except ValueError:
+                abort(400)
+            st = g.d.execute("select s.number, s.name, e.label from enrollments e join students s on s.id=e.student_id "
+                             "where e.id=? and e.course_id=? and e.group_id=?", (eid_, cid, grp["id"])).fetchone()
+            if not st:
+                abort(404)
+            if service.set_absent(g.d, c, eid_, val, g.user["id"], grp["id"]):
+                who = f"{st['name'] or st['label']} ({st['number']})"
+                flash(f"{who} dönem devamsızı işaretlendi: puanlama, bekleyen görevler ve başarı hesapları dışında. "
+                      "Girilmiş notlar silinmedi." if val else
+                      f"{who} yeniden değerlendirmede: önceki notları geri geldi, eksik görevler yeniden atandı.")
         if errors:
             flash("0–100 arasında olmayan değerler kaydedilmedi: " + ", ".join(errors[:5]))
-        g.d.executemany("update enrollments set vize1=?, vize2=? where id=?", changes)
-        if changes:
-            dbm.log(g.d, g.user["id"], "vize notları", f"{cid}: {len(changes)} öğrenci")
-            flash(f"{len(changes)} öğrencinin vize notu kaydedildi.")
+        if conflicts:
+            flash(f"{len(conflicts)} alanı siz ekranı açtıktan sonra başka bir hoca değiştirmiş; üzerine yazılmadı. "
+                  "Güncel değer alanın altında. Kendi değerinizi korumak istiyorsanız tekrar kaydedin.")
+        if errors or conflicts:
+            return vize_render(c, grp, values, orig, marks, 409)
         return redirect(url_for("vize_page", cid=cid))
+
+    @app.post("/studyo/<int:cid>/liste")
+    @login_required(mode="yurutucu")
+    def group_roster(cid):
+        """Yürütücü yalnızca kendi grubunun öğrenci listesini aktarır ve yanlış eklenen öğrenciyi çıkarır."""
+        c, grp = teacher_course(cid)
+        if not grp:
+            abort(403)
+        ensure_open(c)
+        f = request.form
+        try:
+            if f.get("act") == "sheet":
+                rows = sheet_rows()
+                res = service.apply_group_roster(g.d, c, grp["id"], rows, g.user["id"], f.get("dry") == "1")
+                if f.get("dry") == "1":
+                    return jsonify(results=res)
+                sheet_flash(res, "öğrenci")
+                if any(x["status"] == "hata" for x in res):
+                    keep_failed("roster", [r for r in rows], res)
+                    g.d.commit()
+                    return vize_render(c, grp, status=422)
+            elif f.get("act") == "import":
+                added, updated = service.import_group_roster(g.d, c, grp["id"], f.get("roster", ""), g.user["id"])
+                flash(f"{added} öğrenci eklendi, {updated} kaydın adı tamamlandı.")
+            elif f.get("act") == "remove":
+                service.remove_enrollment(g.d, c, int(f.get("eid", 0)), grp["id"], g.user["id"])
+                flash("Öğrenci grubunuzdan çıkarıldı.")
+            else:
+                abort(400)
+        except ValueError as ex:
+            g.d.rollback()
+            flash(str(ex))
+        return redirect(url_for("vize_page", cid=cid) + "#liste")
 
     # ------------------------------------------------------------------ konuk jüri (fiziksel jürinin parçası)
     @app.post("/studyo/<int:cid>/konuk-davet")
-    @login_required("teacher")
+    @login_required(mode="yurutucu")
     def guest_invite(cid):
         """Grubun yürütücüsü davet ettiği konuk jüri üyesini ekler ya da listeden çıkarır.
         Konukların hesabı yoktur; notlarını yürütücü fiziksel jüri formuna ayrı ayrı girer."""
@@ -849,12 +1731,12 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
         if not grp:
             abort(403)
         ensure_open(c)
-        back = url_for("score_page", cid=cid) + "#konuk"
+        back = url_for("guest_page", cid=cid, **({"e": int(request.form["e"])} if request.form.get("e", "").isdigit() else {}))
         f, act = request.form, request.form.get("act")
         if act == "add":
             try:
                 service.add_guest(g.d, cid, grp["id"], f.get("name", ""), f.get("institution", ""), g.user["id"])
-                flash("Konuk jüri üyesi eklendi. Notlarını fiziksel jüri formunda girebilirsiniz.")
+                flash("Konuk jüri üyesi eklendi. Notlarını Konuk jüri ekranında her öğrenci için girebilirsiniz.")
             except ValueError as ex:
                 flash(str(ex))
             return redirect(back)
@@ -874,6 +1756,8 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
         c = course_or_404(cid)
         if can_manage(c):
             return c, dbm.teacher_group(g.d, cid, g.user["id"]) if not is_sys() else None
+        if is_genel():
+            return c, None  # salt izleme (MiAK arşivi); yükleme/silme yetkisi yok
         grp = dbm.teacher_group(g.d, cid, g.user["id"])
         if not grp and not g.d.execute("select 1 from moderators where course_id=? and user_id=?",
                                        (cid, g.user["id"])).fetchone():
@@ -992,24 +1876,36 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
     def course_file_summary(c, crit, results) -> str:
         """Ders dosyasının değerlendirme bölümü (MiAK EK 3): ölçütler, kurallar, jüri yapısı, sonuç özeti."""
         s = service.summary(results, c["pass_mark"])
-        out = [f"{c['term']} · Stüdyo {c['studio']} · {crit['topic']}", "=" * 60, "",
-               "DEĞERLENDİRME ÖLÇÜTLERİ (0 kanıt yok · 1 yetersiz · 2 asgari yeterli · 3 iyi · 4 üstün)"]
+        out = [f"{c['term']} · Stüdyo {c['studio']} · {crit['topic']}", "=" * 60, ""]
+        if crit.get("minimum"):
+            out += ["STÜDYONUN ASGARİ YETERLİLİĞİ", crit["minimum"], ""]
+        out.append("DEĞERLENDİRME ÖLÇÜTLERİ (0 kanıt yok · 1 yetersiz · 2 asgari yeterli · 3 iyi · 4 üstün)")
         for i, lab in enumerate(crit["labels"]):
             codes = crit.get("miak", [[]] * len(crit["labels"]))[i]
             out.append(f"{i + 1}. {lab} · ağırlık %{crit['weights'][i]}{' · kritik' if i in crit['critical'] else ''}")
-            if crit["desc"][i]:
-                out.append(f"   {crit['desc'][i]}")
+            rub = crit.get("rubric", [[]] * len(crit["labels"]))[i]
+            if rub:
+                out += [f"   {v} {rules.LEVEL_NAMES[v]}: {t}" for v, t in enumerate(rub)]
+            elif crit["desc"][i]:
+                out.append(f"   Asgari yeterlilik: {crit['desc'][i]}")
             if codes:
                 out.append("   MiAK: " + ", ".join(f"{miak.label(x)} ({miak.OUTCOMES[x]['level']})" for x in codes))
-        out += ["", "DEĞERLENDİRME KURALLARI",
-                "* Her projeye üç görüş: fiziksel jüri notu ve başka gruplardan iki bağımsız görüş.",
-                "* Fiziksel jüri notu, grup yürütücüsünün ve davet ettiği konuk jüri üyelerinin notlarının "
-                "aritmetik ortalamasıdır; her üyenin notu ayrı ayrı kaydedilir.",
-                "* Görüşler birbirini görmeden kilitlenir. Final notu üç görüşün ortalamasıdır.",
+            if crit.get("evidence") and crit["evidence"][i]:
+                out.append(f"   Somut proje kanıtı: {crit['evidence'][i]}")
+        out += ["", "DEĞERLENDİRME KURALLARI", f"* {calc_text(c)}",
+                "* Her projeye üç ana görüş: fiziksel jüri ve iki bağımsız jüri (öğrencinin grubunun/biriminin dışından).",
+                "* Fiziksel jüri notu = yürütücü ekibin tek ortak puanı ile puan veren her konuk jüri üyesinin puanının "
+                "eşit aritmetik ortalaması (konuk yoksa yürütücü ekip puanı); her üyenin notu ayrı ayrı kaydedilir.",
+                "* Görüşler birbirini görmeden kilitlenir. Üç ana görüş tamamlanmadan not kesinleşmez.",
                 f"* Dönem notu = vize %{c['vize_weight']:g} + final %{100 - c['vize_weight']:g}; geçme sınırı "
                 f"{c['pass_mark']:g}; final barajı {c['final_min']:g}.",
-                "* Görüşler geçme sınırının iki yanındaysa ya da geçen projede bir görüş kritik ölçütü yetersiz "
-                "bulduysa proje hakeme gider. Hakem önce kör görüş verir, sonra gerekçeli nihai notu yazar.",
+                "* Hakeme gider: görüşler geçme sınırının ya da final barajının iki yanındaysa; "
+                + ("" if c["calc"] == "v1" else "üç ana görüş de bir kritik ölçütü 2'nin altında bulduysa; ")
+                + "geçen projede bir ya da daha fazla ana görüş kritik ölçütü 2'nin altında bulduysa"
+                + (f"; görüşler arası en büyük fark {c['diff_threshold']:g} puan ya da üstüyse" if c["diff_threshold"] else "")
+                + "; koordinatör gerekçeyle incelemeye aldıysa. Hakem önce kör görüş verir, sonra gerekçeli nihai notu "
+                "yazar. Hakem puanı otomatik bir formülle nota katılmaz.",
+                "* MiAK yeterlilik oranı final notundan ayrı hesaplanır: eşlenen ölçütlerde üç ana görüşün düzey ortalaması.",
                 "", "JÜRİ"]
         for gr in g.d.execute("select * from groups where course_id=? order by id", (c["id"],)):
             names = [r[0] for r in g.d.execute("select u.name from group_teachers gt join users u on u.id=gt.user_id "
@@ -1030,9 +1926,9 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
     @app.get("/studyo/<int:cid>/miak.zip")
     @login_required()
     def miak_zip(cid):
-        c = managed_course(cid)
+        c = viewed_course(cid)
         ensure_not_blind(c)
-        crit = dbm.criteria(c)
+        crit = full_criteria(c)
         results = service.course_results(g.d, c)
         sel = service.miak_selection(g.d, c, results)
         buf = io.BytesIO()
@@ -1108,29 +2004,19 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
 
     # ------------------------------------------------------------------ hakem
     @app.route("/studyo/<int:cid>/hakem")
-    @login_required("teacher")
+    @login_required(mode="hakem")
     def moderation(cid):
         c = course_or_404(cid)
         if not g.d.execute("select 1 from moderators where course_id=? and user_id=?",
                            (cid, g.user["id"])).fetchone():
             abort(403)
-        crit = dbm.criteria(c)
-        items = []
-        for it in service.course_results(g.d, c):
-            if it["status"] not in ("Hakemde", "Hakem kararı"):
-                continue
-            mod = it["ops"].get("Moderatör")
-            if mod and mod["user_id"] != g.user["id"]:
-                continue
-            if not mod and g.user["id"] not in service.eligible_moderators(g.d, cid, it):
-                continue
-            items.append({**it, "mine": mod})
-        items.sort(key=lambda x: (x["status"] != "Hakemde", x["e"]["id"]))
+        crit = full_criteria(c)
+        items = service.moderation_items(g.d, c, g.user["id"])
         return render_template("moderate.html", c=c, crit=crit, items=items,
                                levels=lambda r: json.loads(r["levels"]) if r and r["levels"] else None)
 
     @app.post("/studyo/<int:cid>/hakem/<int:eid>")
-    @login_required("teacher")
+    @login_required(mode="hakem")
     def moderation_submit(cid, eid):
         c = course_or_404(cid)
         if not g.d.execute("select 1 from moderators where course_id=? and user_id=?",
@@ -1143,8 +2029,11 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
             abort(404)
         mod = it["ops"].get("Moderatör")
         back = url_for("moderation", cid=cid) + f"#p{eid}"
+        # Hakem yalnızca kendisine atanan projeyi inceler (atama: service.assign_moderators, yük dengeli).
+        if not mod or mod["user_id"] != g.user["id"]:
+            abort(403)
         if request.form.get("act") == "blind":
-            if mod or g.user["id"] not in service.eligible_moderators(g.d, cid, it):
+            if mod["locked_at"] or g.user["id"] not in service.eligible_moderators(g.d, cid, it):
                 abort(403)
             try:
                 levels = [int(request.form[f"k{i}"]) for i in range(len(crit["labels"]))]
@@ -1152,19 +2041,14 @@ def create_app(data_dir: Path, demo: bool = False) -> Flask:
             except (KeyError, ValueError):
                 flash("Bütün ölçütleri işaretleyin.")
                 return redirect(back)
-            try:
-                g.d.execute("insert into reviews(enrollment_id,role,user_id,levels,score,note,locked_at) "
-                            "values(?, 'Moderatör', ?, ?, ?, ?, current_timestamp)",
-                            (eid, g.user["id"], json.dumps(levels), sc,
-                             request.form.get("note", "").strip()[:600]))
-            except sqlite3.IntegrityError:
-                flash("Bu projeyi az önce başka bir hakem aldı.")
-                return redirect(back)
+            g.d.execute("update reviews set levels=?, score=?, note=?, locked_at=current_timestamp "
+                        "where id=? and locked_at is null",
+                        (json.dumps(levels), sc, request.form.get("note", "").strip()[:600], mod["id"]))
             dbm.log(g.d, g.user["id"], "hakem kör görüşü", f"{eid}: {sc}")
             return redirect(back)
         if request.form.get("act") == "decide":
-            if not mod or mod["user_id"] != g.user["id"]:
-                abort(403)
+            if not mod["locked_at"]:
+                abort(403)  # önce kör görüş: diğer puanlar görülmeden karar verilemez
             reason = request.form.get("reason", "").strip()[:1200]
             try:
                 final = round(float(request.form["final"].replace(",", ".")), 1)

@@ -2,7 +2,8 @@
 {% block body %}
 <div class="small">{{ c.term }}</div>
 <h1>Stüdyo {{ c.studio }} · hakem görevleri</h1>
-<p class="lead">Size yalnızca kendi grubunuzdan olmayan ve görüş vermediğiniz projeler gelir. Önce diğer puanları görmeden kendi görüşünüzü kilitleyin; ardından üç görüşü görüp gerekçeli nihai notu yazın.</p>
+<p class="lead">Size yalnızca atandığınız, biriminizden olmayan ve görüş vermediğiniz projeler gelir. Önce diğer puanları görmeden kendi kör görüşünüzü kilitleyin. Ardından ana görüşler, hakem öncesi jüri notu ve sizin görüşünüz ayrı ayrı gösterilir; nihai notu kendiniz gerekçesiyle yazarsınız. Sistem hiçbir formülle nihai not önermez, otomatik “kaldı” kararı vermez.</p>
+{% if crit.minimum %}<div class="minimum"><b>Stüdyo {{ c.studio }} asgari yeterliliği</b><br>{{ crit.minimum }}</div>{% endif %}
 {% for it in items %}
 {% set e = it.e %}
 <article class="review {{ 'locked' if it.decision }}" id="p{{ e.id }}">
@@ -24,18 +25,22 @@
 <div class="tablebox" style="margin:10px 0"><table>
 <thead><tr><th>Görüş</th>{% for l in crit.labels %}<th class="num">{{ l }}</th>{% endfor %}<th class="num">Puan</th><th>Gerekçe</th></tr></thead>
 <tbody>
-{% for role in ['Ekip','Dış 1','Dış 2','Moderatör'] %}{% set r = it.ops[role] %}{% set lv = levels(r) %}
-<tr {% if role == 'Moderatör' %}style="background:#FBEDE5"{% endif %}><td>{{ 'Sizin kör görüşünüz' if role == 'Moderatör' else ROLE_LABEL[role] }}{% if role == 'Ekip' and it.panel|length > 1 %}<br><span class="small">{% for m in it.panel %}{{ m.name }} {{ m.score|round(1) }}{% if not loop.last %} · {% endif %}{% endfor %}</span>{% endif %}</td>{% for v in lv %}<td class="num">{{ v|lvl }}</td>{% endfor %}<td class="num"><b>{{ r.score|round(1) }}</b></td><td class="small">{{ r.note }}</td></tr>
+{% for role in ['Ekip','Dış 1','Dış 2','Moderatör'] %}{% set r = it.ops[role] if role != 'Moderatör' else it.mine %}{% set lv = levels(r) %}
+<tr {% if role == 'Moderatör' %}style="background:#FBEDE5"{% endif %}><td>{{ 'Sizin kör görüşünüz' if role == 'Moderatör' else ROLE_LABEL[role] }}{% if role == 'Ekip' and it.panel|length > 1 %}<br><span class="small">{% for m in it.panel %}{{ m.name }} {{ m.score|r1 }}{% if not loop.last %} · {% endif %}{% endfor %}</span>{% endif %}</td>{% for v in lv %}<td class="num">{{ v|lvl }}</td>{% endfor %}<td class="num"><b>{{ r.score|r1 }}</b></td><td class="small">{{ r.note }}</td></tr>
 {% endfor %}
 </tbody></table></div>
-<p>Üç görüşün ortalaması <b>{{ it.mean }}</b> · dört görüşün ortalaması <b>{{ ((it.mean*3 + it.mine.score)/4)|round(1) }}</b> · geçme notu {{ '%g'|format(c.pass_mark) }}</p>
+<div class="grid" style="margin:10px 0">
+<div class="card kpi"><div class="l">Hakem öncesi jüri notu</div><div class="n">{{ it.mean }}</div><div class="small">{% if c.calc == 'v1' %}üç görüşün eşit ortalaması (v0.4 kuralı){% else %}fiziksel jüri × 0,50 + bağımsız jüriler × 0,25'er{% endif %}</div></div>
+<div class="card kpi" style="border-color:var(--clay)"><div class="l">Sizin kör görüşünüz</div><div class="n">{{ it.mine.score|r1 }}</div><div class="small">diğer puanları görmeden verildi</div></div>
+<div class="card kpi"><div class="l">Sınırlar</div><div class="n" style="font-size:1.1em">geçme {{ '%g'|format(c.pass_mark) }}</div><div class="small">final barajı {{ '%g'|format(c.final_min) }}{% if it.vize is not none %} · vize {{ it.vize }} (dönem notunda %{{ '%g'|format(c.vize_weight) }}){% endif %}</div></div>
+</div>
 {% if it.decision %}
 <p><b>Nihai not: {{ it.decision.final }}</b> · {{ it.decision.reason }}</p>
 {% else %}
 <form method="post" action="{{ url_for('moderation_submit', cid=c.id, eid=e.id) }}" onsubmit="return confirm('Nihai not kaydedilecek. Emin misiniz?')">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="decide">
-<div class="grid"><div class="field"><label for="fin{{ e.id }}">Nihai not</label><input id="fin{{ e.id }}" name="final" type="number" min="0" max="100" step="0.1" value="{{ ((it.mean*3 + it.mine.score)/4)|round(1) }}" required></div></div>
-<div class="field"><label for="re{{ e.id }}">Gerekçe <span class="help">zorunlu; tutanağa ve rapora geçer</span></label><textarea id="re{{ e.id }}" name="reason" maxlength="1200" required></textarea></div>
+<div class="grid"><div class="field"><label for="fin{{ e.id }}">Nihai not</label><input id="fin{{ e.id }}" name="final" type="number" min="0" max="100" step="0.1" required></div></div>
+<div class="field"><label for="re{{ e.id }}">Gerekçe <span class="help">zorunlu; tutanağa ve rapora geçer. Hakem öncesi jüri notu ve sizin görüşünüz ayrıca saklanır.</span></label><textarea id="re{{ e.id }}" name="reason" maxlength="1200" required></textarea></div>
 <button class="clay">Kararı kaydet</button>
 </form>
 {% endif %}

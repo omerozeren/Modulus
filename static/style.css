@@ -81,3 +81,70 @@ button.ghost.small,.btn.ghost.small{color:var(--ink)}
 .member summary{cursor:pointer;list-style-position:inside}
 .member .val{font-weight:600;color:var(--clay-ink);margin-left:6px}
 details.member:not([open]) summary{margin:0}
+.top nav select{width:auto;padding:4px 8px;font-size:14px;background:#22252C;color:#F4F2EC;border-color:#4A4E57}
+.crit details.rubric{grid-column:1/-1;margin:-2px 0 2px}.crit details.rubric summary{font-weight:400;font-size:13px;color:var(--muted)}
+.crit details.rubric ol{margin:6px 0 0;padding-left:0;list-style:none;font-size:13px}.crit details.rubric li{padding:2px 0}
+.crit details.rubric li b{display:inline-block;min-width:118px}
+.minimum{border-left:4px solid var(--clay);padding:10px 14px;background:#FBF8F2;border-radius:6px;margin:0 0 16px}
+
+/* v0.5: hatalı gönderimde sorunlu alan */
+.bad{outline:2px solid var(--clay);outline-offset:4px;border-radius:6px}
+/* Excel mantığında liste girişi (sheet.js) */
+.sheet{margin:8px 0 12px}
+.sheet-tools{gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.sheet-hint{flex:1 1 260px;color:var(--muted)}
+.sheet-box{max-height:520px;overflow:auto}
+.sheet-table{border-collapse:collapse;width:100%}
+.sheet-table th{position:sticky;top:0;background:#FBF8F2;z-index:1;text-align:left;font-size:13px;padding:6px 8px}
+.sheet-table td{padding:0;border-top:1px solid var(--line);vertical-align:middle}
+.sheet-table td.num{padding:0 8px;color:var(--muted);text-align:right;width:2.5em}
+.sheet-table input[type=text]{border:0;border-radius:0;padding:7px 8px;font-size:15px;min-width:120px;background:transparent}
+.sheet-table input[type=text]:focus{outline:2px solid var(--ink);outline-offset:-2px;background:#fff}
+.sheet-table input[readonly]{color:var(--muted)}
+.sheet-table td.err{background:var(--clay-bg);box-shadow:inset 0 0 0 2px var(--clay)}
+.sheet-table td.sheet-status{padding:4px 8px;font-size:13px;min-width:120px;max-width:280px}
+.sheet-status.ok{color:var(--ok)}.sheet-status.err{color:var(--clay-ink);font-weight:600}
+.sheet-status.warn{color:#8A5A00}.sheet-status.info{color:var(--muted)}
+.sheet-table tr.removed input{text-decoration:line-through;color:var(--muted)}
+.sheet-table td:last-child{padding:2px 6px;white-space:nowrap}
+.sheet-table button.small{min-height:32px;padding:0 10px}
+.sheet-map{background:#FBF8F2;border:1.5px dashed var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px}
+.sheet-sample{border-collapse:collapse;font-size:13px}
+.sheet-sample th,.sheet-sample td{padding:4px 8px;border-top:1px solid var(--line);text-align:left}
+.sheet-sample select{min-width:140px;padding:6px 8px;font-size:14px}
+.sheet-sample tr.hdr td{color:var(--muted);text-decoration:line-through}
+.sheet-sum{margin:6px 0 0;color:var(--muted)}
+.sheet-msg{margin:4px 0 0}.bad-msg{color:var(--clay-ink);font-weight:600}
+.select-search{margin:0 0 6px}
+.creds{border-color:var(--clay)}
+/* v0.5 puanlama ekranları: tek öğrenci, ölçüt × üye tablosu */
+.scoregrid{border-collapse:collapse;width:100%}
+.scoregrid th,.scoregrid td{padding:8px 10px;border-top:1px solid #EEEBE3;vertical-align:middle;text-align:left}
+.scoregrid thead th{background:#FBF8F2;font-size:14px;vertical-align:bottom}
+.scoregrid th.critname{min-width:170px;font-weight:600}
+.scoregrid th.critname details.rubric summary{font-weight:400;font-size:12px;color:var(--muted)}
+.scoregrid th.critname details.rubric ol{margin:6px 0 0;padding:0;list-style:none;font-size:13px;font-weight:400;max-width:420px}
+.scoregrid td.ro{font:600 18px "Space Grotesk",Inter,sans-serif;text-align:center}
+.scoregrid td.num,.scoregrid th.num{text-align:center}
+.scoregrid tr.total th,.scoregrid tr.total td{border-top:2px solid var(--ink);font-weight:700;font-size:17px}
+.scoregrid input[type=text]{min-width:160px;padding:8px 10px;font-size:15px}
+.scoregrid input.need{border-color:var(--clay);background:var(--clay-bg)}
+.levels.mini{grid-template-columns:repeat(5,38px);gap:4px}
+.levels.mini span{min-height:38px;font-size:15px}
+.levels[disabled] span{opacity:.7;cursor:default}
+.col-off{opacity:.35}
+.colbad{background:var(--clay-bg);box-shadow:inset 0 0 0 2px var(--clay)}
+.gcol label.st{display:inline-flex;gap:6px;align-items:center;font-weight:400;margin-top:4px;color:var(--ink)}
+.gcol label.st input{width:18px;height:18px}
+.savestate{display:inline-block;margin-top:2px;font-weight:400}
+.savestate.pending{color:#8A5A00}.savestate.ok{color:var(--ok)}.savestate.err{color:var(--clay-ink);font-weight:600}
+.studenthead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.stepbar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--paper);border-top:1.5px solid var(--line);padding:10px 0;margin-top:14px}
+.listbar{gap:6px;margin:0 0 10px;align-items:center}
+.chip.Taslak{background:#FFF3D6;color:#6B4E0A}
+details.members>summary{font-weight:600}
+.linklike{text-decoration:underline;color:var(--clay-ink);font-weight:400}
+.absent-row td{background:#FAF6EA}
+.vmiss{display:inline-flex;gap:6px;align-items:center;margin-top:4px}.vmiss input{width:18px;height:18px}
+.sr-default{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.counts{gap:8px;margin:0 0 10px}

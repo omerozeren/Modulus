@@ -2,8 +2,10 @@
 {% block body %}
 <div class="login card">
 <h1>Sistem yöneticisi hesabını oluşturun</h1>
-<p class="lead">Sistemi ilk kuran kişi sistem yöneticisi olur ve bütün yetkiler ondadır: stüdyo koordinatörlerini (I–VIII) tanımlar, hesapları yönetir, yedek alır, bütün stüdyoları ve MiAK program raporunu görür.</p>
+<p class="lead">Sistemi ilk kuran kişi sistem yöneticisi olur: genel koordinatörü ve stüdyo koordinatörlerini (I–VIII) tanımlar, hesapları kapatır ve parolaları sıfırlar, yedek alır.</p>
+<p class="small">Güvenlik için tek kullanımlık <b>kurulum kodu</b> gerekir. Kod, sunucunun veri klasöründeki <code>{{ setup_file }}</code> dosyasındadır ve uygulama penceresinde (konsolda) yazılıdır. Kod kullanılınca silinir.</p>
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="field"><label for="code">Kurulum kodu</label><input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" required></div>
 <div class="field"><label for="name">Ad soyad</label><input id="name" name="name" type="text" required></div>
 <div class="field"><label for="username">Kullanıcı adı</label><input id="username" name="username" type="text" autocapitalize="none" required></div>
 <div class="field"><label for="password">Parola <span class="help">en az 12 karakter</span></label><input id="password" name="password" type="password" minlength="12" autocomplete="new-password" required></div>

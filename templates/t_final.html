@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% block title %}Final · Stüdyo {{ c.studio }}{% endblock %}
+{% from "_score.html" import tnav, chip, listbar, crit_label, pills, studenthead, stepbar with context %}
+{% block body %}
+{{ tnav(c, nav, 'final') }}
+{% if crit.minimum %}<details class="minimum"><summary>Stüdyo {{ c.studio }} asgari yeterliliği</summary>{{ crit.minimum }}</details>{% endif %}
+{% if not item %}
+<h2>Final · kendi grubum <span class="small">· fiziksel jüri</span></h2>
+<p class="small">Yürütücü ekibin kendi grubu için fiziksel jüri değerlendirmesi. Ortak yürütücülerden biri ekip notunu girer. Konuk puanları Konuk jüri ekranından salt okunur gelir; burada yeniden girilmez. Fiziksel jüri notu = yürütücü ekip puanı ile puan veren konukların eşit ortalaması{% if c.calc != 'v1' %}; final notu bağımsız görüşlerle birlikte hesaplanır (fiziksel jüri %50, iki bağımsız görüş %25'er){% endif %}.</p>
+{{ listbar('final_page', c) }}
+<div class="tablebox"><table><thead><tr><th>No</th><th>Öğrenci</th><th>Durum</th><th class="num">Fiziksel jüri</th><th></th></tr></thead><tbody>
+{% for r in shown %}<tr><td>{{ r.number }}</td><td>{{ r.student_name or r.label }}</td><td>{{ chip(r.final_status) }}{% if r.waiting %} <span class="small">{{ r.waiting|length }} konuk kaydı bekliyor</span>{% endif %}</td>
+<td class="num">{{ r.score|r1 if r.locked_at else '–' }}</td><td><a class="btn ghost small" href="{{ url_for('final_page', cid=c.id, e=r.eid) }}">Aç</a></td></tr>
+{% else %}<tr><td colspan="5">{% if rows %}Aramaya uyan öğrenci yok.{% else %}Değerlendirmede öğrenci yok.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">Dönem devamsızı işaretli öğrenciler bu listede yoktur; Vize ekranından geri alınabilir.</p>
+{% else %}
+<section class="review{{ ' locked' if rv.locked_at }}" aria-label="Fiziksel jüri formu">
+{{ studenthead(item, pos, rows|length, remaining, true, 'Grup ' ~ grp.code) }}
+{% if reopened %}<div class="flash">Bu görüş düzeltme için yeniden açıldı ({{ reopened.opened_at }}). Gerekçe: {{ reopened.reason }}. Önceki not: {{ reopened.old_score|r1 }}. Yeni değerlendirmeyi girip kilitleyin; eski değer kayıtta saklanır.</div>{% endif %}
+{% if rv.locked_at %}
+<div class="tablebox"><table class="scoregrid"><thead><tr><th>Ölçüt</th>{% for p in panel %}<th class="num">{{ 'Yürütücü' if p.guest_id == 0 else p.name }}</th>{% endfor %}</tr></thead><tbody>
+{% for i in range(crit.labels|length) %}<tr><th scope="row">{{ crit.labels[i] }}</th>{% for p in panel %}<td class="num ro">{{ p.levels[i] }}</td>{% endfor %}</tr>{% endfor %}
+<tr class="total"><th scope="row">Puan</th>{% for p in panel %}<td class="num">{{ p.score|r1 }}</td>{% endfor %}</tr></tbody></table></div>
+<div class="scorebar"><div><span class="small">Fiziksel jüri notu (kilitli) · {{ panel|length }} üye</span><div class="val">{{ rv.score|r1 }}</div></div></div>
+{% if rv.note %}<p class="small">Gerekçe: {{ rv.note }}</p>{% endif %}
+<div class="stepbar no-print"><div class="row">{% if prev %}<a class="btn ghost" href="{{ url_for('final_page', cid=c.id, e=prev.eid) }}">← Önceki öğrenci</a>{% endif %}<a class="btn ghost" href="{{ url_for('final_page', cid=c.id) }}">Öğrenci listesine dön</a></div>
+<div class="row"><a class="btn ghost" href="{{ url_for('guest_page', cid=c.id, e=item.eid) }}">Konuk jüri ekranı</a>{% if nxt %}<a class="btn clay" href="{{ url_for('final_page', cid=c.id, e=nxt.eid) }}">Sonraki öğrenci →</a>{% endif %}</div></div>
+{% else %}
+{% set locked = c.closed %}
+{% if waiting %}<div class="flash{{ ' bad' if 'guests' in bad }}">Konuk kaydı bekleniyor: <b>{{ waiting|map(attribute='name')|join(', ') }}</b>. Kilitlemeden önce <a href="{{ url_for('guest_page', cid=c.id, e=item.eid) }}">Konuk jüri ekranında</a> bu öğrenci için puanını girin ya da “Bu projeye katılmadı” seçin. Yürütücü taslağınız korunur.</div>{% endif %}
+<form method="post" action="{{ url_for('score_submit', cid=c.id, rid=rv.id) }}" id="sf" data-score data-kind="final" data-uid="{{ user.id }}" data-cid="{{ c.id }}" data-rid="{{ rv.id }}" data-draft-url="{{ url_for('draft_api', cid=c.id) }}" data-locked="{{ 1 if locked else 0 }}"
+ data-student="{{ item.student_name or item.label }}" data-number="{{ item.number }}" data-waiting="{{ waiting|map(attribute='name')|join(', ') }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="seen" value="{{ seen }}">
+<div class="tablebox"><table class="scoregrid">
+<thead><tr><th>Ölçüt</th><th class="gcol{{ ' colbad' if '' in bad or 'k' in bad }}">Yürütücü <span class="small">· ekip notu</span><br><span class="savestate small" data-state="" data-gid="0" data-ts="{{ own_ts }}">{{ 'Taslak (sizin)' if own_ts else 'Girilmedi' }}</span></th>
+{% for x in gcols %}<th class="num">Konuk · {{ x.name }}<br><a class="small" href="{{ url_for('guest_page', cid=c.id, e=item.eid) }}">düzelt</a></th>{% endfor %}</tr></thead>
+<tbody>
+{% for i in range(crit.labels|length) %}<tr>{{ crit_label(crit, i) }}<td class="{{ 'colbad' if 'k' in bad and (i|string) not in own.k }}">{{ pills(crit, i, '', own.k.get(i|string), locked) }}</td>
+{% for x in gcols %}<td class="num ro">{{ ent[x.id].levels[i] }}</td>{% endfor %}</tr>{% endfor %}
+<tr><th scope="row">Kısa gerekçe <span class="help">kritik ölçütte 0–1 ise zorunlu</span></th><td class="{{ 'colbad' if 'note' in bad }}" colspan="{{ 1 + gcols|length }}"><input type="text" name="note" maxlength="600" value="{{ own.note }}" data-member="" data-note aria-label="Gerekçe" {{ 'disabled' if locked }}></td></tr>
+<tr class="total"><th scope="row">Puan</th><td class="num" data-score="">–</td>{% for x in gcols %}<td class="num" data-fixed-score="{{ ent[x.id].score }}">{{ ent[x.id].score|r1 }}</td>{% endfor %}</tr>
+</tbody></table></div>
+{% if absent_cols %}<p class="small">Bu projeye katılmadı (ortalamaya girmez): {{ absent_cols|map(attribute='name')|join(', ') }}.</p>{% endif %}
+{% if not gcols %}<p class="small">Bu öğrenciye puan vermiş konuk yok; fiziksel jüri notu yürütücü ekip puanıdır.</p>{% endif %}
+<div class="scorebar"><div><span class="small">Fiziksel jüri notu · <span data-members>{{ 1 + gcols|length }}</span> üye (eşit ortalama){% if c.calc != 'v1' %} · nihai final notu değildir{% endif %}</span><div class="val" data-total>–</div></div></div>
+<p class="small savestate-all" aria-live="polite"></p>
+{% set extra %}<a class="btn ghost" href="{{ url_for('guest_page', cid=c.id, e=item.eid) }}">Konuk jüri ekranı</a>{% endset %}
+{{ stepbar(url_for('final_page', cid=c.id, e=prev.eid) if prev else '', url_for('final_page', cid=c.id), 'Onayla ve sonraki öğrenciye geç', locked, extra=extra) }}
+</form>
+{% endif %}
+</section>
+{% endif %}
+<script src="{{ url_for('static', filename='score.js') }}" defer></script>
+{% endblock %}
