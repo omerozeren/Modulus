@@ -393,7 +393,7 @@ class Coordinators(unittest.TestCase):
 
     def test_coordinator_manages_only_own_studio(self):
         m = self.m
-        other, _ = service.create_course(m.d, term="2027 Güz", studio="IV", crit=CRIT, pass_mark=50,
+        other, _ = service.create_course(m.d, term="2028 Bahar", studio="IV", crit=CRIT, pass_mark=50,
                                          diff_threshold=0, people=PEOPLE_IV, students=STUDENTS_IV, actor=m.admin,
                                          demo=True, seed=1)
         m.d.commit()

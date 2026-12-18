@@ -2,7 +2,7 @@
 rem MODULUS jüri sistemini başlatır. Çift tıklayın; pencereyi kapatınca sistem durur.
 chcp 65001 >nul
 cd /d "%~dp0"
-title MODULUS v0.6 - Pilot
+title MODULUS v0.7 - Pilot
 set PYTHONUTF8=1
 
 set "PY="
@@ -21,7 +21,7 @@ if not defined PY (
     exit /b 1
 )
 
-echo MODULUS v0.6 aciliyor...
+echo MODULUS v0.7 aciliyor...
 %PY% app.py --pilot --lan --open
 echo.
 echo MODULUS durdu.

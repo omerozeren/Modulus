@@ -2,9 +2,9 @@
 {% block body %}
 <div class="row" style="justify-content:space-between">
 <h1>MiAK yeterlilik raporu</h1>
-<div class="row no-print"><a class="btn ghost" href="{{ url_for('miak_csv', donem=term) }}">Excel için indir (CSV)</a><button class="ghost" onclick="window.print()">Yazdır</button></div>
+<div class="row no-print"><a class="btn clay" href="{{ url_for('visit',donem=term) }}">Ziyaret ve kanıtlar</a><a class="btn ghost" href="{{ url_for('miak_csv', donem=term) }}">Excel için indir (CSV)</a><button class="ghost" onclick="window.print()">Yazdır</button></div>
 </div>
-<p class="lead">MiAK-MAK Akreditasyon Koşulları (2025), madde 2.4: “Program, öğrencilerin bu ölçütleri sağlayıp sağlamadığını değerlendirir ve sonuçlarını belgeler.” Her stüdyo ölçütü bir ya da birkaç yeterliliğe eşlenir; notu kesinleşen projelerde ölçütün üç görüşteki ortalama düzeyi alınır. Düzeyi {{ miak.THRESHOLD }} (asgari yeterli) ve üstü olan öğrenci yeterliliği sağlamış sayılır.</p>
+<p class="lead">MiAK-MAK Lisans Akreditasyon Koşulları (2026) · 2.4. Her stüdyoda 1–5 temel yeterlilik seçilir. Ölçümde notu kesinleşen projelerde ölçütün üç görüşteki ortalama düzeyi alınır. Düzeyi {{ miak.THRESHOLD }} (asgari yeterli) ve üstü olan öğrenci yeterliliği sağlamış sayılır.</p>
 
 <div class="row no-print" style="margin-bottom:14px">
 <div class="tabs" style="margin:0"><a href="{{ url_for('miak_report') }}" class="{{ 'on' if not term }}">Tüm dönemler</a>{% for t in terms %}<a href="{{ url_for('miak_report', donem=t) }}" class="{{ 'on' if term == t }}">{{ t }}</a>{% endfor %}</div>
@@ -14,7 +14,7 @@
 {% from "_miak.html" import badge with context %}
 <section class="card">
 <h2>Akademik onay durumu</h2>
-<p>Yalnızca onaylanmış dönemler rapora ve matrise girer. Tüm dönemlerde matris her stüdyonun en son onaylı dönemini gösterir.</p>
+<p>Stüdyo sonuçlarında yalnızca onaylanmış dönemler kullanılır. Diğer mesleki dersler bölümün aktardığı kayıtlardır. Tüm dönemlerde matris her stüdyonun en son onaylı dönemini gösterir.</p>
 {% if selected %}<div class="tablebox"><table><thead><tr><th>Dönem</th><th>Stüdyo</th><th>Eşleme</th><th>Son işlem</th><th></th></tr></thead><tbody>
 {% for c in selected|reverse %}<tr><td>{{ c.term }}</td><td>Stüdyo {{ c.studio }}</td><td>{{ badge(c.action) }}</td>
 <td>{{ c.actor_name or '–' }}{% if c.at %}<br><span class="small">{{ c.at }} UTC</span>{% endif %}</td>
@@ -25,20 +25,27 @@
 {% if improvements %}<div class="tablebox"><table><thead><tr><th>Stüdyo ve dönem</th><th>Yeterlilik</th><th>2+ oranı</th><th>İyileştirme notu</th></tr></thead><tbody>
 {% for c,code,r,note in improvements %}<tr><td><a href="{{ url_for('course',cid=c.id) }}#miak">Stüdyo {{ c.studio }} · {{ c.term }}</a></td>
 <td>{{ miak.label(code) }}</td><td>{{ '–' if r.pct is none else '%' ~ r.pct }}</td>
-<td>{% if note %}{{ note.note }}<br><span class="small">{{ note.name }} · {{ note.at }} UTC</span>{% else %}<a href="{{ url_for('course',cid=c.id) }}#miak">Not ekle</a>{% endif %}</td></tr>{% endfor %}
+<td>{% if note %}{{ note.note }}<br>{{ note.owner }} {{ note.due }} {{ note.proof }}<br><span class="small">{{ note.name }} · {{ note.at }} UTC</span>{% else %}<a href="{{ url_for('course',cid=c.id) }}#miak">Not ekle</a>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% else %}<p class="small">Onaylı dönemlerde hedefin altına düşen yeterlilikler ve yazılan iyileştirme notları burada gösterilir.</p>{% endif %}</section>
 
 {% for area, area_name, items in miak.AREAS %}
 <h2 style="margin-top:22px">{{ area }} · {{ area_name }}</h2>
-<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Stüdyolar</th><th class="num">Öğrenci</th><th class="num">Ortalama düzey</th><th class="num">2+ oranı</th></tr></thead><tbody>
-{% for r in rows if r.area == area %}<tr {% if r.n == 0 %}style="opacity:.6"{% endif %}><td><b>{{ r.code }}</b> {{ r.name }}</td><td class="small">{{ r.level }}</td><td class="small">{{ r.studios|join(', ') or '–' }}</td>
-<td class="num">{{ r.n or '–' }}</td><td class="num">{{ '–' if r.mean is none else r.mean }}</td>
-<td class="num">{% if r.pct is none %}<span class="small">{{ 'Kesinleşmiş not yok' if r.studios else 'Onaylı eşleme yok' }}</span>{% else %}<span class="chip {{ 'Tamam' if r.ok else 'Hakemde' }}">%{{ r.pct }}</span>{% endif %}</td></tr>{% endfor %}
+<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Stüdyolar</th><th class="num">Proje</th><th class="num">Tekil öğrenci</th><th class="num">Ortalama düzey</th><th class="num">2+ oranı</th></tr></thead><tbody>
+{% for r in rows if r.area == area %}<tr {% if r.n == 0 %}style="opacity:.6"{% endif %}><td><a href="{{ url_for('visit',kod=r.code,donem=term) }}"><b>{{ r.code }}</b> {{ r.name }}</a></td><td class="small">{{ r.level }}</td><td class="small">{{ r.studios|join(', ') or '–' }}</td>
+<td class="num">{{ r.n or '–' }}</td><td class="num">{{ r.unique or '–' }}</td><td class="num">{{ '–' if r.mean is none else r.mean }}</td>
+<td class="num">{% if r.pct is none %}<span class="small">{{ 'Kesinleşmiş not yok' if r.studios else 'Onaylı stüdyo eşlemesi yok' }}</span>{% else %}<span class="chip {{ 'Tamam' if r.ok else 'Hakemde' }}">%{{ r.pct }}</span>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% endfor %}
 <p class="small" style="margin-top:10px">Tarih/kuram, teknoloji ve meslek ortamı yeterliliklerinin çoğu kuramsal derslerde kazandırılır; stüdyolarda ölçülmeyenler için kanıt o derslerin dosyalarından gelir. Kodlar MODULUS'a aittir, adlar ve düzeyler MiAK belgesindendir.</p>
 
-<h2 style="margin-top:28px">Ders–yeterlilik matrisi <span class="small">· MiAK EK 2, stüdyo dersleri</span></h2>
+<section class="card" id="dersler"><h2>Diğer mesleki dersler</h2>
+<p class="small">Stüdyo dışındaki dersler matrise katkı sağlar. Başarı oranları yalnızca onaylı stüdyo projelerinden hesaplanır. Bir öğrenci her dönemde yalnızca bir proje alabilir. Tüm dönemler seçildiğinde farklı dönemlerdeki projeleri ayrı sayılır.</p>
+{% if is_sys %}<details class="no-print"><summary>Excel veya CSV ile ders ekle</summary>
+<p><a href="{{ url_for('curriculum_template') }}">Excel şablonunu indir</a> · Örnek satırı değiştirin. Tür alanına Zorunlu veya Seçmeli yazın. 1–5 kodu virgülle ayırın. Aynı dönem ve ders kodu yeniden yüklenirse o satır güncellenir.</p>
+<form class="row" method="post" action="{{ url_for('curriculum_upload') }}" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}"><input required type="file" name="file" accept=".csv,.xlsx"><button>Dersleri aktar</button></form></details>{% endif %}
+{% if external %}<div class="tablebox"><table><thead><tr><th>Dönem</th><th>Ders</th><th>Tür</th><th>Yeterlilik</th><th>Katkı / kanıt</th><th></th></tr></thead><tbody>
+{% for r in external %}<tr><td>{{ r.term }}</td><td>{{ r.code }} · {{ r.title }}</td><td>{{ r.kind }}</td><td>{{ r.outcomes }}</td><td>{{ r.contribution }}</td><td>{% if is_sys %}<form method="post" action="{{ url_for('curriculum_upload') }}" onsubmit="return confirm('Ders matristen kaldırılsın mı?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="term" value="{{ r.term }}"><input type="hidden" name="code" value="{{ r.code }}"><button class="ghost small" name="act" value="delete">Kaldır</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</section>
+<h2 style="margin-top:28px">Ders–yeterlilik matrisi <span class="small">· MiAK EK 2, bölüm matrisi</span></h2>
 {% if mrows %}<div class="tablebox"><table><thead><tr><th>Ders</th>{% for c in used %}<th class="num" title="{{ miak.label(c) }}">{{ c }}</th>{% endfor %}</tr></thead><tbody>
 {% for name, codes in mrows %}<tr><td>{{ name }}</td>{% for c in used %}<td class="num">{{ '●' if c in codes }}</td>{% endfor %}</tr>{% endfor %}
 </tbody></table></div>

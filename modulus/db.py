@@ -106,6 +106,20 @@ create table if not exists files(
   uploaded_by integer references users(id),
   uploaded_at text not null default current_timestamp
 );
+create table if not exists miak_choices(
+  group_id integer not null references groups(id) on delete cascade,
+  exam text not null, slot text not null,
+  enrollment_id integer not null references enrollments(id) on delete cascade,
+  reason text not null, primary key(group_id, exam, slot)
+);
+create table if not exists miak_dossier(
+  course_id integer primary key references courses(id) on delete cascade,
+  fields text not null
+);
+create table if not exists miak_curriculum(
+  term text not null, code text not null, title text not null, kind text not null,
+  outcomes text not null, contribution text not null, primary key(term,code)
+);
 create table if not exists meta(key text primary key, value text);
 -- Konuk jüri: grubun yürütücüsü davet eder; fiziksel jürinin üyesidir. Hesabı yoktur, notunu yürütücü girer.
 create table if not exists jury_guests(
@@ -227,6 +241,9 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 MIGRATIONS = {
+    "files": {"exam": "text not null default 'final'", "evidence_code": "text not null default ''"},
+    "improvement_notes": {"owner": "text not null default ''", "due": "text not null default ''",
+                          "proof": "text not null default ''"},
     "enrollments": {"project_url": "text not null default ''", "vize1": "real", "vize2": "real"},
     "groups": {"unit": "text not null default ''"},
     # Hesap türü: 'yurutucu' ya da 'hakem'. Koordinatörlük studio_coordinators, genel koordinatörlük meta tablosundan.
@@ -244,7 +261,44 @@ MIGRATIONS["enrollments"]["manual_reason"] = "text not null default ''"
 MIGRATIONS["enrollments"]["vize1_absent"] = "integer not null default 0"
 MIGRATIONS["enrollments"]["vize2_absent"] = "integer not null default 0"
 
-INDEXES = """
+# Serbest yazılan dönem adında boşluk, tire, eğik çizgi ve büyük harf farklarını yok say.
+# Aynı SQL ifadesi kayıt öncesi kontrolde ve SQLite kısıtlarında kullanılır.
+def term_key_sql(column):
+    expr = f"lower({column})"
+    for old, new in (("Ü", "ü"), ("İ", "i"), (" ", ""), ("–", "-"), ("—", "-"), ("/", "-")):
+        expr = f"replace({expr}, '{old}', '{new}')"
+    return expr
+
+
+INDEXES = f"""
+create index if not exists ix_enr_student on enrollments(student_id);
+create index if not exists ix_student_number_nocase on students(number collate nocase);
+create view if not exists term_projects as
+  select e.id as enrollment_id, e.course_id, s.number collate nocase as number,
+         c.term, {term_key_sql("c.term")} as term_key, c.studio
+    from enrollments e join courses c on c.id=e.course_id join students s on s.id=e.student_id;
+
+create trigger if not exists one_project_insert before insert on enrollments
+when exists(select 1 from term_projects
+            where number=(select number from students where id=new.student_id)
+              and term_key=(select {term_key_sql("term")} from courses where id=new.course_id))
+begin
+  select raise(abort, 'Öğrenci aynı dönemde yalnızca bir proje alabilir.');
+end;
+create trigger if not exists one_project_move before update of student_id, course_id on enrollments
+when exists(select 1 from term_projects
+            where enrollment_id<>old.id and number=(select number from students where id=new.student_id)
+              and term_key=(select {term_key_sql("term")} from courses where id=new.course_id))
+begin
+  select raise(abort, 'Öğrenci aynı dönemde yalnızca bir proje alabilir.');
+end;
+create trigger if not exists one_project_term after update of term on courses
+when exists(select 1 from term_projects a join term_projects b
+            on a.number=b.number and a.term_key=b.term_key
+            where a.course_id=new.id and b.course_id<>new.id)
+begin
+  select raise(abort, 'Dönem değişikliği aynı öğrenciye ikinci proje oluşturuyor.');
+end;
 create unique index if not exists ux_users_email on users(lower(email)) where email<>'';
 create unique index if not exists ux_users_staff on users(staff_no) where staff_no<>'';
 """

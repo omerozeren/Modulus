@@ -37,7 +37,7 @@
 <p class="small"><b>Sistemde hesabı olan hocayı ad hücresine yazmaya başlayıp listeden seçin.</b> E-posta sütununa e-postası ya da kullanıcı adı gelir. Yeni hesap yalnızca listede olmayan kişi için açılır. Benzer ad uyarısı alırsanız aynı kişi için kayıtlı kullanıcı adını, farklı bir kişi için yeni kişinin kurumsal e-postasını yazın.</p>
 {{ sheet("teachers_group", drafts.people, field="people_rows", check_url="", atomic=True, id="peoplesheet", min_rows=3, people=people) }}
 <h2>Öğrenciler <span class="help">isteğe bağlı</span></h2>
-<p class="small">OBS listesinden “Öğrenci numarası”, “Ad soyad” ve “Grup” hücrelerini yapıştırın; numaralardaki baştaki sıfırlar korunur. Listeyi şimdi boş bırakabilirsiniz: her yürütücü kendi grubunun öğrencilerini Vize ekranındaki tabloya yapıştırarak ekler.</p>
+<p class="small"><b>Bir öğrenci aynı dönemde yalnızca bir stüdyoya kaydolabilir.</b> OBS listesinden “Öğrenci numarası”, “Ad soyad” ve “Grup” hücrelerini yapıştırın; numaralardaki baştaki sıfırlar korunur. Listeyi şimdi boş bırakabilirsiniz: her yürütücü kendi grubunun öğrencilerini Vize ekranındaki tabloya yapıştırarak ekler.</p>
 {{ sheet("students_group", drafts.students, field="students_rows", check_url="", atomic=True, groups_from="#peoplesheet", min_rows=5) }}
 </div>
 <label class="row" style="margin-bottom:16px"><input type="checkbox" required style="width:22px;height:22px"> Listeleri kontrol ettim. Öğrenci ve yürütücü eklemeleri sonradan da yapılabilir.</label>

@@ -160,3 +160,10 @@ details.members>summary{font-weight:600}
 .vmiss{display:inline-flex;gap:6px;align-items:center;margin-top:4px}.vmiss input{width:18px;height:18px}
 .sr-default{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .counts{gap:8px;margin:0 0 10px}
+
+.sample-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:12px}
+.sample-grid .review{min-width:0;overflow-wrap:anywhere;margin:10px 0}
+.sample-grid form>*{margin:4px 0;max-width:100%}
+.sample-exam{border-top:1px solid #dedcd7;padding:.85rem 0;scroll-margin-top:80px}
+.sample-exam summary{cursor:pointer}
+.sample-exam[open]>summary{color:var(--clay-ink)}

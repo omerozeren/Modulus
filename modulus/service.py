@@ -12,7 +12,7 @@ from statistics import mean
 from werkzeug.security import generate_password_hash
 
 from . import rules
-from .db import criteria, log, unit_key
+from .db import criteria, log, term_key_sql, unit_key
 
 HASH = "pbkdf2:sha256:600000"
 
@@ -282,6 +282,21 @@ def ensure_teacher(d: sqlite3.Connection, name: str, demo: bool) -> tuple[int, s
     return resolve_teacher(d, name, demo)
 
 
+def term_projects(d, term, number=None):
+    """Dönem içinde kayıtlı öğrenci numaraları. Excel aktarımında tek sorgu kullanılır."""
+    sql = "select number,term,studio,course_id from term_projects where term_key=" + term_key_sql("?")
+    params = [term]
+    if number is not None:
+        sql += " and number=?"
+        params.append(number)
+    return {r["number"].casefold(): r for r in d.execute(sql, params)}
+
+
+def project_error(number, previous):
+    return (f"{number} numaralı öğrenci {previous['term']} döneminde Stüdyo {previous['studio']} "
+            "için kayıtlı. Aynı dönemde yalnızca bir proje alabilir.")
+
+
 def create_course(d: sqlite3.Connection, *, term: str, studio: str, crit: dict, pass_mark: float,
                   diff_threshold: float, people: str, students: str, actor: int,
                   submission_url: str = '', vize_weight: float = 40, final_min: float = 35,
@@ -292,7 +307,7 @@ def create_course(d: sqlite3.Connection, *, term: str, studio: str, crit: dict, 
 
     Kurulum bağımsız jüri atamasından ayrıdır: dış değerlendirici bulunmasa da stüdyo kurulur. distribute_now ise
     uygun yürütücülerle hemen dağıtım denenir; eksik kalan görevler koordinatöre gösterilir."""
-    term = term.strip()[:60]
+    term = " ".join(term.split())[:60]
     if not term:
         raise ValueError("Dönemi yazın.")
     if not 0 < pass_mark < 100:
@@ -333,8 +348,15 @@ def create_course(d: sqlite3.Connection, *, term: str, studio: str, crit: dict, 
                   for r in student_rows]
     else:
         roster = rules.parse_students(students, {g for g, _ in plan})
+    if not d.in_transaction:
+        d.execute("begin immediate")
     if d.execute("select 1 from courses where term=? and studio=?", (term, studio)).fetchone():
         raise ValueError(f"{term} için Stüdyo {studio} zaten var.")
+    if roster:
+        prior = term_projects(d, term)
+        for no, *_ in roster:
+            if no.casefold() in prior:
+                raise ValueError(project_error(no, prior[no.casefold()]))
     d.execute("insert into courses(term,studio,criteria,pass_mark,diff_threshold,submission_url,vize_weight,final_min,calc) "
               "values(?,?,?,?,?,?,?,?,?)",
               (term, studio, json.dumps(crit, ensure_ascii=False), pass_mark, diff_threshold,
@@ -614,9 +636,14 @@ def add_student(d: sqlite3.Connection, course: sqlite3.Row, number: str, name: s
     rows = rules.parse_students(f"{number};{name};{group_code}" + (f";{link}" if link else ""),
                                 {group_code.strip()})
     no, name, _, link = rows[0]
+    if not d.in_transaction:
+        d.execute("begin immediate")
+    previous = term_projects(d, course["term"], no).get(no.casefold())
+    if previous:
+        if previous["course_id"] == course["id"]:
+            raise ValueError(f"{no} bu stüdyoda zaten kayıtlı.")
+        raise ValueError(project_error(no, previous))
     sid = _student_id(d, no, name)
-    if d.execute("select 1 from enrollments where course_id=? and student_id=?", (course["id"], sid)).fetchone():
-        raise ValueError(f"{no} bu stüdyoda zaten kayıtlı.")
     k = d.execute("select count(*) from enrollments where course_id=?", (course["id"],)).fetchone()[0] + 1
     d.execute("insert into enrollments(course_id,student_id,group_id,label,project_url) values(?,?,?,?,?)",
               (course["id"], sid, gid_row["id"], f"Öğrenci {k}", link))
@@ -741,7 +768,9 @@ def passes(item: dict, pass_mark: float) -> bool:
 
 
 def miak_selection(d: sqlite3.Connection, course: sqlite3.Row, results: list[dict] | None = None) -> dict:
-    """Her birim için en çok üç MiAK örnek projesi seçer: Yüksek, Orta, Sınırda geçer.
+    """v0.6 deneme verisi için eski seçim. Güncel raporlar evidence.inspect kullanır.
+
+    Her birim için en çok üç MiAK örnek projesi seçer: Yüksek, Orta, Sınırda geçer.
 
     Seçim geçen projeler arasından yapılır (dönem notu varsa ona ve final barajına, yoksa final notuna göre):
       * Yüksek: en yüksek not,

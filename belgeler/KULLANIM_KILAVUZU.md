@@ -1,4 +1,4 @@
-# MODULUS v0.6 · Kısa kullanım kılavuzu
+# MODULUS v0.7 · Kısa kullanım kılavuzu
 
 Hocalar ve koordinatörler için. Sistem yöneticisinin işleri ayrı kılavuzdadır (YONETICI_KILAVUZU.md).
 
@@ -90,10 +90,32 @@ Stüdyo sayfasındaki sekmeler ayrı çalışma alanlarıdır: **Vize · Konuk j
 7. **Dönemi kapat:** Eksik vize, kilitlenmemiş görüş, atanmamış bağımsız jüri ya da bekleyen hakem kararı varsa dönem kapanmaz; bütün eksikler tek listede gösterilir (devamsızlar hariç).
 8. **MiAK eşlemesini** dönem başında kontrol edip onaya gönderin. Yeterlilik tablosunda hedef altında kalan yeterlilikler için iyileştirme notu yazabilirsiniz. Aynı stüdyonun bir sonraki döneminde bu not gösterilir.
 
+## Dönem başına tek proje
+
+Öğrenci numarası aynı dönemde yalnızca bir stüdyoda kayıtlı olabilir. Bu kontrol stüdyo kuruluşunda, öğrenci eklerken ve liste aktarırken yapılır. Vize ve final aynı projenin değerlendirme aşamalarıdır. Devamsızlık veya stüdyonun kapatılması ikinci kayıt hakkı vermez. Yanlış kayıt varsa önce kayıtlı olduğu stüdyoda kontrol edin. Eski dönemlerdeki çakışmalar Genel bakış ekranında listelenir. Kayıtlar kendiliğinden silinmez.
+
+## Vize ve final kanıtları
+
+1. **Vize → Vize örneklerini yükle** veya **Dosyalar ve MiAK** bölümünü açın. İlgili şubede **1. Vize**, **2. Vize** veya **Final** satırını seçin. Ortak yürütülen şubelerin örnekleri ayrı tutulur.
+2. **İyi** en yüksek puanı, **Orta** geçenlerin ortancasını, **Sınırda geçer** stüdyonun geçme puanına ulaşan en düşük puanı gösterir. Her sınav kendi puanlarıyla sıralanır. Dönem ortalaması ve final barajı bu seçimi etkilemez. Puanlar eşitse kayıt sırası kullanılır. Tek çalışma birden fazla düzeye karşılık gelebilir. Geçen yoksa orta örnek tüm katılımcılardan seçilir ve sınırda geçen alanı eksik kalır.
+3. Dersin geçme puanı her sınav için öneri sınırı olarak kullanılır. Dönem devamsızları, ilgili vizeye katılmayanlar ve kesinleşmemiş finaller otomatik seçilmez. **Öğrenci seç** veya **Seçimi değiştir** ile gerekçe yazarak öğretim elemanı seçimi yapabilirsiniz. Not gelmeden seçilen çalışma not girilene kadar beklemede görünür. Geçme puanı altındaki bir çalışma sınırda geçen olarak kaydedilemez. **Otomatik seçime dön** ile önerileri yeniden kullanabilirsiniz.
+4. PDF, görsel veya diğer desteklenen dosyaları seçip **Yükle** düğmesine basın. İsterseniz ilgili yeterliliği ve pafta ya da sayfa bilgisini girin. Aynı öğrenci farklı sınavlarda farklı dosya kullanır. Aynı sınavda iki düzeye denk gelen öğrencinin dosyasını bir kez yüklemek yeterlidir. Başka bir sistemden veya teslim bağlantısından dosya indirilmez.
+5. Notlar değişince otomatik öneriler yenilenir. Eski dosyalar ilgili öğrencide saklanır. Seçki dışında kalanları şubenin altındaki listeden bulabilirsiniz. v0.6 örnek dosyaları final olarak kabul edilir. Güncel seçkiye girmeyenler MiAK ZIP dosyasına eklenmez. Yedek indirerek tüm kayıtları koruyun.
+
+## MiAK raporları ve ziyaret
+
+- **Kanıt kontrolü** onay, sınav örnekleri, dosyaların diskte bulunması, kaynaklar, süreç ve ders bilgilerini kontrol eder. Orta düzey örnekler isteğe bağlıdır. Vize ağırlığı sıfırsa ve vize notu yoksa o sınavın dosyası beklenmez. Kontrol listesi akademik yeterlilik kararı vermez.
+- **Ders dosyası · EK 3** bölümünde stüdyo koordinatörü veya yönetici eksik bilgileri doldurur. Şablonun amaç ve çıktıları başlangıç önerisidir. PDF'de ders bilgileri, ölçütler, örnekler, kaynaklar, şube oranları ve eksikler bulunur. Uygulama öğrenci paftalarının içeriğini PDF’ye dönüştürmez. Asıl dosyalar ZIP içinde saklanır.
+- **MiAK arşivi** içinde `MiAK_sinav_kanitlari.csv` her sınavın seçimini, pafta bilgisini ve dosya yolunu verir. `MiAK_ornek_projeler.csv` final örneklerini listeler. Vize dosyaları `vize1` ve `vize2` altında, final örnekleri `Birim_` ile başlayan şube klasörlerinde, kaynak ve süreç dosyaları `Belgeler` altında bulunur. ZIP öğrenci bilgisi içerir. Dışarı açmadan önce içeriği ve paylaşım izinlerini kontrol edin.
+- **MiAK raporu → Ziyaret ve kanıtlar** bölümünde yönetici ve genel koordinatör dönem ve yeterliliğe göre onaylı stüdyoları süzer. Jüri açıklamaları ile işaretlenmiş dosyaları görüntüleyebilir. Etiketsiz çalışmalar genel örneklerdir. Ziyaret sırasında yetkili kullanıcı ekranı gösterir. Dışarıya otomatik erişim verilmez.
+- **Öğrenci geçmişi** ekranındaki karne onaylı stüdyolarda kesinleşen proje ölçümlerini gösterir. Bir öğrenci aynı dönemde yalnızca bir proje alabilir. Dönemler birlikte raporlanırken öğrencinin her dönemdeki projesi ayrı sayılır. Oranlar proje sayısıyla hesaplanır. Tekil öğrenci sayısı ayrıca gösterilir.
+- **İyileştirme notu** alanına sorumlu, hedef tarih, sonuç veya uygulama kanıtı ekleyin. Aynı stüdyonun bir sonraki döneminde önceki onaylı dönemle 2+ oranları karşılaştırılır. Öğrenci grubu veya ölçüt değiştiğinde farkı yorumlarken bunu dikkate alın.
+- **Diğer mesleki dersler** bölümünde yönetici Excel şablonunu indirir. Örnek satırı kendi dersleriyle değiştirip yükler. Aynı dönem ve ders kodu güncellenir. Aktarılan zorunlu ve seçmeli derslerin katkıları matriste yer alır. Bu kayıtlar stüdyo onayı veya öğrenci başarı yüzdesi üretmez.
+
 ## MiAK eşlemesi ve akademik karar
 
 1. **Stüdyo koordinatörü** olarak stüdyoyu açın. Üstteki **MiAK eşlemesi** bağlantısını seçin. Şablon ölçütleriyle kurulan dönemde sistem öneri getirir. Özel ölçüt kullandıysanız ilişkileri kontrol edin.
-2. **Eşlemeyi düzenle ve onaya gönder** bölümünde ölçüt adını açın. Her ölçüte en az bir yeterlilik seçin. Aynı yeterlilik birden fazla ölçüte bağlanabilir. MODULUS bir dönem için en fazla beş farklı yeterlilikle başvuru alır. Eksik eşlemeyi **Taslağı kaydet** ile saklayabilirsiniz.
+2. **Eşlemeyi düzenle ve onaya gönder** bölümünde ölçüt adını açın. Stüdyoda ölçülen 1–5 temel yeterliliği seçin. Bazı ölçütler yalnızca jüri puanına katılacaksa ilgili kutuyu işaretleyin. Aynı yeterlilik birden fazla ölçüte bağlanabilir. MODULUS bir dönem için en fazla beş farklı yeterlilikle başvuru alır. Eksik eşlemeyi **Taslağı kaydet** ile saklayabilirsiniz.
 3. İsterseniz akademik açıklama ekleyin. **Onaya gönder** ile o anda görünen seçimler kaydedilir. İnceleme sırasında ölçütler ve eşleme kilitlenir. Karar verilmeden önce **Başvuruyu geri çek** ile tekrar düzenleyebilirsiniz.
 4. **Genel koordinatör** veya **MiAK komisyonu** girişiyle **MiAK onayları → İncele** sayfasını açın. Karar gerekçesini veya kurul karar numarasını yazın. **Düzeltme iste** ile öneriyi açıklamanızla birlikte geri gönderebilirsiniz. Koordinatör düzenledikten sonra yeniden başvurur.
 5. **Onayla ve kilitle** işlemi o dönemin ölçütlerini ve eşlemesini kalıcı olarak kilitler. Başvuruyu gönderen kişi kendi başvurusunu onaylayamaz. Yeni dönem kendi taslağıyla başlar.

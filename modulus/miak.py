@@ -1,11 +1,11 @@
-"""MiAK-MAK Akreditasyon Koşulları (2025), madde 2.4: mezunun kazanması gereken bilgi, beceri ve yetkinlikler.
+"""MiAK-MAK Lisans Akreditasyon Koşulları (2026), madde 2.4: mezunun kazanması gereken bilgi, beceri ve yetkinlikler.
 
 Adlar ve düzeyler (Anlama / Beceri) MiAK belgesinden alınmıştır. Kodlar (I.1, IV.7 …) MiAK'a değil MODULUS'a
 aittir; yalnızca kısa gösterim içindir.
 
 Rapor mantığı (madde 2.4: "Program, öğrencilerin bu ölçütleri sağlayıp sağlamadığını değerlendirir ve
 sonuçlarını belgeler."):
-  * Her stüdyo ölçütü bir ya da birkaç MiAK yeterliliğine eşlenir. MiAK her ders için en az 1, en çok 5
+  * Seçilen stüdyo ölçütleri bir ya da birkaç MiAK yeterliliğine eşlenir. MiAK her ders için en az 1, en çok 5
     yeterlilik işaretlenmesini bekler.
   * Notu kesinleşen her projede, ölçütün üç görüşteki düzeylerinin ortalaması alınır.
   * Öğrencinin yeterlilik düzeyi = o yeterliliğe eşlenen ölçütlerin ortalaması.
@@ -99,11 +99,11 @@ def check_submission(crit):
     if warning:
         raise ValueError(warning)
     missing = [lab for lab, codes in zip(crit["labels"], crit["miak"]) if not codes]
-    if missing:
-        raise ValueError("Onaya göndermeden önce şu ölçütleri eşleyin: " + ", ".join(missing))
+    if missing and not crit.get("miak_partial"):
+        raise ValueError("Eşlenmeyen ölçütleri kontrol edip kapsam dışında bırakmayı onaylayın.")
 
 
-def change(d, course, user, mode, action, version, *, mapping=None, reason=""):
+def change(d, course, user, mode, action, version, *, mapping=None, reason="", partial=False):
     """Yetkisi kontrol edilmiş bir isteği yazma kilidi altında tek işlemde uygula."""
     last = current(d, course["id"])
     check_revision(last, version)
@@ -115,6 +115,10 @@ def change(d, course, user, mode, action, version, *, mapping=None, reason=""):
         require_draft(last)
         crit = db.criteria(course)
         crit["miak"] = validate_mapping(mapping, len(crit["labels"]))
+        if partial:
+            crit["miak_partial"] = True
+        else:
+            crit.pop("miak_partial", None)
         if action == "submit":
             check_submission(crit)
         criteria = json.dumps(crit, ensure_ascii=False)
@@ -216,6 +220,7 @@ def course_report(crit: dict, results: list[dict], benchmark: float = DEFAULT_BE
 def program_report(courses: list[tuple], benchmark: float = DEFAULT_BENCHMARK) -> list[dict]:
     """courses: [(course_row, crit, results), ...]. Her MiAK yeterliliği için bir satır (eşlenmemişler de)."""
     pooled: dict[str, list[float]] = {c: [] for c in OUTCOMES}
+    students = {code: set() for code in OUTCOMES}
     where: dict[str, list[str]] = {c: [] for c in OUTCOMES}
     for course, crit, results in courses:
         for c in course_codes(crit):
@@ -225,7 +230,10 @@ def program_report(courses: list[tuple], benchmark: float = DEFAULT_BENCHMARK) -
         for it in results:
             for c, v in student_outcomes(crit, it).items():
                 pooled[c].append(v)
-    return [{**OUTCOMES[c], "studios": where[c], **_summarize(pooled[c], benchmark)} for c in OUTCOMES]
+                sid = it.get("e")
+                if sid is not None and "student_id" in sid.keys():
+                    students[c].add(sid["student_id"])
+    return [{**OUTCOMES[c], "studios": where[c], "unique": len(students[c]), **_summarize(pooled[c], benchmark)} for c in OUTCOMES]
 
 
 def matrix(courses: list[tuple]) -> tuple[list[str], list[tuple[str, set[str]]]]:

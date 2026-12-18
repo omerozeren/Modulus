@@ -1,3 +1,12 @@
+# MODULUS v0.7 · MiAK pilotu
+
+- Öğrenci numarasıyla aynı dönemde ikinci proje kaydı engellenir. Eski çakışmalar Genel bakış sayfasında gösterilir.
+- 1. vize, 2. vize ve final için her şubede ayrı iyi, orta ve sınırda geçer örnekleri, gerekçeli öğretim elemanı seçimi ve sınav bazlı dosyalar eklendi.
+- EK 3 ders dosyası PDF’si, eksik kanıt listesi, dosya dizini, kaynak ve süreç klasörleri eklendi.
+- Öğrenci yeterlilik karnesi, tekil öğrenci sayısı, öğretim elemanı oranları ve ziyaret ekranı eklendi.
+- Stüdyonun 1–5 temel yeterliliği dışındaki ölçütler onay kutusuyla yalnızca jüri puanlamasında kullanılabilir. Önceki kararlar korunur.
+- Diğer mesleki dersler Excel veya CSV ile aktarılabilir. İyileştirmeler sorumlu, tarih, kanıt ve sonraki dönem oranlarıyla izlenebilir.
+
 # MODULUS v0.6 · Pilot sürümü
 
 ## MiAK akademik onayı

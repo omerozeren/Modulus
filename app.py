@@ -82,7 +82,7 @@ def main():
         print("İlk giriş yalnızca bu bilgisayardan yapılabilir. Parolayı değiştirin.")
         print("Aynı ağdan erişim için ardından MODULUS'u yeniden başlatın.")
     url = f"http://127.0.0.1:{port}"
-    print(f"\nMODULUS v0.6 çalışıyor: {url}")
+    print(f"\nMODULUS v0.7 çalışıyor: {url}")
     print(f"Veriler: {data}")
     if a.lan and host == "0.0.0.0":
         for ip in local_ips():

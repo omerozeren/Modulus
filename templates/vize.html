@@ -11,7 +11,7 @@
 {% if marks.get(key) %}<br><span class="small" style="color:var(--clay-ink)">{{ marks[key] }}</span>{% endif %}{% endmacro %}
 {% block body %}
 {{ tnav(c, nav, 'vize') }}
-<h2>Vize notları</h2>
+<div class="row"><h2>Vize notları</h2><a class="btn ghost small" href="{{ url_for('files_page',cid=c.id) }}#miak">Vize örneklerini yükle</a></div>
 <p class="small">İki vize jürisinin notlarını grubunuz için siz girersiniz. Vize, iki notun ortalamasıdır{% if c.calc != 'v1' %} (tek ondalık, yarım yukarı){% endif %}; biri eksikse vize “Not bekleniyor” görünür, tek not ortalama yerine kullanılmaz. “Vizeye katılmadı” yalnızca o sınavın katılımını kaydeder, 0 puan üretmez ve dönem devamsızlığı sayılmaz. Yalnızca değiştirdiğiniz alanlar kaydedilir: aynı grubun başka bir yürütücüsü siz ekranı açtıktan sonra bir alanı değiştirdiyse onun kaydı ezilmez.</p>
 {% set n_abs = mine|selectattr('e.absent')|list|length %}
 <p class="row counts" id="devam"><span class="chip Tamam">Değerlendirmede {{ mine|length - n_abs }}</span><span class="chip Devamsız">Dönem devamsızı {{ n_abs }}</span></p>
@@ -29,7 +29,7 @@
 {% if not c.closed %}
 <h2 id="liste" style="margin-top:32px">Grubumun öğrenci listesi</h2>
 <p class="small"><b>1.</b> OBS'den indirdiğiniz Excel listesini açın. <b>2.</b> Öğrenci numarası ve ad soyad hücrelerini seçip kopyalayın (başlık satırı ya da ayrı “Ad”, “Soyad” sütunları da olabilir). <b>3.</b> Aşağıdaki tabloya tıklayıp yapıştırın ya da Excel dosyasını yükleyin. <b>4.</b> Kırmızı hücreleri düzeltip kaydedin. Öğrenciler grubunuza kendiliğinden atanır.</p>
-<p class="small">Numara kimliktir: kayıtlı öğrencinin numarası değiştirilemez, adı boşsa tamamlanır, farklı yazılmışsa kayıtlı ad korunur. Başka bir grupta kayıtlı öğrenci eklenmez (stüdyo koordinatörüne başvurun). Hatalı bir satır diğerlerinin kaydını engellemez; kaydedilemeyen satırlar tabloda kalır. Vize, kilitli görüş ya da dosyası olan öğrenci silinemez; değerlendirmeye girmeyecekse yukarıdaki tablodan “Dönem devamsızı işaretle”yi kullanın.</p>
+<p class="small">Numara kimliktir: kayıtlı öğrencinin numarası değiştirilemez, adı boşsa tamamlanır, farklı yazılmışsa kayıtlı ad korunur. Aynı dönemde başka bir gruba veya stüdyoya kayıtlı öğrenci eklenmez. Yanlış kayıt için koordinatöre başvurun. Hatalı bir satır diğerlerinin kaydını engellemez; kaydedilemeyen satırlar tabloda kalır. Vize, kilitli görüş ya da dosyası olan öğrenci silinemez; değerlendirmeye girmeyecekse yukarıdaki tablodan “Dönem devamsızı işaretle”yi kullanın.</p>
 {% from "_sheet.html" import sheet %}
 <form method="post" action="{{ url_for('group_roster', cid=c.id) }}" id="listeform"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="sheet">
 {{ sheet("students", with_drafts(roster, sheet_drafts.get("roster")), act="sheet", check_url=url_for('group_roster', cid=c.id), min_rows=5) }}

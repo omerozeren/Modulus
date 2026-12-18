@@ -1,6 +1,6 @@
 <details class="miak-log no-print" {{ 'open' if state == 'return' or miak_warn }}>
 <summary>Eşlemeyi düzenle ve onaya gönder</summary>
-<p class="small">Her ölçüte en az bir yeterlilik seçin. Birden fazla ölçüt aynı yeterliliğe bağlanabilir. Bir stüdyoda toplam en fazla {{ miak.MAX_PER_COURSE }} farklı yeterlilik seçebilirsiniz.</p>
+<p class="small">Stüdyo için 1–5 temel yeterlilik seçin. Beşinin de seçilmesi gerekmez. Birden fazla ölçüt aynı yeterliliğe bağlanabilir. Bir stüdyoda toplam en fazla {{ miak.MAX_PER_COURSE }} farklı yeterlilik seçebilirsiniz.</p>
 <form method="post" action="{{ act_url }}" id="miak-editor" data-limit="{{ miak.MAX_PER_COURSE }}">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ last.id if last else 0 }}">
 {% for lab in crit.labels %}{% set i = loop.index0 %}
@@ -12,6 +12,7 @@
 {% endfor %}</fieldset>{% endfor %}
 </details>
 {% endfor %}
+<label class="small"><input type="checkbox" name="partial" value="1" {{ 'checked' if crit.miak_partial }}> Boş bıraktığım ölçütler yalnızca jüri puanına katılsın.</label>
 <p class="small" role="status" data-progress></p>
 <div class="field"><label for="miak-reason">Akademik açıklama <span class="help">isteğe bağlı</span></label>
 <textarea id="miak-reason" name="reason" maxlength="600" rows="2" placeholder="Seçtiğiniz ilişkileri destekleyen proje kanıtları veya yaptığınız düzeltmeler"></textarea></div>
@@ -34,7 +35,7 @@
       codes.forEach(code => used.add(code));
       row.querySelector('[data-selected]').textContent = codes.join(', ') || 'Eşlenmedi';
     }
-    const ready = filled === rows.length && used.size <= Number(form.dataset.limit);
+    const ready = (filled === rows.length || form.elements.partial.checked) && used.size > 0 && used.size <= Number(form.dataset.limit);
     summary.textContent = filled + '/' + rows.length + ' ölçüt eşlendi · ' + used.size + '/' + form.dataset.limit +
       ' farklı yeterlilik' + (ready ? '' : ' · Onaya göndermek için seçimleri kontrol edin.');
     form.querySelector('[value="miak_submit"]').disabled = !ready;

@@ -1,6 +1,9 @@
 {% extends "base.html" %}{% block title %}Genel bakış{% endblock %}
 {% block body %}
 <h1>Genel bakış</h1>
+{% if conflicts %}<section class="flash"><b>Aynı dönemde birden fazla proje kaydı bulunan öğrenciler</b>
+<p>Eski kayıtlar korundu. Yanlış kaydı düzeltmeden önce ilgili stüdyoları inceleyin.</p>
+<ul>{% for r in conflicts %}<li>{{ r.term }} · <a href="{{ url_for('student',no=r.number) }}">{{ r.number }}</a> · Stüdyolar {{ r.studios }}</li>{% endfor %}</ul></section>{% endif %}
 <p class="lead">Kurulan stüdyoların durumunu ve dönemlerini burada karşılaştırabilirsiniz. Bu ekran yalnızca izleme ve raporlama içindir. Grup ortalamaları eşitlenmez.</p>
 {% if tasks %}<div class="card"><b>Görevlerim</b><ul style="margin:6px 0 0">{% for m, label, n in tasks %}<li><b>{{ mode_name(m) }}</b>: {{ label }} <b>{{ n }}</b></li>{% endfor %}</ul></div>{% endif %}
 <div class="tablebox"><table><thead><tr><th>Stüdyo</th><th>Dönem</th><th>Koordinatör</th><th class="num">Öğrenci</th><th class="num">Kesinleşen</th><th class="num">Hakemde</th><th class="num">Hakem kararı</th><th class="num">Geçen</th><th class="num">Final ort.</th><th class="num" title="Aynı projedeki en yüksek ve en düşük ana görüş arasındaki ortalama fark">Görüş farkı ort.</th><th class="num" title="Hakeme gönderme puan farkını aşan proje">Eşik üstü</th><th class="num" title="Bir kritik ölçütte en az bir ana görüşün 2'nin altında olduğu kesinleşmiş proje">Kritik eksik</th><th class="num">Atanmamış bağımsız jüri</th><th>Kural</th><th></th></tr></thead><tbody>

@@ -1,4 +1,4 @@
-# MODULUS v0.6 · Sistem yöneticisi kılavuzu
+# MODULUS v0.7 · Sistem yöneticisi kılavuzu
 
 ## Masaüstünde ilk açılış
 
