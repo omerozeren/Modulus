@@ -1,0 +1,45 @@
+<details class="miak-log no-print" {{ 'open' if state == 'return' or miak_warn }}>
+<summary>Eşlemeyi düzenle ve onaya gönder</summary>
+<p class="small">Her ölçüte en az bir yeterlilik seçin. Birden fazla ölçüt aynı yeterliliğe bağlanabilir. Bir stüdyoda toplam en fazla {{ miak.MAX_PER_COURSE }} farklı yeterlilik seçebilirsiniz.</p>
+<form method="post" action="{{ act_url }}" id="miak-editor" data-limit="{{ miak.MAX_PER_COURSE }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ last.id if last else 0 }}">
+{% for lab in crit.labels %}{% set i = loop.index0 %}
+<details class="miak-criterion"><summary>{{ lab }} <span class="small" data-selected>{{ crit.miak[i]|join(', ') or 'Eşlenmedi' }}</span></summary>
+{% for area, area_name, items in miak.AREAS %}
+<fieldset class="miak-options"><legend>{{ area }} · {{ area_name }}</legend>
+{% for name, level in items %}{% set code = area ~ '.' ~ loop.index %}
+<label><input type="checkbox" name="miak{{ i }}" value="{{ code }}" {{ 'checked' if code in crit.miak[i] else '' }}> <b>{{ code }}</b> {{ name }} <span class="small">· {{ level }}</span></label>
+{% endfor %}</fieldset>{% endfor %}
+</details>
+{% endfor %}
+<p class="small" role="status" data-progress></p>
+<div class="field"><label for="miak-reason">Akademik açıklama <span class="help">isteğe bağlı</span></label>
+<textarea id="miak-reason" name="reason" maxlength="600" rows="2" placeholder="Seçtiğiniz ilişkileri destekleyen proje kanıtları veya yaptığınız düzeltmeler"></textarea></div>
+<p class="small">Onaya gönderdiğinizde ölçütler ve eşleme kilitlenir. Karar verilmeden önce başvurunuzu geri çekebilirsiniz.</p>
+<div class="row"><button class="ghost small" name="act" value="miak_map">Taslağı kaydet</button>
+<button class="clay small" name="act" value="miak_submit">Onaya gönder</button></div>
+</form>
+</details>
+<script>
+(() => {
+  const form = document.getElementById('miak-editor');
+  const rows = [...form.querySelectorAll('.miak-criterion')];
+  const summary = form.querySelector('[data-progress]');
+  function update() {
+    let filled = 0;
+    const used = new Set();
+    for (const row of rows) {
+      const codes = [...row.querySelectorAll('input:checked')].map(box => box.value);
+      if (codes.length) filled++;
+      codes.forEach(code => used.add(code));
+      row.querySelector('[data-selected]').textContent = codes.join(', ') || 'Eşlenmedi';
+    }
+    const ready = filled === rows.length && used.size <= Number(form.dataset.limit);
+    summary.textContent = filled + '/' + rows.length + ' ölçüt eşlendi · ' + used.size + '/' + form.dataset.limit +
+      ' farklı yeterlilik' + (ready ? '' : ' · Onaya göndermek için seçimleri kontrol edin.');
+    form.querySelector('[value="miak_submit"]').disabled = !ready;
+  }
+  form.addEventListener('change', update);
+  update();
+})();
+</script>

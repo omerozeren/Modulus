@@ -164,6 +164,28 @@ create table if not exists improvement_notes(
   at text not null default current_timestamp,
   unique(course_id, code)
 );
+-- Her satır bir dönem için yapılan işlemi ve o andaki ölçütleri saklar.
+-- Geçmişi olmayan eski dönemler ve yeni kurulumlar taslak olarak başlar.
+create table if not exists miak_history(
+  id integer primary key,
+  course_id integer not null references courses(id),
+  action text not null check(action in ('edit','save','submit','withdraw','return','approve')),
+  actor_id integer not null references users(id),
+  actor_name text not null,
+  actor_mode text not null,
+  reason text not null default '',
+  criteria text not null,
+  at text not null default current_timestamp
+);
+create index if not exists ix_miak_course on miak_history(course_id, id desc);
+create view if not exists miak_current as
+  select * from miak_history h where h.id=(select max(id) from miak_history where course_id=h.course_id);
+create trigger if not exists miak_lock before update of criteria on courses
+when new.criteria <> old.criteria and
+     (select action from miak_history where course_id=old.id order by id desc limit 1) in ('submit','approve')
+begin
+  select raise(abort, 'MiAK eşlemesi kilitli.');
+end;
 -- Konuk jüri kaydı (v0.5): yürütücünün bir öğrenci için onayladığı konuk değerlendirmesi. Ekip kaydıdır; aynı
 -- grubun bütün yürütücüleri görür. status 'puan' (bütün ölçütler) ya da 'katilmadi' (bu projeye not vermedi,
 -- ortalamaya girmez). Fiziksel jüri kilitlenince panel_scores'a yazılır ve değiştirilemez. version: eşzamanlı
@@ -212,7 +234,7 @@ MIGRATIONS = {
     "users": {"kind": "text not null default 'yurutucu'", "created_by": "integer", "email": "text not null default ''",
               "staff_no": "text not null default ''", "must_change": "integer not null default 0",
               # Son başarılı giriş: koordinatör, hiç kullanılmayan (büyük olasılıkla mükerrer) hesabı görür.
-              "last_login": "text"},
+              "last_login": "text", "miak_member": "integer not null default 0"},
     # Hesap kuralı: v0.5 öncesi dönemler 'v1' (eşit ortalama) kalır; yeni dönemler 'v2' ile kurulur.
     "courses": {"submission_url": "text not null default ''", "vize_weight": "real not null default 40",
                 "final_min": "real not null default 35", "calc": "text not null default 'v1'"},

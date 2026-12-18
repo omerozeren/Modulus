@@ -1,0 +1,24 @@
+{% macro badge(action) -%}
+<span class="chip {{ {'approve':'Tamam','submit':'karar','return':'Hakemde'}.get(action,'Eksik') }}">{{ miak.STATES.get(action, 'Taslak') }}</span>
+{%- endmacro %}
+
+{% macro mapping(crit) -%}
+<div class="tablebox"><table><thead><tr><th>Ölçüt</th><th>MiAK yeterliliği</th></tr></thead><tbody>
+{% for lab in crit.labels %}{% set i = loop.index0 %}
+<tr><td><b>{{ lab }}</b> · %{{ crit.weights[i] }}
+{% if crit.desc[i] %}<div class="small">{{ crit.desc[i] }}</div>{% endif %}
+{% if crit.evidence and crit.evidence[i] %}<div class="small">Kanıt · {{ crit.evidence[i] }}</div>{% endif %}</td>
+<td>{% for code in crit.miak[i] %}<div><b>{{ code }}</b> {{ miak.OUTCOMES[code].name }}</div>{% else %}Eşlenmedi{% endfor %}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{%- endmacro %}
+
+{% macro timeline(history) -%}
+{% if history %}<details class="miak-log"><summary>Karar ve değişiklik geçmişi ({{ history|length }})</summary>
+<ol>{% for h in history %}<li>
+<b>{{ h.actor_name }}</b> · {{ mode_name(h.actor_mode) }} · {{ miak.ACTIONS[h.action] }}
+<div class="small">{{ h.at }} UTC · Kayıt #{{ h.id }}</div>
+{% if h.reason %}<p>{{ h.reason }}</p>{% endif %}
+<details><summary class="small">Bu işlemdeki eşlemeyi göster</summary>{{ mapping(h.criteria|fromjson) }}</details>
+</li>{% endfor %}</ol></details>{% endif %}
+{%- endmacro %}

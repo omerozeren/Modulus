@@ -14,7 +14,12 @@ sonuçlarını belgeler."):
 """
 from __future__ import annotations
 
+import csv
+import io
+import json
 from statistics import mean
+
+from . import db
 
 ANLAMA, BECERI = "Anlama", "Beceri"
 
@@ -49,6 +54,84 @@ for _area, _area_name, _items in AREAS:
 THRESHOLD = 2  # 0–4 ölçeğinde "asgari yeterli"
 DEFAULT_BENCHMARK = 80.0
 MAX_PER_COURSE = 5
+
+STATES = {"edit": "Taslak", "save": "Taslak", "submit": "Onay bekliyor", "return": "Düzeltme istendi",
+          "withdraw": "Taslak", "approve": "Onaylandı"}
+ACTIONS = {"edit": "Ölçütleri güncelledi", "save": "Taslağı kaydetti", "submit": "Onaya gönderdi",
+           "withdraw": "Başvuruyu geri çekti", "return": "Düzeltme istedi", "approve": "Onayladı"}
+
+
+def csv_row(*values):
+    """Özellikle serbest metinlerin tek hücrede ve metin olarak kalmasını sağla."""
+    out = io.StringIO()
+    csv.writer(out, delimiter=";").writerow(
+        "'" + v if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")) else v for v in values)
+    return out.getvalue().rstrip("\r\n")
+
+
+def history(d, cid):
+    return d.execute("select * from miak_history where course_id=? order by id desc", (cid,)).fetchall()
+
+
+def current(d, cid):
+    return d.execute("select * from miak_history where course_id=? order by id desc limit 1", (cid,)).fetchone()
+
+
+def record(d, course, action, user, mode, criteria, reason=""):
+    d.execute("insert into miak_history(course_id,action,actor_id,actor_name,actor_mode,reason,criteria) "
+              "values(?,?,?,?,?,?,?)", (course["id"], action, user["id"], user["name"], mode, reason, criteria))
+    db.log(d, user["id"], "MiAK · " + ACTIONS[action],
+           f"{course['term']} Stüdyo {course['studio']} (#{course['id']}) · {mode} · {reason}")
+
+
+def check_revision(last, version):
+    if version != (last["id"] if last else 0):
+        raise ValueError("Eşleme sizden sonra değişti. Güncel hâlini inceleyip yeniden deneyin.")
+
+
+def require_draft(last):
+    if last and last["action"] in ("submit", "approve"):
+        raise ValueError("MiAK eşlemesi ve ölçütleri kilitli.")
+
+
+def check_submission(crit):
+    warning = mapping_warning(crit)
+    if warning:
+        raise ValueError(warning)
+    missing = [lab for lab, codes in zip(crit["labels"], crit["miak"]) if not codes]
+    if missing:
+        raise ValueError("Onaya göndermeden önce şu ölçütleri eşleyin: " + ", ".join(missing))
+
+
+def change(d, course, user, mode, action, version, *, mapping=None, reason=""):
+    """Yetkisi kontrol edilmiş bir isteği yazma kilidi altında tek işlemde uygula."""
+    last = current(d, course["id"])
+    check_revision(last, version)
+    criteria = course["criteria"]
+    reason = reason.strip()
+    if len(reason) > 600:
+        raise ValueError("Açıklama en fazla 600 karakter olabilir.")
+    if action in ("save", "submit"):
+        require_draft(last)
+        crit = db.criteria(course)
+        crit["miak"] = validate_mapping(mapping, len(crit["labels"]))
+        if action == "submit":
+            check_submission(crit)
+        criteria = json.dumps(crit, ensure_ascii=False)
+        d.execute("update courses set criteria=? where id=?", (criteria, course["id"]))
+    else:
+        if action not in ("withdraw", "approve", "return") or not last or last["action"] != "submit":
+            raise ValueError("Bu dönem için bekleyen bir başvuru yok.")
+        if criteria != last["criteria"]:
+            raise ValueError("Ölçütler başvuruyla uyuşmuyor.")
+        if action != "withdraw":
+            if last["actor_id"] == user["id"]:
+                raise ValueError("Kendi gönderdiğiniz eşleme için karar veremezsiniz.")
+            if not reason:
+                raise ValueError("Karar gerekçesini veya kurul karar numarasını yazın.")
+            if action == "approve":
+                check_submission(db.criteria(course))
+    record(d, course, action, user, mode, criteria, reason)
 
 
 def label(code: str) -> str:
@@ -95,10 +178,10 @@ def mapping_warning(crit: dict) -> str | None:
 
 def per_criterion_levels(item: dict) -> list[float] | None:
     """Notu kesinleşen proje için ölçüt başına üç görüşün ortalama düzeyi."""
-    if item["status"] in ("Eksik", "Devamsız"):
+    if item["status"] not in ("Tamam", "Hakem kararı"):
         return None
     done = [o["levels"] for o in item["opinions"] if o["levels"]]
-    if not done:
+    if len(done) != 3:
         return None
     return [mean(lv[i] for lv in done) for i in range(len(done[0]))]
 

@@ -1,5 +1,14 @@
 # MODULUS v0.6 · Pilot sürümü
 
+## MiAK akademik onayı
+
+- Stüdyo koordinatörü veya yönetici eşlemeyi taslak olarak kaydedebilir, onaya gönderebilir ve karar öncesi geri çekebilir.
+- Ayrı bir yetkili genel koordinatör veya MiAK komisyonu girişiyle düzeltme ister ya da onay verir. Her kararın açıklaması, tarihi, sahibi ve ilgili ölçütler saklanır.
+- Onaylanan dönemin eşlemesi ve ölçütleri kilitlenir. Mevcut kararsız dönemler taslak olarak korunur. Öğrenci puanları değişmez.
+- Matris, program raporu ve CSV seçilen onaylı dönemleri kullanır. Yeterlilik oranı hakem kararı bekleyen projeleri dışarıda bırakır. MiAK arşivine karar geçmişi ve iyileştirme tablosu eklenmiştir.
+
+## Kurulum
+
 - Masaüstü başlatıcısı yeni veritabanına tek yönetici hesabı ekler. İlk girişte parola değişir. Başlangıç parolası geçerliyken uygulama yalnızca bu bilgisayardan açılır.
 - Yönetici dışında etkin hesap yoksa giriş ekranında yalnızca yönetici seçeneği görünür. İlk öğretim elemanı eklendiğinde diğer görev türleri açılır.
 - Masaüstü dağıtımı veritabanı, oturum anahtarı, yüklenmiş proje dosyaları, kullanıcı listesi, örnek veri yükleyicisi ve deneme başlatıcısı içermez. İlk kurulumda stüdyo, öğrenci ve jüri kayıtları boştur.

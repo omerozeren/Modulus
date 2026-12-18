@@ -13,6 +13,10 @@ Mimarlık stüdyoları için jüri değerlendirme sistemi. Windows ve macOS'ta P
 
 **Kayıtlar** kullanıcı klasörünüzdeki `Modulus_Veri` dizinindedir. Pakette veritabanı yoktur. Yeni kurulumda yalnızca yönetici oluşturulur. Tekrar başlatma mevcut verileri veya parolayı sıfırlamaz. Pilot için tek bilgisayarda çalıştırın ve diğer kullanıcılarla o bilgisayarın adresini paylaşın.
 
+## MiAK onayı
+
+**Koordinatörler** sayfasından genel koordinatörü veya MiAK komisyonu üyelerini atayın. Stüdyo koordinatörü eşlemeyi kontrol edip onaya gönderir. Başka bir yetkili **MiAK onayları** ekranında gerekçeli karar verir. Onaylanan eşleme dönem için kilitlenir. Program matrisi ve iyileştirme raporu otomatik güncellenir. [Adım adım kullanım](belgeler/KULLANIM_KILAVUZU.md#miak-eşlemesi-ve-akademik-karar)
+
 ## Belgeler
 
 - [Yönetici kılavuzu](belgeler/YONETICI_KILAVUZU.md) kurulum, hesaplar ve yedeklemeyi anlatır.

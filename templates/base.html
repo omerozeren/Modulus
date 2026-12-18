@@ -14,7 +14,8 @@
 <header class="top"><div class="in">
 <a class="brand" href="{{ url_for('home') }}"><svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true"><circle cx="6" cy="15" r="4" fill="none" stroke="#F4F2EC" stroke-width="2"/><circle cx="15" cy="15" r="5" fill="#E8865A"/><circle cx="24" cy="15" r="4" fill="none" stroke="#F4F2EC" stroke-width="2"/></svg>MODULUS</a>
 {% if user %}<nav aria-label="Ana menü">
-<a href="{{ url_for('home') }}">Stüdyolar</a>
+{% if mode != 'miak' %}<a href="{{ url_for('home') }}">Stüdyolar</a>{% endif %}
+{% if can_review_miak %}<a href="{{ url_for('miak_queue') }}">MiAK onayları</a>{% endif %}
 {% if can_reports %}<a href="{{ url_for('overview') }}">Genel bakış</a>{% endif %}
 {% if is_sys or is_genel or my_studios %}<a href="{{ url_for('student') }}">Öğrenci geçmişi</a>{% endif %}
 {% if can_reports %}<a href="{{ url_for('miak_report') }}">MiAK raporu</a>{% endif %}

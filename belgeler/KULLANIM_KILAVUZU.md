@@ -20,7 +20,8 @@ Giriş sayfasında kullanıcı adı ve parolanızla birlikte **giriş türünü*
 | Rol | Ne yapar |
 |---|---|
 | Sistem yöneticisi (1 kişi) | Bütün hesap türlerini açar; hesap kapatma, parola sıfırlama, kimlik tamamlama ve yedek yalnızca ondadır. Kapanmış dönemi yeniden açar. |
-| Genel koordinatör (1 kişi) | Sekiz stüdyoyu izler ve raporlar (Genel bakış, öğrenci geçmişi, MiAK raporu). Yürütücü ve hakem hesabı açar. Not girmez, stüdyo ayarı değiştirmez, hakem olamaz. |
+| Genel koordinatör (1 kişi) | Stüdyoları izler ve raporlar. MiAK başvurularını karara bağlar. Yürütücü ve hakem hesabı açar. Not girmez, stüdyo ayarı değiştirmez, hakem olamaz. |
+| MiAK komisyonu üyesi | Kendisine açılan komisyon girişinde eşlemeleri inceler, onaylar veya gerekçesiyle düzeltme ister. Öğrenci bilgileri ve notlar bu girişte görünmez. |
 | Stüdyo koordinatörü (her stüdyoya 1) | Kendi stüdyosunun dönemini kurar, görevleri atar, bağımsız jüri dağıtımını yapar, dönemi kapatır. Yürütücü ve hakem hesabı açar; hesap kapatamaz, parola sıfırlayamaz. |
 | Yürütücü | Kendi grubunun vize notlarını ve fiziksel jüri notunu girer; kendisine atanan projelere bağımsız jüri görüşü verir; grubunun öğrenci listesini Excel'den aktarır. |
 | Hakem | Yalnızca kendisine atanan projelerde önce kör görüş, sonra gerekçeli nihai not verir. |
@@ -87,7 +88,19 @@ Stüdyo sayfasındaki sekmeler ayrı çalışma alanlarıdır: **Vize · Konuk j
 5. **Kilitli görüşü düzeltmeye açma:** Öğrenci satırında "Diğer → Düzeltmeye aç", zorunlu gerekçeyle. Eski not, gerekçe, açan, zaman saklanır; değerlendirici yeni notu girince o da kaydedilir. Koordinatör notu kendisi değiştiremez.
 6. **Ayarlar ve ölçütler:** Geçme sınırı, ağırlıklar, baraj, fark eşiği, ölçütler, düzey açıklamaları ve kanıtlar puanlama başlayana kadar düzenlenebilir; sonra kilitlenir.
 7. **Dönemi kapat:** Eksik vize, kilitlenmemiş görüş, atanmamış bağımsız jüri ya da bekleyen hakem kararı varsa dönem kapanmaz; bütün eksikler tek listede gösterilir (devamsızlar hariç).
-8. **MiAK:** Yeterlilik tablosunda hedefin altında kalan yeterlilik için kısa bir iyileştirme notu yazılabilir; not aynı stüdyonun sonraki döneminde gösterilir. Zorunlu ek form yoktur.
+8. **MiAK eşlemesini** dönem başında kontrol edip onaya gönderin. Yeterlilik tablosunda hedef altında kalan yeterlilikler için iyileştirme notu yazabilirsiniz. Aynı stüdyonun bir sonraki döneminde bu not gösterilir.
+
+## MiAK eşlemesi ve akademik karar
+
+1. **Stüdyo koordinatörü** olarak stüdyoyu açın. Üstteki **MiAK eşlemesi** bağlantısını seçin. Şablon ölçütleriyle kurulan dönemde sistem öneri getirir. Özel ölçüt kullandıysanız ilişkileri kontrol edin.
+2. **Eşlemeyi düzenle ve onaya gönder** bölümünde ölçüt adını açın. Her ölçüte en az bir yeterlilik seçin. Aynı yeterlilik birden fazla ölçüte bağlanabilir. MODULUS bir dönem için en fazla beş farklı yeterlilikle başvuru alır. Eksik eşlemeyi **Taslağı kaydet** ile saklayabilirsiniz.
+3. İsterseniz akademik açıklama ekleyin. **Onaya gönder** ile o anda görünen seçimler kaydedilir. İnceleme sırasında ölçütler ve eşleme kilitlenir. Karar verilmeden önce **Başvuruyu geri çek** ile tekrar düzenleyebilirsiniz.
+4. **Genel koordinatör** veya **MiAK komisyonu** girişiyle **MiAK onayları → İncele** sayfasını açın. Karar gerekçesini veya kurul karar numarasını yazın. **Düzeltme iste** ile öneriyi açıklamanızla birlikte geri gönderebilirsiniz. Koordinatör düzenledikten sonra yeniden başvurur.
+5. **Onayla ve kilitle** işlemi o dönemin ölçütlerini ve eşlemesini kalıcı olarak kilitler. Başvuruyu gönderen kişi kendi başvurusunu onaylayamaz. Yeni dönem kendi taslağıyla başlar.
+
+Jüri üyeleri yalnızca olağan değerlendirmeyi yapar. Eşleme değişiklikleri notları değiştirmez. Stüdyo ekranı onay öncesi sonuçları ön izleme olarak gösterir. Program raporu ve matris yalnızca onaylı dönemleri kapsar. Eksik, devamsız ve hakem kararı bekleyen projeler yeterlilik oranına katılmaz.
+
+**Karar ve değişiklik geçmişi** bölümünde her işlemdeki eşlemeyi, işlemi yapan kişiyi, görevini, zamanı ve açıklamayı görebilirsiniz. Stüdyo MiAK arşivindeki `MiAK_karar_gecmisi.csv` ve `MiAK_iyilestirme.csv` dosyalarında kararlar ve iyileştirme kayıtları yer alır.
 
 Kendi stüdyonuzda size atanmış bir bağımsız jüri göreviniz varsa, onu kilitleyene kadar stüdyonun puanları ve raporları size gizlidir.
 

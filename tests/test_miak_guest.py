@@ -103,6 +103,11 @@ class MiakReport(unittest.TestCase):
         e = m.enrollments()[0]["id"]
         m.score(e, levels(4), levels(1), levels(1))  # ortalama 2.0 → tam sınırda sağlanır
         crit = json.loads(m.course()["criteria"])
+        self.assertEqual(m.item(e)["status"], "Hakemde")
+        self.assertEqual(miak.student_outcomes(crit, m.item(e)), {})
+        self.assertEqual(miak.course_report(crit, m.results())["I.4"]["n"], 0)
+        m.d.execute("insert into decisions(enrollment_id,user_id,final,reason) values(?,?,65,'Test')", (e, m.mod))
+        m.d.commit()
         self.assertEqual(miak.student_outcomes(crit, m.item(e))["I.4"], 2.0)
         self.assertEqual(miak.course_report(crit, m.results())["I.4"]["pct"], 100.0)
 
@@ -478,10 +483,12 @@ class MiakWeb(unittest.TestCase):
         self.admin = self.m.client(self.m.admin)
 
     def act(self, data):
+        last = miak.current(self.m.d, self.m.cid)
+        data = {"revision": last["id"] if last else 0, **data}
         return self.m.post(self.admin, f"/studyo/{self.m.cid}/islem", data, page=f"/studyo/{self.m.cid}",
                            follow_redirects=True)
 
-    def test_mapping_editable_after_scoring_and_closing(self):
+    def test_unapproved_mapping_editable_after_scoring_and_closing(self):
         m = self.m
         self.assertIn("henüz MiAK yeterliliklerine eşlenmedi", self.admin.get(f"/studyo/{m.cid}").text)
         m.score(m.enrollments()[0]["id"], levels(3), levels(3), levels(3))
@@ -523,8 +530,17 @@ class MiakWeb(unittest.TestCase):
     def test_program_report_page_and_csv(self):
         m = self.m
         map_course(m)
+        service.set_general_coordinator(m.d, m.outsider, m.admin)
+        m.d.commit()
+        self.act({"act": "miak_submit", **{f"miak{i}": codes for i, codes in enumerate(MAPPING)}})
+        reviewer = m.client(m.outsider, mode="genel")
+        self.assertEqual(m.post(reviewer, f"/miak/onay/{m.cid}", {"act": "approve", "reason": "Kurul 1",
+                         "revision": miak.current(m.d, m.cid)["id"]}).status_code, 302)
         for e in m.enrollments():
             m.score(e["id"], levels(2), levels(2), levels(1))  # ort. 1.67 → hiçbiri sağlamaz
+            m.d.execute("insert into decisions(enrollment_id,user_id,final,reason) values(?,?,44,'Test')",
+                        (e["id"], m.mod))
+        m.d.commit()
         r = self.admin.get("/miak")
         self.assertEqual(r.status_code, 200)
         self.assertIn("Tasarlama", r.text)

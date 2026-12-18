@@ -119,6 +119,11 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
         session.setdefault("csrf", secrets.token_urlsafe(24))
         if request.method == "POST" and request.form.get("csrf") != session["csrf"]:
             abort(400, "Oturum süresi doldu. Sayfayı yenileyip tekrar deneyin.")
+        # Aynı kişi başka girişlerde yürütücü veya hakem olabilir. Komisyon ekranını ayrı tut.
+        if g.mode == "miak" and request.endpoint not in (
+                "home", "miak_queue", "miak_review", "switch_mode", "change_password",
+                "login", "logout", "health", "static", None):
+            abort(403)
         if g.user and g.user["must_change"] and not demo and request.endpoint not in ("change_password", "logout",
                                                                                      "static", "health"):
             flash("İlk girişte devam etmek için başlangıç parolanızı değiştirin.")
@@ -142,6 +147,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
     def ctx():
         u = g.get("user")
         return {"user": u, "demo": demo, "csrf": session.get("csrf"), "LEVEL_NAMES": rules.LEVEL_NAMES,
+                "can_review_miak": g.get("mode") in ("genel", "miak"),
                 "ROLE_LABEL": ROLE_LABEL, "is_sys": bool(u and u["role"] == "admin"),
                 "my_studios": sorted(my_studios(), key=miak._roman) if u else [],
                 "mode": g.get("mode"), "mode_label": service.mode_label(g.get("mode")),
@@ -175,7 +181,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
         return g.studios
 
     def is_genel() -> bool:
-        """Genel koordinatör girişi: bütün stüdyoları izler ve raporlar; yönetim işlemi yapmaz."""
+        """Genel koordinatör stüdyoları izler, raporlar ve MiAK eşlemeleri hakkında karar verir."""
         return bool(g.get("user") and g.get("mode") == "genel")
 
     def can_manage(c) -> bool:
@@ -339,11 +345,26 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
         r = g.d.execute("select value from meta where key='miak_benchmark'").fetchone()
         return float(r[0]) if r else miak.DEFAULT_BENCHMARK
 
-    def all_course_data():
-        out = []
-        for c in g.d.execute("select * from courses order by created_at, id"):
-            out.append((c, dbm.criteria(c), service.course_results(g.d, c)))
-        return out
+    def miak_report_data(term, bench):
+        """Aynı dönem ve onay filtresi hem ekranda hem indirmede geçerli."""
+        courses = g.d.execute("select c.*, h.action, h.actor_name, h.at, h.reason from courses c "
+                              "left join miak_current h on h.course_id=c.id order by c.created_at,c.id").fetchall()
+        selected = [c for c in courses if not term or c["term"] == term]
+        approved, improvements = [], []
+        for c in selected:
+            if c["action"] != "approve":
+                continue
+            crit = dbm.criteria(c)
+            results = service.course_results(g.d, c)
+            approved.append((c, crit, results))
+            notes, _ = service.improvement_notes(g.d, c)
+            for code, r in miak.course_report(crit, results, bench).items():
+                if r["ok"] is False or code in notes:
+                    improvements.append((c, code, r, notes.get(code)))
+        used, mrows = miak.matrix(approved)
+        return dict(rows=miak.program_report(approved, bench), bench=bench, miak=miak, term=term,
+                    terms=sorted({c["term"] for c in courses}), used=used, mrows=mrows, selected=selected,
+                    improvements=improvements)
 
     @app.get("/saglik")
     def health():
@@ -394,6 +415,8 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
         login_types = [("admin", "Yönetici girişi"), ("genel", "Genel koordinatör girişi")] + \
             [(f"coord:{s}", f"Stüdyo {s} koordinatör girişi") for s in STUDIO_KEYS] + \
             [("yurutucu", "Yürütücü girişi"), ("hakem", "Hakem girişi")]
+        if g.d.execute("select 1 from users where active=1 and miak_member=1").fetchone():
+            login_types.insert(2, ("miak", "MiAK komisyonu girişi"))
         if not g.d.execute("select 1 from users where active=1 and role='teacher'").fetchone():
             login_types = login_types[:1]
 
@@ -476,6 +499,12 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
     @app.route("/")
     @login_required()
     def home():
+        if g.mode == "miak":
+            return redirect(url_for("miak_queue"))
+        states = {}
+        if my_studios():
+            states = {r["course_id"]: miak.STATES[r["action"]] for r in
+                      g.d.execute("select course_id,action from miak_current")}
         tasks = [] if g.mode == "admin" else service.pending_summary(g.d, g.user["id"], g.modes)
         if g.mode == "admin":
             courses = g.d.execute("select * from courses order by created_at desc, id desc").fetchall()
@@ -483,7 +512,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
             for c in courses:
                 s = service.summary(service.course_results(g.d, c), c["pass_mark"])
                 cards.append((c, s))
-            return render_template("admin_home.html", cards=cards, coords=service.coordinators(g.d))
+            return render_template("admin_home.html", cards=cards, coords=service.coordinators(g.d), miak_states=states)
         if g.mode == "genel":
             return redirect(url_for("overview"))
         uid = g.user["id"]
@@ -519,7 +548,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
                 "((r.role='Ekip' and e.group_id=?) or (r.role in ('Dış 1','Dış 2') and r.user_id=?))",
                 (c["id"], grp["id"] if grp else -1, uid)).fetchone()[0]
             cards.append({"c": c, "group": grp, "todo": todo, "is_mod": False})
-        return render_template("teacher_home.html", cards=cards, coord_cards=coord_cards, tasks=tasks)
+        return render_template("teacher_home.html", cards=cards, coord_cards=coord_cards, tasks=tasks, miak_states=states)
 
     # ------------------------------------------------------------------ genel koordinatör
     @app.get("/genel")
@@ -642,8 +671,14 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
         flt = request.args.get("durum", "")
         shown = [r for r in results if not flt or r["status"] == flt]
         crit.setdefault("miak", [[] for _ in crit["labels"]])
+        history = miak.history(g.d, cid)
+        applicant = history[0]["actor_id"] if history and history[0]["action"] == "submit" else g.user["id"]
+        reviewer = g.d.execute("select 1 from users where active=1 and role='teacher' and id<>? "
+                               "and (miak_member=1 or id=?) limit 1",
+                               (applicant, service.general_coordinator(g.d))).fetchone()
         notes, prev_notes = service.improvement_notes(g.d, c)
         return render_template("course.html", c=c, crit=crit, results=shown, all_results=results,
+                               history=history, last=history[0] if history else None, has_reviewer=bool(reviewer),
                                miak=miak, miak_rep=miak.course_report(crit, results, benchmark()),
                                miak_warn=miak.mapping_warning(crit), bench=benchmark(),
                                guest_rows=service.guest_report(g.d, c, results), coord=coord,
@@ -695,8 +730,11 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
     @app.post("/studyo/<int:cid>/islem")
     @login_required()
     def course_action(cid):
-        c = course_or_404(cid)
         f, act = request.form, request.form.get("act")
+        if act in ("miak_map", "miak_submit", "miak_withdraw", "criteria"):
+            # Aynı anda gelen formların aynı sürümü değiştirmesini engelle.
+            g.d.execute("begin immediate")
+        c = course_or_404(cid)
         if act == "note" and can_view(c):
             # MiAK iyileştirme notu: koordinatör, genel koordinatör ya da yönetici; notlar değiştirilmez.
             code, text = f.get("code", ""), " ".join(f.get("note", "").split())[:600]
@@ -719,21 +757,19 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
             dbm.log(g.d, g.user["id"], "dönem yeniden açıldı", str(cid))
             flash("Dönem yeniden açıldı.")
             return redirect(url_for("course", cid=cid))
-        if act == "miak_map":
-            # Eşleme notları değiştirmez; bu yüzden puanlama başladıktan ve dönem kapandıktan sonra da düzenlenebilir.
-            crit = dbm.criteria(c)
+        if act in ("miak_map", "miak_submit", "miak_withdraw"):
+            action = {"miak_map": "save", "miak_submit": "submit", "miak_withdraw": "withdraw"}[act]
+            mapping = [f.getlist(f"miak{i}") for i in range(len(dbm.criteria(c)["labels"]))]
             try:
-                crit["miak"] = miak.validate_mapping([f.getlist(f"miak{i}") for i in range(len(crit["labels"]))],
-                                                     len(crit["labels"]))
+                miak.change(g.d, c, g.user, g.mode, action, f.get("revision", type=int),
+                            mapping=mapping, reason=f.get("reason", ""))
             except ValueError as ex:
+                g.d.rollback()
                 flash(str(ex))
                 return redirect(url_for("course", cid=cid) + "#miak")
-            g.d.execute("update courses set criteria=? where id=?", (json.dumps(crit, ensure_ascii=False), cid))
-            dbm.log(g.d, g.user["id"], "MiAK eşlemesi", f"{cid}: " + ", ".join(miak.course_codes(crit)))
-            flash("MiAK yeterlilik eşlemesi kaydedildi.")
-            warn = miak.mapping_warning(crit)
-            if warn:
-                flash(warn)
+            flash({"save": "MiAK yeterlilik eşlemesi kaydedildi. Taslak henüz onaya gönderilmedi.",
+                   "submit": "Eşleme akademik onaya gönderildi.",
+                   "withdraw": "Başvuru geri çekildi. Eşlemeyi düzenleyebilirsiniz."}[action])
             return redirect(url_for("course", cid=cid) + "#miak")
         ensure_open(c)
         back = f.get("back", "")
@@ -856,6 +892,9 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
                     dbm.log(g.d, g.user["id"], "ayar değişti", f"geçme={pm} fark={dt} vize%={vw} baraj={fm}")
                     flash("Ayarlar kaydedildi.")
             elif act == "criteria":
+                last = miak.current(g.d, cid)
+                miak.require_draft(last)
+                miak.check_revision(last, f.get("revision", 0, type=int))
                 if dbm.course_has_scores(g.d, cid):
                     raise ValueError("Puanlama başladığı için ölçütler ve tanımları değiştirilemez.")
                 old = full_criteria(c)
@@ -878,7 +917,9 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
                     "rubric": rubric, "miak": dbm.criteria(c).get("miak")})
                 # Düzey 2 açıklaması değiştiyse asgari yeterlilik metni de ona eşitlenir.
                 crit["desc"] = [r[2] if r else dsc for r, dsc in zip(crit["rubric"], crit["desc"])]
-                g.d.execute("update courses set criteria=? where id=?", (json.dumps(crit, ensure_ascii=False), cid))
+                encoded = json.dumps(crit, ensure_ascii=False)
+                g.d.execute("update courses set criteria=? where id=?", (encoded, cid))
+                miak.record(g.d, c, "edit", g.user, g.mode, encoded)
                 dbm.log(g.d, g.user["id"], "ölçütler ve tanımlar", str(cid))
                 flash("Ölçütler kaydedildi (düzey açıklamaları ve kanıtlar dahil).")
             else:
@@ -1092,6 +1133,21 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
         creds = []
         if request.method == "POST":
             f = request.form
+            if f.get("act") == "miak_committee":
+                g.d.execute("begin immediate")
+                selected = set(f.getlist("members"))
+                eligible = {str(u["id"]): u for u in g.d.execute(
+                    "select * from users where role='teacher' and active=1")}
+                if not selected <= eligible.keys():
+                    abort(400)
+                for uid, teacher in eligible.items():
+                    member = uid in selected
+                    if member != bool(teacher["miak_member"]):
+                        g.d.execute("update users set miak_member=? where id=?", (member, uid))
+                        dbm.log(g.d, g.user["id"], "MiAK komisyonuna eklendi" if member else
+                                "MiAK komisyonundan çıkarıldı", f"{teacher['name']} (#{uid})")
+                flash("MiAK komisyonu kaydedildi.")
+                return redirect(url_for("coordinators_page") + "#komisyon")
             for s in studios:
                 choice, new_name = f.get(f"u_{s}", ""), " ".join(f.get(f"new_{s}", "").split())
                 nn, ne = " ".join(f.get(f"newname_{s}", "").split()), f.get(f"newemail_{s}", "").strip()
@@ -1173,6 +1229,48 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
         return render_template("audit.html", rows=rows)
 
     # ------------------------------------------------------------------ MiAK yeterlilik raporu
+    @app.get("/miak/onay")
+    @login_required()
+    def miak_queue():
+        if g.mode not in ("genel", "miak"):
+            abort(403)
+        items = g.d.execute("select c.term,c.studio,h.* from miak_current h join courses c on c.id=h.course_id "
+                            "where h.action in ('submit','return','approve') "
+                            "order by (h.action='submit') desc,h.id desc").fetchall()
+        return render_template("miak_queue.html", items=items, miak=miak)
+
+    @app.route("/miak/onay/<int:cid>", methods=["GET", "POST"])
+    @login_required()
+    def miak_review(cid):
+        if g.mode not in ("genel", "miak"):
+            abort(403)
+        if request.method == "POST":
+            g.d.execute("begin immediate")
+            # Oturum açıkken komisyon veya genel koordinatör yetkisi alınmış olabilir.
+            actor = g.d.execute("select * from users where id=? and active=1", (g.user["id"],)).fetchone()
+            if not actor or g.mode not in service.login_modes(g.d, actor):
+                abort(403)
+            action = request.form.get("act")
+            if action not in ("approve", "return"):
+                abort(400)
+            try:
+                miak.change(g.d, course_or_404(cid), actor, g.mode, action, request.form.get("revision", type=int),
+                            reason=request.form.get("reason", ""))
+            except ValueError as ex:
+                g.d.rollback()
+                flash(str(ex))
+                return redirect(url_for("miak_queue"))
+            flash("Eşleme onaylandı ve bu dönem için kilitlendi." if action == "approve"
+                  else "Eşleme düzeltme için geri gönderildi.")
+            return redirect(url_for("miak_queue"))
+        c = course_or_404(cid)
+        history = miak.history(g.d, cid)
+        if not history or history[0]["action"] not in ("submit", "approve", "return"):
+            abort(404)
+        # Komisyonun öğrenci listesi, puanlar veya ders dosyaları için yetkisi yoktur.
+        return render_template("miak_review.html", c=c, crit=dbm.criteria(history[0]), last=history[0],
+                               history=history, miak=miak)
+
     @app.route("/miak", methods=["GET", "POST"])
     @report_required
     def miak_report():
@@ -1190,33 +1288,33 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
             dbm.log(g.d, g.user["id"], "MiAK hedef oranı", f"%{b:g}")
             flash("Hedef oran kaydedildi.")
             return redirect(url_for("miak_report"))
-        data = all_course_data()
-        terms = sorted({c["term"] for c, _, _ in data})
-        term = request.args.get("donem", "")
-        chosen = [x for x in data if not term or x[0]["term"] == term]
-        used, mrows = miak.matrix(data)
-        return render_template("miak.html", rows=miak.program_report(chosen, benchmark()), bench=benchmark(),
-                               terms=terms, term=term, used=used, mrows=mrows, miak=miak,
-                               unmapped=[c for c, crit, _ in data if not miak.course_codes(crit)])
+        return render_template("miak.html", **miak_report_data(request.args.get("donem", ""), benchmark()))
 
     @app.get("/miak.csv")
     @report_required
     def miak_csv():
-        data = all_course_data()
         term = request.args.get("donem", "")
-        chosen = [x for x in data if not term or x[0]["term"] == term]
         bench = benchmark()
+        report = miak_report_data(term, bench)
         lines = [f"MiAK yeterlilik raporu{' · ' + term if term else ' · tüm dönemler'} · hedef: öğrencilerin "
                  f"%{bench:g}'i düzey {miak.THRESHOLD} ve üstü", "",
                  "Kod;Alan;Yeterlilik;Düzey;Stüdyolar;Öğrenci;Ortalama düzey;Düzey 2+ oranı %;Hedef"]
-        for r in miak.program_report(chosen, bench):
+        for r in report["rows"]:
             lines.append(";".join(str(x) for x in [
                 r["code"], r["area_name"], r["name"], r["level"], ", ".join(r["studios"]), r["n"],
                 "" if r["mean"] is None else r["mean"], "" if r["pct"] is None else r["pct"],
                 "veri yok" if r["ok"] is None else ("sağlandı" if r["ok"] else "altında")]))
-        used, mrows = miak.matrix(data)
+        used, mrows = report["used"], report["mrows"]
         lines += ["", "Ders–yeterlilik matrisi (EK 2)", "Ders;" + ";".join(miak.label(c) for c in used)]
-        lines += [name + ";" + ";".join("X" if c in codes else "" for c in used) for name, codes in mrows]
+        lines += [miak.csv_row(name, *("X" if c in codes else "" for c in used)) for name, codes in mrows]
+        lines += ["", "Eşleme durumu", "Dönem;Stüdyo;Durum;Son işlemi yapan;Tarih (UTC);Açıklama"]
+        for c in report["selected"]:
+            lines.append(miak.csv_row(c["term"], c["studio"], miak.STATES.get(c["action"], "Taslak"),
+                                      c["actor_name"], c["at"], c["reason"]))
+        lines += ["", "İyileştirme raporu", "Dönem;Stüdyo;Yeterlilik;Düzey 2+ oranı %;İyileştirme notu"]
+        for c, code, r, note in report["improvements"]:
+            lines.append(miak.csv_row(c["term"], c["studio"], miak.label(code), r["pct"],
+                                      note["note"] if note else "Not bekleniyor"))
         name = f"MiAK_yeterlilik_raporu{'_' + term if term else ''}.csv".replace(" ", "_")
         return Response("\ufeff" + "\n".join(lines), mimetype="text/csv",
                         headers={"Content-Disposition": attachment(name)})
@@ -1930,6 +2028,11 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
         ensure_not_blind(c)
         crit = full_criteria(c)
         results = service.course_results(g.d, c)
+        history = miak.history(g.d, cid)
+        status = miak.STATES[history[0]["action"]] if history else "Taslak"
+        status_line = "MiAK eşlemesi · " + status
+        if not history or history[0]["action"] != "approve":
+            status_line += " · Ön izleme, program raporuna dahil edilmedi."
         sel = service.miak_selection(g.d, c, results)
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -1964,7 +2067,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
             bench = benchmark()
             crit.setdefault("miak", [[] for _ in crit["labels"]])
             rep = miak.course_report(crit, results, bench)
-            yl = [f"Hedef: öğrencilerin %{bench:g}'i düzey {miak.THRESHOLD} (asgari yeterli) ve üstü", "",
+            yl = [status_line, f"Hedef: öğrencilerin %{bench:g}'i düzey {miak.THRESHOLD} (asgari yeterli) ve üstü", "",
                   "Kod;Yeterlilik;Düzey;Eşlenen ölçütler;Öğrenci;Ortalama düzey;Düzey 2+ oranı %;Hedef"]
             for code in miak.course_codes(crit):
                 o, r_ = miak.OUTCOMES[code], rep[code]
@@ -1974,6 +2077,23 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
                                                     "" if r_["pct"] is None else r_["pct"],
                                                     "veri yok" if r_["ok"] is None else ("sağlandı" if r_["ok"] else "altında")]))
             z.writestr("MiAK_yeterlilik_raporu.csv", "\ufeff" + "\n".join(yl))
+            decisions = ["İşlem;Tarih (UTC);Ad soyad;Rol;Açıklama;Ölçüt;Yeterlilikler"]
+            for h in reversed(history):
+                snap = dbm.criteria(h)
+                for lab, codes in zip(snap["labels"], snap.get("miak", [])):
+                    decisions.append(miak.csv_row(miak.ACTIONS[h["action"]], h["at"], h["actor_name"],
+                                                  service.mode_label(h["actor_mode"]), h["reason"], lab,
+                                                  ", ".join(codes)))
+            z.writestr("MiAK_karar_gecmisi.csv", "\ufeff" + "\n".join(decisions))
+            notes, _ = service.improvement_notes(g.d, c)
+            improvements = [status_line, "Yeterlilik;Düzey 2+ oranı %;Hedef %;İyileştirme notu;Yazan;Tarih (UTC)"]
+            for code, r in rep.items():
+                note = notes.get(code)
+                if r["ok"] is False or note:
+                    improvements.append(miak.csv_row(miak.label(code), r["pct"], bench,
+                                                     note["note"] if note else "Not bekleniyor",
+                                                     note["name"] if note else "", note["at"] if note else ""))
+            z.writestr("MiAK_iyilestirme.csv", "\ufeff" + "\n".join(improvements))
             # MiAK 1.7.1 g: konuk jüri katkısı
             gl = ["Konuk jüri üyesi;Kurum / unvan;Grup;Davet eden yürütücü;Not verdiği proje;Ortalama puan;"
                   "Yürütücü notuna göre fark"]
@@ -1983,8 +2103,8 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
                                                     gg["n_scores"], "" if gg["avg_score"] is None else gg["avg_score"],
                                                     "" if row["diff"] is None else row["diff"]]))
             z.writestr("Konuk_juri.csv", "\ufeff" + "\n".join(gl))
-            z.writestr("Ders_dosyasi_ozeti.txt", course_file_summary(c, crit, results))
-            info = [f"{c['term']} · Stüdyo {c['studio']} · {crit['topic']}",
+            z.writestr("Ders_dosyasi_ozeti.txt", status_line + "\n" + course_file_summary(c, crit, results))
+            info = [f"{c['term']} · Stüdyo {c['studio']} · {crit['topic']}", status_line,
                     "Örnek projeler her birim için dönem notuna (yoksa final notuna) göre otomatik seçilmiştir:",
                     "* Her birimden üç proje: Yüksek (geçenler içinde en yüksek), Orta (geçenlerin ortancası),",
                     "  Sınırda geçer (geçenler içinde en düşük). MiAK Koşulları 2025, EK 3: 'geçer' ve 'en yüksek not'",
@@ -1994,6 +2114,8 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False) -> Fl
                     "* MiAK_ornek_projeler.csv: seçilen projeler, notları ve ölçüt ortalamaları",
                     "* Olcut_duzey_matrisi.csv: her ölçütte 0–4 düzeylerinin dağılımı",
                     "* MiAK_yeterlilik_raporu.csv: ölçütlerin MiAK yeterliliklerine eşlemesi ve sağlanma oranları",
+                    "* MiAK_karar_gecmisi.csv: dönem boyunca kaydedilen eşlemeler, işlemler ve karar gerekçeleri",
+                    "* MiAK_iyilestirme.csv: hedef altındaki yeterlilikler ve iyileştirme notları",
                     "* Konuk_juri.csv: fiziksel jürideki konuk üyeler ve verdikleri notlar",
                     "* Ders_dosyasi_ozeti.txt: ölçütler, değerlendirme kuralları ve jüri yapısı", ""]
             info += (["Eksik dosyalar:"] + missing) if missing else ["Tüm örnek projelerin dosyaları yüklenmiş."]

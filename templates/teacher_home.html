@@ -10,6 +10,7 @@
 {% for c, s in coord_cards %}
 <a class="card" href="{{ url_for('course', cid=c.id) }}" style="text-decoration:none;display:block">
 <div class="small">{{ c.term }}{% if c.closed %} · kapalı{% endif %}</div>
+<div class="small">MiAK · <b>{{ miak_states.get(c.id, 'Taslak') }}</b></div>
 <h2 style="margin:4px 0 10px">Stüdyo {{ c.studio }}</h2>
 {% if s %}<div class="row small" style="gap:8px"><span class="chip Tamam">{{ s.count['Tamam'] + s.count['Hakem kararı'] }} tamam</span><span class="chip Hakemde">{{ s.count['Hakemde'] }} hakemde</span><span class="chip Eksik">{{ s.count['Eksik'] }} eksik</span></div>
 <p class="small" style="margin:10px 0 0">{{ s.n }} öğrenci{% if s.avg is not none %} · ortalama {{ s.avg }}{% endif %}</p>

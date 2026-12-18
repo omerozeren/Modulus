@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}MiAK onayları{% endblock %}
+{% from "_miak.html" import badge with context %}
+{% block body %}
+<h1>MiAK onayları</h1>
+<p class="lead">Her başvuru bir stüdyonun tek dönemini kapsar. Karar vermeden önce ölçütler ile yeterlilikler arasındaki ilişkileri inceleyin.</p>
+{% set pending = items|selectattr('action','equalto','submit')|list %}
+<section class="card"><h2>Onay bekleyenler · {{ pending|length }}</h2>
+{% if pending %}<div class="tablebox"><table><thead><tr><th>Stüdyo ve dönem</th><th>Gönderen</th><th>Gönderim (UTC)</th><th></th></tr></thead><tbody>
+{% for r in pending %}<tr><td><b>Stüdyo {{ r.studio }}</b> · {{ r.term }}</td><td>{{ r.actor_name }}{% if r.actor_id == user.id %} <span class="chip Eksik">Başka onaycı gerekli</span>{% endif %}</td><td>{{ r.at }}</td>
+<td class="num"><a class="btn small clay" href="{{ url_for('miak_review', cid=r.course_id) }}">İncele</a></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>Onay bekleyen başvuru yok.</p>{% endif %}</section>
+{% if items|length > pending|length %}<section class="card"><h2>Son kararlar</h2>
+<div class="tablebox"><table><thead><tr><th>Stüdyo ve dönem</th><th>Durum</th><th>Karar veren</th><th>Tarih (UTC)</th></tr></thead><tbody>
+{% for r in items if r.action != 'submit' %}<tr><td><a href="{{ url_for('miak_review', cid=r.course_id) }}">Stüdyo {{ r.studio }} · {{ r.term }}</a></td><td>{{ badge(r.action) }}</td><td>{{ r.actor_name }}</td><td>{{ r.at }}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% endblock %}

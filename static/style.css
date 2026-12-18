@@ -44,6 +44,18 @@ tbody tr:last-child td{border-bottom:0}
 .chip.Hakem.kararı,.chip.karar{background:var(--blue-bg);color:var(--blue)}
 .chip.Eksik{background:#EDEBE4;color:#3D4048}
 .chip.Devamsız{background:#F1E6C9;color:#6B4E0A}
+.miak-log{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}
+.miak-log li{margin-bottom:12px}
+.miak-log summary,.miak-criterion summary{cursor:pointer;font-weight:600;padding:6px 0}
+.miak-criterion{padding:6px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.miak-criterion summary span{margin-left:8px;color:var(--blue)}
+.miak-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:6px;border:0;padding:8px 0;margin:8px 0 16px;min-width:0}
+.miak-options legend{font-weight:600;font-size:14px}
+.miak-options label{cursor:pointer;padding:8px;border-radius:6px;background:var(--paper);font-weight:400}
+.miak-options label:has(input:checked){background:var(--blue-bg);color:var(--blue)}
+.miak-options input{width:16px;height:16px;vertical-align:middle;accent-color:var(--blue)}
+#miak-editor button:disabled{opacity:.5;cursor:not-allowed}
+#miak{min-width:0;overflow-wrap:anywhere}
 .small{font-size:13px;color:var(--muted)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .tabs a{padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);text-decoration:none;font-size:14px;background:#fff}

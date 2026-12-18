@@ -9,6 +9,7 @@
 {% for c, s in cards %}
 <a class="card" href="{{ url_for('course', cid=c.id) }}" style="text-decoration:none;display:block">
 <div class="small">{{ c.term }}</div>
+<div class="small">MiAK · <b>{{ miak_states.get(c.id, 'Taslak') }}</b></div>
 <h2 style="margin:4px 0 10px">Stüdyo {{ c.studio }}</h2>{% if coords.get(c.studio) %}<p class="small" style="margin:-6px 0 8px">Koordinatör: {{ coords[c.studio].name }}</p>{% endif %}
 <div class="row small" style="gap:8px">
 <span class="chip Tamam">{{ s.count['Tamam'] + s.count['Hakem kararı'] }} tamam</span>
