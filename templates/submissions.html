@@ -5,6 +5,10 @@
 {% if own %}
 {% from "_score.html" import tnav with context %}
 {{ tnav(c, nav, 'grup') }}
+<div class="tablebox"><table id="group-overview"><thead><tr><th>Öğrenci</th>{% for k,label in KINDS.items() %}<th>{{ label }}{{ ' teslimi' if k!='surec' }}</th>{% endfor %}</tr></thead>
+<tbody><tr><td>{{ total }}</td>{% for k in KINDS %}<td>{{ counts[k] }}/{{ total }}</td>{% endfor %}</tr></tbody></table></div>
+{% if resume %}<a class="btn clay" href="{{ resume }}">Değerlendirmeye devam et</a>{% endif %}
+{% if total!=rows|length and not only_missing %}<small>Dönem devamsızları özete dahil edilmez.</small>{% endif %}
 <p class="small no-print">Grup listesi ve dört teslimin durumu tek tabloda. Dolu işarete tıklayınca PDF açılır. Satır menüsünden ek süre, geçici şifre ve dönem devamsızlığı işlemlerine ulaşabilirsiniz. {% if teachers %} Grubun yürütücüleri: {{ teachers|join(', ') }}.{% endif %} İstisnai dosya işlemleri: <a href="{{ url_for('files_page', cid=c.id) }}">Dosyalar ve MiAK</a>.</p>
 {% else %}
 <div class="small">{{ c.term }}</div>
@@ -13,6 +17,7 @@
 {% endif %}
 {% if c.closed %}<div class="flash">Bu dönem kapandı. Bütün teslim alanları kilitli; dosyalar korunur ve görüntülenebilir.</div>{% endif %}
 
+{% if own %}<details class="card"><summary>Teslim tarihleri ve dosya işlemleri · {{ KINDS[kind] }}</summary>{% endif %}
 <section class="card" id="tarihler">
 <h2>Teslim tarihleri</h2>
 {% if manage and not c.closed %}
@@ -50,6 +55,7 @@
 </div>
 <p class="small">Öğrenci hesapları listeye eklenince kendiliğinden açılır. İlk giriş: {% if pw_mode == 'ad' %}öğrenci numarası ve <b>adı soyadı</b> (Türkçe karakterli ya da karaktersiz){% else %}öğrenci numarası ve <b>geçici şifre</b>{% endif %}; ilk girişte öğrenci kendi şifresini belirler.</p>
 
+{% if own %}</details>{% endif %}
 <div class="tablebox"><table class="subtable"><thead><tr><th>Öğrenci</th><th>No</th>{% if not grp %}<th>Grup</th>{% endif %}{% for k, label in KINDS.items() %}<th class="num">{{ label|replace('Süreç dosyası', 'Süreç') }}</th>{% endfor %}<th>Hesap</th>{% if (own or manage) and not c.closed %}<th class="no-print"></th>{% endif %}</tr></thead><tbody>
 {% for x in rows %}{% set r = x.r %}<tr {% if r.absent %}class="absent-row"{% endif %}>
 <td>{{ r.student_name or r.label }}{% if r.absent %} <span class="chip Devamsız">devamsız</span>{% endif %}</td><td>{{ r.number }}</td>{% if not grp %}<td>{{ r.group_code }}</td>{% endif %}

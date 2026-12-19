@@ -315,3 +315,46 @@ fieldset.logintype{border:0;padding:0;display:flex;gap:18px;flex-wrap:wrap}field
 .karne input[type=checkbox]{width:17px;height:17px;vertical-align:middle}
 .karne h2{margin-top:12px}
 @media(max-width:720px){.karne .k-bar{position:static}.karne .card{padding:12px}}
+
+/* v0.12 · Yönetim ve dönem planı */
+.admin-shell{--side:236px;padding-left:var(--side)}
+.admin-side{position:fixed;inset:0 auto 0 0;width:var(--side);background:var(--ink);color:var(--paper);padding:8px 10px;z-index:25;overflow:auto;border-right:1px solid #393c43}
+.side-toggle,.side-item{width:100%;padding:12px;display:flex;align-items:center;justify-content:flex-start;gap:13px;text-decoration:none;border:0;cursor:pointer;color:var(--paper);border-radius:8px;font-weight:600}
+.side-toggle{color:#bfc2c9;margin-bottom:20px;font-size:14px}
+.admin-side summary::-webkit-details-marker{display:none}
+.admin-side summary span:after{content:'+';position:absolute;right:24px}
+.admin-side details[open] summary span:after{content:'−'}
+.admin-side a:hover,.admin-side summary:hover,.side-toggle:hover{color:#fff;background:#30333b}
+.admin-side [aria-current],.admin-side details[open] summary{color:#ffac84;background:#352a26}
+.admin-side details a{display:block;color:#d7d8df;padding:9px 6px 9px 46px;text-decoration:none;font-size:14px;border-radius:6px}
+.admin-side .side-item{margin:5px 0}
+.side-small{--side:66px}
+.side-small .admin-side span,.side-small .admin-side details a{display:none}
+#k-summary td,#k-summary th{padding:7px 11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#k-summary tr.chosen{background:var(--clay-bg);box-shadow:inset 4px 0 var(--clay)}
+#k-summary tfoot{background:#FAF8F3}
+.k-steps a{display:inline-flex;align-items:center;gap:8px}
+.k-steps span{display:grid;place-items:center;width:23px;height:23px;border:1px solid currentColor;border-radius:50%;font-size:13px}
+.k-steps a.on span{background:var(--clay);color:white;border-color:var(--clay)}
+.karne dialog{max-width:min(94vw,480px);padding:22px;border-radius:12px;border:1px solid var(--line);color:var(--ink)}
+.karne dialog::backdrop{background:#16181D85}
+.k-impact{background:var(--clay-bg);padding:12px;border-radius:8px}
+.karne button:disabled{cursor:not-allowed;opacity:.5}
+.karne [hidden]{display:none!important}
+.karne #details{height:12px}
+.karne .k-counts{margin-bottom:16px}
+.karne .k-counts .n{font-size:24px}
+.karne .k-counts .l{font-size:13px}
+#group-overview td{font-weight:600;font-size:21px}
+#group-overview th{white-space:nowrap}
+.tablebox:has(#group-overview){margin-bottom:14px}
+@media(max-width:760px){
+.admin-shell{padding-left:0}
+.admin-shell .top .in{padding-left:60px}
+.admin-side{box-shadow:3px 0 20px #0002}
+.side-small .admin-side{width:52px;height:58px;padding:5px;border:0;overflow:hidden;box-shadow:none}
+.side-small .admin-side nav{display:none}
+.k-steps{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.k-steps a{padding:6px;font-size:14px}
+}
+@media print{.admin-shell{padding-left:0}.k-steps,.k-action{display:none}}

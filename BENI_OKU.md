@@ -1,4 +1,4 @@
-# MODULUS v0.11 · Pilot
+# MODULUS v0.12 · Pilot
 
 Mimarlık stüdyoları için jüri değerlendirme sistemi. Windows ve macOS'ta Python 3.10 veya üzeri gerekir. Uygulama kütüphaneleri `vendor` klasöründedir.
 
@@ -9,12 +9,18 @@ Mimarlık stüdyoları için jüri değerlendirme sistemi. Windows ve macOS'ta P
 1. ZIP dosyasını kullanıyorsanız önce tamamını çıkarın. `Modulus` klasörünü açın.
 2. Windows'ta **MODULUS_Baslat.bat**, macOS'ta **MODULUS_Baslat.command** dosyasını açın.
 3. Yeni pilotta **Akademik personel** seçilidir. Kullanıcı adı `admin`, başlangıç parolası `123456`. İlk girişte en az 10 karakterlik yeni parolanızı kaydedin.
-4. Mevcut personel hesaplarınızdan birini **Koordinatörler → Karne Koordinatörü** olarak seçin. Yönetici de üst menüden planlama yapabilir.
-5. **Karne ve Dönem Planlama** bölümünde öğrencileri aktarın, dönemi seçin, yürütücüleri belirleyin ve dağılımı inceleyin. [Kılavuz](belgeler/KARNE_KILAVUZU.md) · [Excel şablonları](belgeler/Excel_Sablonlari/)
+4. Mevcut personel hesaplarınızdan birini **Ayarlar → Koordinatörler → Karne Koordinatörü** olarak seçin. Yönetici de üst menüden planlama yapabilir.
+5. **Karne** bölümünde Öğrenciler, Yürütücüler, Dağıtım ve Kesinleştirme adımlarını izleyin. Her adımda stüdyo satırını seçerek ayrıntıları açın. [Kılavuz](belgeler/KARNE_KILAVUZU.md) · [Excel şablonları](belgeler/Excel_Sablonlari/)
 
 İlk çalıştırma bu bilgisayarla sınırlıdır. Yeni parolayı kaydettikten sonra başlatıcıyı kapatıp yeniden açarsanız aynı ağdaki kullanıcılar konsolda gösterilen adresten bağlanabilir. Yalnız bu bilgisayarda kullanmak için `python app.py --pilot --open` çalıştırın.
 
 **Kayıtlar** kullanıcı klasörünüzdeki `Modulus_Veri` dizinindedir. Pakette veritabanı yoktur. Yeni kurulumda yalnızca yönetici oluşturulur. Tekrar başlatma mevcut verileri veya parolayı sıfırlamaz. Pilot için tek bilgisayarda çalıştırın ve diğer kullanıcılarla o bilgisayarın adresini paylaşın.
+
+## v0.12 ile çalışma
+
+Sol menüyü üstteki düğmeyle daraltıp genişletin. Açık stüdyolar ve bekleyen işler ana sayfada görünür. **Karne** son adımı ve seçili stüdyoyu hatırlar. **Planı kaydet** dağılımı korur. Yeniden dağıtım ve kesinleştirme için seçili stüdyo ile bölümün tamamı ayrı seçeneklerdir. Kesinleşen stüdyolar toplu işlemlere girmez.
+
+[Yazdırılabilir kılavuz](belgeler/KARNE_KILAVUZU.pdf) · [Test raporu](belgeler/TEST_SONUCLARI.pdf)
 
 ## Görevler ve dönem işlemleri
 

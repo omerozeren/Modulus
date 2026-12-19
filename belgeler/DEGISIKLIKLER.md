@@ -1,3 +1,14 @@
+# MODULUS v0.12 · Kullanım kolaylığı
+
+- Planı kaydetme, yeniden dağıtım ve kesinleştirme birbirinden ayrıldı. Stüdyo ve bölüm işlemleri ayrı düğmelerle yürütülür. Kesinleşen stüdyolar toplu değişikliklerden korunur.
+- Yönetici işlemleri daraltılabilir sol menüde altı başlıkta toplandı.
+- Karne dört adıma ayrıldı. Son adım, dönem, stüdyo ve kaydedilmemiş yürütücü seçimleri kullanıcıya göre saklanır.
+- Yürütücünün ilk ekranı Grubum oldu. Dört teslimin sayıları ve yarım kalan değerlendirmeye dönüş bağlantısı eklendi.
+
+[Kılavuz](KARNE_KILAVUZU.pdf) · [Testler](TEST_SONUCLARI.pdf)
+
+---
+
 # MODULUS v0.11 · Karne ve Dönem Planlama
 
 - Yönetici tek bir akademik personele Karne Koordinatörü görevi verebilir.

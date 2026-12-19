@@ -141,7 +141,7 @@ def main():
         print(f'Terminalden değiştirmek için: python app.py --data "{data}" --change-admin-password admin')
         print("Aynı ağdan erişim için ardından MODULUS'u yeniden başlatın.")
     url = f"http://127.0.0.1:{port}"
-    print(f"\nMODULUS v0.11 çalışıyor: {url}")
+    print(f"\nMODULUS v0.12 çalışıyor: {url}")
     print(f"Veriler: {data}")
     print(f"Öğrenci teslimleri: {app.config['STORAGE'].root}")
     if a.lan and host == "0.0.0.0":

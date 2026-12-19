@@ -8,7 +8,7 @@ from io import BytesIO
 
 from . import balance, db, karne as k, karne_pool as pool, karne_reports as reports, service, sheet, submissions, xlsx
 
-TABS = {"ogrenciler": "Öğrenciler", "plan": "Dönem planlama", "dagitim": "Grup dağıtımı", "kesin": "Kesinleşen listeler"}
+TABS = {"ogrenciler": "Öğrenciler", "plan": "Yürütücüler", "dagitim": "Dağıtım", "kesin": "Kesinleştirme"}
 
 
 def access():
@@ -25,25 +25,55 @@ def limits(f):
     return nums
 
 
-def configure(p, f):
+def configure(p, f, scope):
     new = limits(f)
-    for s, groups in p["groups"].items():
-        size = f.get("count_"+s, "")
-        if size:
-            p["planned"][s] = int(size)
-        else:
-            p["planned"].pop(s,None)
+    selected = k.scope_of(p,scope)
+    for s in selected:
+        groups = [dict(gr) for gr in k.planned_groups(p,s)]
+        if "count_"+s in f:
+            size = f.get("count_"+s)
+            if size:
+                p["planned"][s] = int(size)
+            else:
+                p["planned"].pop(s,None)
         for i, gr in enumerate(groups):
             name = f"g_{s}_{i}"
             if name+"_seen" not in f:
                 raise ValueError("Grup bilgileri eksik. Sayfayı yenileyin.")
             k.capacity(gr, [int(uid) for uid in f.getlist(name) if uid], new,
                        int(f.get(name+"_aim") or 0), int(f.get(name+"_max") or 0))
-    p["limits"] = new
-    k.resize(p)
-    k.validate_staff(g.d,p,False)
-    k.clear(p)
-    g.d.execute("insert or replace into meta values('karne_limits',?)", (k.encode(new),))
+        p["studio_limits"][s] = new
+        k.stage_groups(p,s,groups)
+    if not scope:
+        p["limits"] = new
+    k.resize(p,selected)
+    k.validate_staff(g.d,p,False,selected,planned=True)
+    if not scope:
+        g.d.execute("insert or replace into meta values('karne_limits',?)", (k.encode(new),))
+
+
+def draft_key(p,s):
+    return f"karne_draft:{g.user['id']}:{p['id']}:{s}"
+
+
+def draft_base(p,s):
+    return k.fingerprint([k.planned_groups(p,s),k.limits_for(p,s),p["planned"].get(s)])
+
+
+def drafts(p):
+    saved = {}
+    for s in balance.STUDIOS:
+        if s in p["locked"]:
+            continue
+        entry = g.d.execute("select value from meta where key=?", (draft_key(p,s),)).fetchone()
+        if entry:
+            saved[s] = json.loads(entry[0])
+    return saved
+
+
+def confirm(f, scope):
+    if f.get("confirm") != (scope or "all"):
+        raise ValueError("Kapsamı ve sayıları kontrol edip işlemi onaylayın.")
 
 
 def preview_context(rows):
@@ -107,72 +137,111 @@ def post():
         pool.set_student(d,f.get("sid",type=int),sheet.clean(f.get("number")),sheet.clean(f.get("name")),
                          f.get("status"),bool(f.get("active")),actor)
         flash("Öğrenci bilgileri kaydedildi.")
-        return redirect_page("ogrenciler")
+        return redirect(url_for("karne",tab="ogrenciler",plan=f.get("pid"),studio=f.get("back_s") or None,
+                                filter=request.args.get("filter")))
     if act == "create":
         pid = k.create(d,f.get("term",""),actor)
-        return redirect(url_for("karne",tab="plan",plan=pid))
+        return redirect(url_for("karne",tab="ogrenciler",plan=pid))
     p = k.get(d,f.get("pid",type=int))
-    if act == "publish" and p["final"]:
-        return redirect_page("kesin",p)
+    s, sid, code = f.get("studio",""), f.get("sid",type=int), f.get("code","")
+    back = f.get("back_s") or s
+    if s and s not in balance.STUDIOS:
+        abort(400)
+    if act == "publish" and (p["final"] or s in p["locked"]):
+        return redirect_page("kesin",p,studio=s or None)
+    if act == "draft":
+        if (not s or s in p["locked"] or back!=s or request.args.get("studio") not in (None,"",s)
+                or p["rev"]!=f.get("rev",type=int) or f.get("base") != draft_base(p,s)):
+            return "Plan değişti",409
+        data = {key:f.getlist(key) for key in f if key in ("low","target","high","count_"+s)
+                or key.startswith("g_"+s+"_")}
+        payload = k.encode(dict(base=f["base"],fields=data))
+        if len(payload)>250000:
+            abort(413)
+        d.execute("insert or replace into meta values(?,?)",(draft_key(p,s),payload))
+        return "",204
     if p["rev"] != f.get("rev",type=int):
         raise ValueError("Başka bir işlem bu planı güncelledi. Güncel listeyi kontrol edin.")
-    s, sid, code = f.get("studio",""), f.get("sid",type=int), f.get("code","")
     tab, details, credentials = "plan", "", []
-    if p["final"]:
+    if act in ("previous","configure","discard") and (
+            (back and back!=s) or request.args.get("studio") not in (None,"",s)):
+        raise ValueError("Önce stüdyoyu seçin.")
+    if act == "discard" and s:
+        d.execute("delete from meta where key=?",(draft_key(p,s),))
+        return redirect_page("plan",p,studio=s)
+    if act in ("again","publish","distribute"):
+        if ((s and ((back and s!=back) or request.args.get("studio") not in (None,"",s))) or
+                (not s and (back or request.args.get("studio")) and f.get("all")!="1")):
+            raise ValueError("İşlem kapsamını seçin.")
+        selected = k.targets(p,s)
+        if act == "publish" or set(selected).intersection(p["distributed"]):
+            confirm(f,s)
+        if set(drafts(p)).intersection(selected) and act!="distribute":
+            raise ValueError("Önce Yürütücüler adımındaki taslak değişiklikleri kaydedin veya geri alın.")
+    if act in ("pin","move","swap","override","enable","disable"):
+        actual = k.find(p,sid)["studio"]
+        if (back and back != actual) or (s and s != actual):
+            abort(403)
+        back = actual
+    else:
+        actual = s
+    if actual in p["locked"] and act in ("add","correct_group","disable","enable","move","pin"):
         tab = "kesin"
         if act == "correct_group":
             details = k.change_group(d,p,s,code,[int(uid) for uid in f.getlist("teacher") if uid],
                                      int(f.get("aim") or 0),int(f.get("maximum") or 0))
         elif act == "pin":
             details = k.manual(p,sid,act)
-        elif act in ("add","disable","enable","move"):
-            if act == "add":
-                if not sid:
-                    sid = pool.set_student(d,None,sheet.clean(f.get("number")),sheet.clean(f.get("name")),
-                                           "active",True,actor)
+        else:
+            if act == "add" and not sid:
+                sid = pool.set_student(d,None,sheet.clean(f.get("number")),sheet.clean(f.get("name")),
+                                       "active",True,actor)
             details = k.correct(d,p,sid,act,code,s)
             if act == "add":
                 credentials = submissions.auto_issue(d,[k.find(p,sid)["number"]],actor)
-        else:
-            abort(403)
     elif act == "refresh":
         k.refresh(d,p)
-        details = "Havuz yenilendi"
+        tab,details = "ogrenciler","Havuz yenilendi"
     elif act == "override":
         r = k.find(p,sid)
+        k.scope_of(p,actual)
         k.override(r,f.get("desired",""))
-        k.resize(p)
-        k.clear(p)
+        k.scope_of(p,r["studio"])
+        k.resize(p,{actual,r["studio"]}-{""},preserve=True)
+        tab = "ogrenciler"
         details = f"{r['number']} · öneri {r['suggested']} → {r['studio'] or 'dahil değil'}"
     elif act == "previous":
-        k.previous_groups(d,p,f.get("previous",""))
+        k.previous_groups(d,p,f.get("previous",""),s)
         details = "Yürütücü planı alındı · " + f.get("previous","")
     elif act in ("configure","distribute","again"):
         if act != "again":
-            configure(p,f)
-        if act == "distribute" and any(not gr["teachers"] for groups in p["groups"].values() for gr in groups):
-            k.save(d,p,actor,"Grup planı kaydedildi")
-            flash("Plan kaydedildi. Dağıtmak için her gruba yürütücü seçin.")
-            return redirect_page("plan",p)
+            configure(p,f,s)
+            if s:
+                d.execute("delete from meta where key=?",(draft_key(p,s),))
         if act in ("distribute","again"):
-            k.run(d,p)
+            k.run(d,p,s)
             details,tab = "Sabitler korunarak dağıtıldı","dagitim"
         else:
             details = "Grup ve kapasite planı kaydedildi"
     elif act in ("pin","move","swap"):
+        k.scope_of(p,actual)
         other = next((r["sid"] for r in p["rows"] if r["number"] == f.get("other","").strip()),None)
         details,tab = k.manual(p,sid,act,code,other),"dagitim"
     elif act == "publish":
-        credentials = k.publish(d,p,actor)
+        credentials = k.publish(d,p,actor,s)
         details,tab = "Dağılım kesinleşti","kesin"
     else:
         abort(400)
+    if act in ("configure","previous","again","distribute","publish"):
+        details = ("STD "+s if s else "Tüm açık stüdyolar") + " · " + details
+    if act in ("configure","previous") and any(x in p["pending"] for x in k.scope_of(p,s)):
+        flash("Mevcut dağılım korundu. Yeni planı uygulamak için Dağıtım adımında yeniden dağıtımı onaylayın.")
     k.save(d,p,actor,details)
     flash(details)
     if credentials:
         return render_template("credentials.html",creds=[],student_creds=credentials,
-                               title=details,back=url_for("karne",tab=tab,plan=p["id"]))
-    return redirect_page(tab,p,studio=f.get("back_s") or None,edit=sid if act=="pin" else None)
+                               title=details,back=url_for("karne",tab=tab,plan=p["id"],studio=back or None))
+    return redirect_page(tab,p,studio=back or None,edit=sid if act=="pin" else None)
 
 
 def page(tab,pid,**extra):
@@ -181,30 +250,49 @@ def page(tab,pid,**extra):
     staff = pool.teachers(d)
     names = {uid:u["name"] for uid,u in staff.items()}
     available = {uid:u for uid,u in staff.items() if u["active"]}
-    scope = request.args.get("studio","")
+    scope = request.args.get("studio",g.get("resume_studio",""))
     if scope and scope not in balance.STUDIOS:
         scope = ""
     if tab not in TABS:
         abort(404)
-    if tab != "ogrenciler" and not pid:
-        pid = next((x["id"] for x in plans if bool(x["final"]) == (tab=="kesin")),None)
-    p = k.get(d,pid) if pid and tab != "ogrenciler" else None
-    if p and p["final"] != (tab == "kesin"):
-        return redirect_page("kesin" if p["final"] else "plan",p)
+    if not pid and plans:
+        pid = next((x["id"] for x in plans if not x["final"]),plans[0]["id"])
+    p = k.get(d,pid) if pid else None
+    if request.method=="GET":
+        cursor = k.encode(dict(tab=tab,plan=pid,studio=scope))
+        d.execute("insert or replace into meta values(?,?)",(f"karne_cursor:{g.user['id']}",cursor))
+        d.commit()
     ctx = dict(staff=staff,available=available,names=names,tab=tab,tabs=TABS,plans=plans,p=p,scope=scope,
                studios=balance.STUDIOS,statuses=pool.STATUSES,outcomes=pool.RESULTS,headers=pool.HEADERS,
                excluded=pool.EXCLUDE,**extra)
-    if tab == "ogrenciler":
-        if not extra:
-            rows = pool.population(d)
-            ctx.update(rows=rows,active_n=sum(r["active"] for r in rows),
-                       missing_n=sum(r["missing"] for r in rows))
+    if extra:
         return render_template("karne.html",**ctx)
+    live = pool.population(d,p["term"] if p else "") if tab=="ogrenciler" or not p else []
+    flags = request.args.get("filter","")
+    if tab=="ogrenciler":
+        ctx.update(active_n=sum(r["active"] for r in live),missing_n=sum(r["missing"] for r in live),
+                   pool_n=len(live),stale=p and not p["final"] and k.fingerprint(live)!=p["source"])
     if not p:
+        blank = dict(groups={s:[] for s in balance.STUDIOS},rows=live,limits=k.DEFAULTS,studio_limits={})
+        report = k.summary(blank)
+        ctx.update(report=report,rows=[r for r in live if r["studio"]==scope] if scope or flags=="review" else [],
+                   flags=flags,review_n=sum(not r["studio"] for r in live))
         return render_template("karne.html",**ctx)
     report = k.summary(p)
+    remaining = [] if p["final"] else k.targets(p)
+    pending = drafts(p)
+    def counts(studios):
+        return dict(studios=len(studios),groups=sum(len(k.planned_groups(p,s)) for s in studios),
+                    students=sum(report[s]["n"] for s in studios),
+                    ready=bool(studios) and all(s in p["distributed"] and s not in p["pending"] and
+                      not report[s]["unplaced"] and s not in pending and
+                      all(gr["teachers"] for gr in p["groups"][s]) for s in studios))
+    ctx.update(remaining=remaining,whole=counts(remaining),one=counts([scope]) if scope else None,
+               locked=scope in p["locked"],drafts=pending,review_n=sum(not r["studio"] for r in p["rows"]),
+               config={s:k.planned_groups(p,s) for s in balance.STUDIOS},
+               limits=k.limits_for(p,scope),base=draft_base(p,scope) if scope else "")
     jobs = defaultdict(list)
-    for s, groups in p["groups"].items():
+    for s, groups in ctx["config"].items():
         for gr in groups:
             for uid in gr["teachers"]:
                 jobs[uid].append(f"STD {s} · {gr['code']}")
@@ -218,29 +306,35 @@ def page(tab,pid,**extra):
     prior = sorted({r[0] for r in d.execute("select distinct term from courses")
                     if db.term_parts(r[0])["sort"][:2] < db.term_parts(p["term"])["sort"][:2]},
                    key=lambda x:db.term_parts(x)["sort"],reverse=True)
-    if p["final"]:
+    if scope in p["locked"]:
         people = {r["id"]:r for r in d.execute("select id,number,name,active from students order by number")}
         enrolled = set()
         for row in p["rows"]:
-            if row.get("eid"):
+            if row["studio"]:
                 enrolled.add(row["sid"])
                 row["name"] = people[row["sid"]]["name"]
         ctx.update(candidates=[v for uid,v in people.items() if v["active"] and uid not in enrolled])
     why = {r["sid"]:k.explain(p,r,names) for r in p["rows"]}
     selected = request.args.get("edit",type=int)
-    row = next((r for r in p["rows"] if r["sid"] == selected),None)
-    if row and p["final"] and row.get("eid"):
+    row = next((r for r in p["rows"] if r["sid"] == selected and r["studio"]==scope),None)
+    if row and scope in p["locked"] and row.get("eid"):
         ctx["impact"] = k.impact(d,row["eid"])
-    if p["final"] and scope and request.args.get("group"):
+    if scope in p["locked"] and request.args.get("group"):
         gr = k.get_group(p,scope,request.args["group"])
         impacts = [(r,k.impact(d,r["eid"])) for r in k.active(p,scope) if r["group"]==gr["code"]]
         ctx.update(editgroup=gr,impacts=impacts)
-    flags = request.args.get("filter","")
-    rows = [r for r in p["rows"] if not scope or r["studio"] == scope]
-    if tab in ("dagitim","kesin"):
-        rows = [r for r in rows if r["studio"] and (not p["final"] or r.get("eid"))]
+    rows = [r for r in p["rows"] if r["studio"]==scope] if scope or flags=="review" else []
+    if tab=="ogrenciler":
+        actual = {r["sid"]:r for r in live}
+        rows = [dict(r,active=actual[r["sid"]]["active"],name=actual[r["sid"]]["name"],
+                     status=actual[r["sid"]]["status"]) for r in rows if r["sid"] in actual]
+        old_ids = {r["sid"] for r in p["rows"]}
+        extra_rows = [dict(r,studio="",reason="Planda yok",outside=True) for r in live if r["sid"] not in old_ids]
+        ctx["review_n"] += len(extra_rows)
+        if flags=="review":
+            rows.extend(extra_rows)
     if flags in ("missing","repeat","overlap","unplaced","review","pin"):
-        rows = [r for r in rows if {"missing":r["missing"],"repeat":r["repeat"],"overlap":why[r["sid"]],
+        rows = [r for r in rows if {"missing":r["missing"],"repeat":r["repeat"],"overlap":why.get(r["sid"]),
                                     "unplaced":not r["group"],"review":not r["studio"],"pin":r["pin"]}[flags]]
     log = d.execute("select a.at,a.detail,u.name from audit a left join users u on u.id=a.user_id "
                     "where a.action='Karne planı' and a.detail like ? order by a.id desc limit 50",
@@ -248,7 +342,12 @@ def page(tab,pid,**extra):
     ctx.update(rows=rows,report=report,jobs=dict(jobs),prior=prior,why=why,selected=row,flags=flags,
                log=log,teachable=teachable,totals={key:sum(x[key] for x in report.values()) for key in
                ("n","repeat","new","suggested","unplaced","overlaps","missing","deficit")},
-               planned=sum(len(g) for g in p["groups"].values()))
+               planned=sum(len(g) for g in ctx["config"].values()))
+    if tab=="plan":
+        ctx["totals"]["deficit"] = sum(max(0,report[s]["n"]-sum(g["max"] for g in groups))
+                                       for s,groups in ctx["config"].items())
+    else:
+        ctx["planned"] = sum(len(g) for g in p["groups"].values())
     return render_template("karne.html",**ctx)
 
 
@@ -258,6 +357,12 @@ def register(app):
         access()
         tab = request.args.get("tab","ogrenciler")
         pid = request.args.get("plan",type=int)
+        if request.method=="GET" and not request.args:
+            last = g.d.execute("select value from meta where key=?", (f"karne_cursor:{g.user['id']}",)).fetchone()
+            if last:
+                saved = json.loads(last[0])
+                tab,pid = saved["tab"],saved["plan"]
+                g.resume_studio = saved["studio"]
         try:
             if request.method == "POST":
                 g.d.execute("begin immediate")
@@ -272,6 +377,9 @@ def register(app):
             flash(text)
             if request.method == "POST":
                 try:
+                    if not request.args:
+                        tab = request.form.get("view",tab)
+                        g.resume_studio = request.form.get("back_s","")
                     return page(tab,request.form.get("pid",type=int) or pid), 422
                 except ValueError:
                     pass
@@ -291,7 +399,7 @@ def register(app):
             p = k.get(g.d,pid)
             if not p["ready"]:
                 abort(409)
-            if p["final"]:
+            if p["locked"]:
                 names = dict(g.d.execute("select id,name from students"))
                 for r in p["rows"]:
                     r["name"] = names[r["sid"]]
@@ -299,6 +407,8 @@ def register(app):
             s, group = request.args.get("studio",""),request.args.get("group","")
             if s and s not in balance.STUDIOS:
                 abort(404)
+            if s and s not in p["distributed"]:
+                abort(409)
             if group:
                 k.get_group(p,s,group)
             data = reports.export(p,names,kind,s,group)

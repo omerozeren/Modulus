@@ -24,7 +24,56 @@ def get(d, pid):
     p = d.execute("select * from karne_plans where id=?", (pid,)).fetchone()
     if p is None:
         raise ValueError("Dönem planı bulunamadı.")
-    return dict(json.loads(p["data"]), id=p["id"], term=p["term"], final=bool(p["final"]), rev=p["revision"])
+    plan = dict(json.loads(p["data"]), id=p["id"], term=p["term"], final=bool(p["final"]), rev=p["revision"])
+    # v0.11 kayıtlarını ilk okumada yorumla, veritabanını yalnız kayıtta güncelle.
+    used = [s for s in STUDIOS if plan["groups"][s] or active(plan,s)]
+    plan.setdefault("locked", used.copy() if plan["final"] else [])
+    plan.setdefault("distributed", used.copy() if plan["ready"] else [])
+    plan.setdefault("pending", {})
+    plan.setdefault("studio_limits", {})
+    return plan
+
+
+def locked(d, course):
+    row = d.execute("select id from karne_plans where period=?", (db.academic_key(course["term"]),)).fetchone()
+    return bool(row and course["studio"] in get(d,row[0])["locked"])
+
+
+def scope_of(p, scope=""):
+    if scope and scope not in STUDIOS:
+        raise ValueError("Stüdyo seçimi geçersiz.")
+    if p["final"] or scope in p["locked"]:
+        raise ValueError("Kesinleşen stüdyo bu işlemle değiştirilemez.")
+    return [scope] if scope else [s for s in STUDIOS if s not in p["locked"]]
+
+
+def targets(p, scope=""):
+    return [s for s in scope_of(p,scope) if active(p,s) or planned_groups(p,s)]
+
+
+def planned_groups(p, s):
+    return p["pending"].get(s, p["groups"][s])
+
+
+def limits_for(p, s):
+    return p["studio_limits"].get(s, p["limits"])
+
+
+def stage_groups(p, s, groups):
+    """Dağılımı bozan yapısal değişiklikleri onaylı dağıtıma kadar ayrı tut."""
+    if s in p["locked"]:
+        raise ValueError("Kesinleşen stüdyo değiştirilemez.")
+    caps = {gr["code"]:gr["max"] for gr in groups}
+    rows = active(p,s)
+    pins = Counter(r["group"] for r in rows if r["pin"])
+    if any(n > caps.get(code,0) for code,n in pins.items()):
+        raise ValueError("Sabit öğrencilerin grubu veya kapasitesi değişemez. Önce sabitlemeyi kaldırın.")
+    counts = Counter(r["group"] for r in rows if r["group"])
+    if any(n > caps.get(code,0) for code,n in counts.items()):
+        p["pending"][s] = groups
+    else:
+        p["pending"].pop(s,None)
+        p["groups"][s] = groups
 
 
 def save(d, p, actor, detail):
@@ -44,7 +93,7 @@ def create(d, term, actor):
         raise ValueError("Dönem planı zaten var. Üst menüden seçin.")
     rows = pool.population(d, term)
     p = dict(rows=rows, source=fingerprint(rows), groups={s: [] for s in STUDIOS}, limits=DEFAULTS.copy(),
-             planned={}, ready=False)
+             planned={}, ready=False, locked=[], distributed=[], pending={}, studio_limits={}, final=False)
     row = d.execute("select value from meta where key='karne_limits'").fetchone()
     if row:
         p["limits"] = json.loads(row[0])
@@ -80,31 +129,22 @@ def use_groups(d, p, c):
     for g in d.execute("select * from groups where course_id=? order by id", (c["id"],)):
         staff = [r[0] for r in d.execute("select user_id from group_teachers where group_id=? order by user_id",
                                          (g["id"],)) if r[0] in enabled]
-        groups.append(group(g["code"], p["limits"], staff, g["unit"]))
+        groups.append(group(g["code"], limits_for(p,s), staff, g["unit"]))
     if groups:
-        p["groups"][s] = groups
+        stage_groups(p,s,groups)
         p["planned"][s] = len(groups)
 
 
-def previous_groups(d, p, term):
+def previous_groups(d, p, term, scope=""):
+    selected = scope_of(p,scope)
     if db.term_parts(term)["sort"][:2] >= db.term_parts(p["term"])["sort"][:2]:
         raise ValueError("Önceki bir dönemi seçin.")
-    if any(r["pin"] for r in p["rows"]):
-        raise ValueError("Önce sabitlemeleri kaldırın. Grup yapısı değişecek.")
     found = courses(d, term)
-    if not found:
+    if not set(found).intersection(selected):
         raise ValueError("Kaynak stüdyo bulunamadı.")
     for s, c in found.items():
-        if any(r["studio"] == s for r in p["rows"]):
+        if s in selected and active(p,s):
             use_groups(d, p, c)
-    clear(p)
-
-
-def clear(p):
-    p["ready"] = False
-    for r in p["rows"]:
-        if not r["pin"]:
-            r["group"] = ""
 
 
 def find(p, sid):
@@ -122,48 +162,58 @@ def override(row, desired):
     if row["pin"]:
         raise ValueError("Stüdyo değiştirmeden önce sabitlemeyi kaldırın.")
     row["manual"] = desired != "auto"
+    before = row["studio"]
     row["studio"] = row["suggested"] if desired == "auto" else ("" if desired == "-" else desired)
-    row["group"] = ""
+    if before != row["studio"]:
+        row["group"] = ""
     row["fails"] = sum(x["studio"] == row["studio"] and x["result"] == "fail" for x in row["history"])
     row["repeat"] = bool(row["fails"] or (row["status"] == "repeat" and not row["history"]))
 
 
 def refresh(d, p):
+    scope_of(p)
     fresh = pool.population(d, p["term"])
     p["source"] = fingerprint(fresh)
     old = {r["sid"]: r for r in p["rows"]}
-    for row in fresh:
+    for i,row in enumerate(fresh):
         other = old.get(row["sid"])
-        if not other:
+        if other and other["studio"] in p["locked"]:
+            fresh[i] = other
             continue
-        if other["manual"] and row["active"] and row["status"] not in pool.EXCLUDE:
+        if other and other["manual"] and row["active"] and row["status"] not in pool.EXCLUDE:
             override(row, other["studio"] or "-")
-        if other["pin"]:
-            if row["studio"] != other["studio"]:
-                raise ValueError(row["number"] + " için önce sabitlemeyi kaldırın.")
-            row.update(pin=True, group=other["group"])
+        if row["studio"] in p["locked"]:
+            row.update(studio="",reason="Kesin listeye ayrıca ekleyin")
+        if other and row["studio"] == other["studio"]:
+            for key in ("pin","group","moved"):
+                if key in other:
+                    row[key] = other[key]
+        elif other and other["pin"]:
+            raise ValueError(row["number"] + " için önce sabitlemeyi kaldırın.")
     p["rows"] = fresh
-    resize(p)
-    clear(p)
+    resize(p, preserve=True)
 
 
-def resize(p):
+def resize(p, selected=None, preserve=False):
     counts = Counter(r["studio"] for r in p["rows"])
-    for s in STUDIOS:
-        groups = p["groups"][s]
-        k = p["planned"].get(s) or balance.recommend(counts[s], *p["limits"])
+    for s in STUDIOS if selected is None else selected:
+        if s in p["locked"]:
+            continue
+        groups = list(planned_groups(p,s))
+        limits = limits_for(p,s)
+        k = p["planned"].get(s) or balance.recommend(counts[s], *limits)
         if k < 0 or k > 500:
             raise ValueError("Grup sayısı 0 ile 500 arasında olmalı.")
-        if any(r["pin"] and r["studio"] == s and r["group"] not in {g["code"] for g in groups[:k]}
-               for r in p["rows"]):
-            raise ValueError("Sabit öğrencisi olan grup kaldırılamaz.")
+        if preserve and (s in p["distributed"] or any(g["teachers"] for g in groups)):
+            continue
         del groups[k:]
         i = 0
         while len(groups) < k:
             code = chr(65+i) if i < 26 else f"G{i+1}"
             i += 1
             if not any(g["code"] == code for g in groups):
-                groups.append(group(code, p["limits"]))
+                groups.append(group(code, limits))
+        stage_groups(p,s,groups)
 
 
 def capacity(g, ids, limits, target=0, top=0):
@@ -179,9 +229,10 @@ def capacity(g, ids, limits, target=0, top=0):
              weight=aim if aim != default else 0, custom=bool(top or target))
 
 
-def validate_staff(d, p, required=True):
+def validate_staff(d, p, required=True, selected=None, planned=False):
     available = pool.teachers(d, active=True)
-    for s, groups in p["groups"].items():
+    for s in STUDIOS if selected is None else selected:
+        groups = planned_groups(p,s) if planned else p["groups"][s]
         assigned = set()
         for g in groups:
             if required and not g["teachers"]:
@@ -196,18 +247,25 @@ def validate_staff(d, p, required=True):
 
 def check_source(d, p):
     if fingerprint(pool.population(d, p["term"])) != p["source"]:
-        raise ValueError("Öğrenci havuzu veya sonuçlar değişti. Dönem planlamada havuzu yenileyin.")
+        raise ValueError("Öğrenci havuzu veya sonuçlar değişti. Öğrenciler adımında havuzu yenileyin.")
 
 
-def run(d, p):
-    validate_staff(d, p)
+def run(d, p, scope=""):
+    selected = targets(p,scope)
+    if not selected:
+        raise ValueError("Dağıtılacak stüdyo yok.")
+    validate_staff(d, p, selected=selected, planned=True)
     check_source(d, p)
-    for s in STUDIOS:
-        rows = [r for r in p["rows"] if r["studio"] == s]
+    for s in selected:
+        if s in p["pending"]:
+            p["groups"][s] = p["pending"].pop(s)
+        rows = active(p,s)
         balance.distribute(rows, p["groups"][s], secrets.randbits(64))
         for r in rows:
             if not r["pin"]:
                 r["moved"] = False
+        if s not in p["distributed"]:
+            p["distributed"].append(s)
     p["ready"] = True
 
 
@@ -222,7 +280,7 @@ def get_group(p, s, code):
     return g
 
 
-def check_size(p, require_all=False):
+def check_size(p, require_all=False, selected=STUDIOS):
     assigned = set()
     for r in p["rows"]:
         if not r["studio"] or r.get("off"):
@@ -230,13 +288,15 @@ def check_size(p, require_all=False):
         if r["sid"] in assigned:
             raise ValueError(f"{r['number']} birden çok kez atandı.")
         assigned.add(r["sid"])
+        if r["studio"] not in selected:
+            continue
         if r["group"]:
             get_group(p, r["studio"], r["group"])
         elif require_all or r["pin"]:
             raise ValueError(f"{r['number']} atanamadı. Kapasiteyi ve grup seçimini kontrol edin.")
-    if require_all and not assigned:
+    if require_all and not any(active(p,s) for s in selected):
         raise ValueError("Kesinleştirilecek öğrenci bulunamadı.")
-    for s in STUDIOS:
+    for s in selected:
         counts = Counter(r["group"] for r in active(p, s))
         for g in p["groups"][s]:
             if counts[g["code"]] > g["max"]:
@@ -245,7 +305,7 @@ def check_size(p, require_all=False):
 
 def manual(p, sid, action, code="", other=None):
     r = find(p, sid)
-    if not p["ready"] or not r["studio"] or r.get("off"):
+    if r["studio"] not in p["distributed"] or r.get("off") or r["studio"] in p["pending"]:
         raise ValueError("Önce dağıtım yapın.")
     old = r["group"]
     if action == "pin" and old:
@@ -292,7 +352,7 @@ def summary(p):
             if not w:
                 return not rows
             return all(abs(fn(g)*w - total*balance.weight(g)) < w for g in stats)
-        out[s] = dict(n=count, new=count-repeat, repeat=repeat, suggested=balance.recommend(count,*p["limits"]),
+        out[s] = dict(n=count, new=count-repeat, repeat=repeat, suggested=balance.recommend(count,*limits_for(p,s)),
                       deficit=max(count-sum(g["max"] for g in groups), 0), groups=stats, grades=grades,
                       repeats_ok=balanced(lambda g: g["repeats"]), size_ok=balanced(lambda g: g["n"]),
                       grades_ok=all(balanced(lambda g: g["letters"][x]) for x in grades),
@@ -335,18 +395,20 @@ def ensure_unique(d, p, sid):
         raise ValueError("Öğrencinin bu dönemde bir kaydı var. Mevcut kaydı düzeltin.")
 
 
-def publish(d, p, actor):
+def publish(d, p, actor, scope=""):
     """Çağıran kod tek bir BEGIN IMMEDIATE içinde planı kaydeder. Hatalar tüm dönem için geri alınır."""
-    if p["final"]:
+    if p["final"] or scope in p["locked"]:
         return []
-    if not p["ready"]:
-        raise ValueError("Önce dağıtımı çalıştırıp sonuçları kontrol edin.")
+    selected = targets(p,scope)
+    if not selected or any(s not in p["distributed"] or s in p["pending"] for s in selected):
+        raise ValueError("Önce ilgili stüdyolarda dağıtımı çalıştırıp sonuçları kontrol edin.")
     check_source(d,p)
-    validate_staff(d,p)
-    check_size(p,True)
+    validate_staff(d,p,selected=selected)
+    check_size(p,True,selected)
     old = courses(d, p["term"])
     numbers = []
-    for s, groups in p["groups"].items():
+    for s in selected:
+        groups = p["groups"][s]
         if not groups:
             continue
         c = old.get(s)
@@ -381,7 +443,8 @@ def publish(d, p, actor):
             r["eid"] = enroll(d,cid,get_group(p,s,r["group"])["gid"],r["sid"])
             numbers.append(r["number"])
         db.assign_blind_codes(d, cid)
-    p["final"] = True
+    p["locked"].extend(selected)
+    p["final"] = not targets(p)
     return submissions.auto_issue(d, numbers, actor)
 
 def impact(d, eid):
@@ -412,14 +475,19 @@ def impact(d, eid):
 def opened(d, p, g):
     c = d.execute("select c.* from courses c join groups g on g.course_id=c.id where g.id=? and c.id=?",
                   (g["gid"], g["cid"])).fetchone()
-    if not p["final"] or not c or c["closed"] or db.academic_key(c["term"]) != db.academic_key(p["term"]):
+    if not c or c["studio"] not in p["locked"] or c["closed"] or db.academic_key(c["term"]) != db.academic_key(p["term"]):
         raise ValueError("Stüdyo kapalı veya kayıt değişti.")
     return c
 
 
 def correct(d, p, sid, action, code="", studio=""):
     if action == "add":
-        new = next((r for r in pool.population(d, p["term"]) if r["sid"] == sid), None)
+        if any(r["sid"]==sid and r["studio"] for r in p["rows"]):
+            raise ValueError("Öğrenci başka bir stüdyoda planlanmış veya kayıtlı.")
+        fresh = pool.population(d, p["term"])
+        if not p["final"] and fingerprint([r for r in fresh if r["sid"]!=sid]) == p["source"]:
+            p["source"] = fingerprint(fresh)
+        new = next((r for r in fresh if r["sid"] == sid), None)
         if not new or not new["active"] or new["status"] in pool.EXCLUDE:
             raise ValueError("Öğrenciyi havuzda aktifleştirin.")
         ensure_unique(d, p, sid)
@@ -430,7 +498,7 @@ def correct(d, p, sid, action, code="", studio=""):
         new["eid"] = enroll(d,c["id"],target["gid"],sid)
         db.assign_blind_codes(d,c["id"])
         p["rows"] = [r for r in p["rows"] if r["sid"] != sid] + [new]
-        check_size(p, True)
+        check_size(p, True, [studio])
         return f"{new['number']} · STD {studio} · {code} eklendi"
     r = find(p,sid)
     if not r.get("eid"):
@@ -462,11 +530,11 @@ def change_group(d, p, s, code, ids, target, maximum):
     g = get_group(p,s,code)
     c = opened(d,p,g)
     old = set(g["teachers"])
-    capacity(g,ids,p["limits"],target,maximum)
+    capacity(g,ids,limits_for(p,s),target,maximum)
     check_size(p)
     if old == set(ids):
         return f"STD {s} {code} · kapasite {g['target']}/{g['max']}"
-    validate_staff(d,p)
+    validate_staff(d,p,selected=[s])
     issues = []
     for r in active(p,s):
         if r["group"] == code:
@@ -500,7 +568,7 @@ def merge_identity(d, keep, drop):
     for r in d.execute("select id,data from karne_plans").fetchall():
         p = json.loads(r["data"])
         changed = False
-        for groups in p["groups"].values():
+        for groups in [*p["groups"].values(), *p.get("pending",{}).values()]:
             for g in groups:
                 if drop in g["teachers"]:
                     g["teachers"] = merged(g["teachers"])

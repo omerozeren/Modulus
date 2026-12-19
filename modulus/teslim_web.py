@@ -21,7 +21,7 @@ from pathlib import Path
 from flask import Response, abort, flash, g, jsonify, redirect, render_template, request, send_file, url_for
 
 from . import db as dbm
-from . import service
+from . import service, jury
 from . import storage as stg
 from . import submissions as subm
 
@@ -303,7 +303,20 @@ def register(app, h, demo: bool) -> None:
         if request.args.get("eksik") == "1":
             rows = [x for x in rows if kind not in x["subs"] and not x["r"]["absent"]]
         groups = g.d.execute("select * from groups where course_id=? order by id", (cid,)).fetchall() if not own else []
+        resume = None
+        if own and not c["closed"]:
+            team = jury.team_rows(g.d,c,grp["id"],g.user["id"])
+            pending = [r for r in team if r["final_status"]!=jury.DONE]
+            partial = next((r for r in pending if r["own_draft"] or r["guest_draft"] or r["n_entries"]),None)
+            if not partial and pending and len(pending)<len(team):
+                partial = pending[0]
+            if partial:
+                resume = url_for("final_page",cid=cid,e=partial["eid"])
+            elif any(0 < sum(x["r"][key] is not None or x["r"][key+"_absent"] for x in counted) < len(counted)
+                     for key in ("vize1","vize2")):
+                resume = url_for("vize_page",cid=cid)
         return render_template("submissions.html", c=c, grp=grp, own=own, manage=manage, rows=rows,
+                               resume=resume, counts={k:sum(k in x["subs"] for x in counted) for k in subm.KINDS},
                                dls=status["deadlines"], kind=kind, total=len(counted), done_n=done_n,
                                groups=groups, KINDS=subm.KINDS, pw_mode=subm.pw_mode(g.d),
                                windows={k: subm.window(c, k, status["deadlines"].get(k), None) for k in subm.KINDS},

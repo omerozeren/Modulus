@@ -42,3 +42,90 @@
   all(".k-staff input[type=checkbox],#planning [name=target],#planning [name=high]").forEach(inp=>inp.onchange=sync);
   sync();
 })();
+
+(() => {
+  for (const button of document.querySelectorAll("[data-open]")) {
+    const dialog = button.form.querySelector("dialog");
+    button.onclick = () => dialog.showModal();
+    dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
+  }
+  const plan = document.querySelector("#planning");
+  if (!plan) return;
+  const message = document.querySelector("#draft-status");
+  const saved = JSON.parse(document.querySelector("#saved-plan").textContent);
+  const undo = plan.querySelector("[value=discard]");
+  const fields = [...plan.querySelectorAll("input[name]:not([type=hidden])")];
+  const show = text => {
+    message.textContent = text;
+    undo.hidden = false;
+  };
+  if (saved) {
+    if (saved.base === plan.dataset.draft) {
+      for (const input of fields) {
+        const data = saved.fields[input.name] || [];
+        if (input.type === "checkbox") input.checked = data.includes(input.value);
+        else if (data.length) input.value = data[0];
+      }
+      plan.querySelector(".k-staff input[type=checkbox]")?.dispatchEvent(new Event("change"));
+      show("Taslak geri yüklendi. Uygulamak için planı kaydedin.");
+    } else {
+      show("Plan değişti. Eski taslağı uygulamadan önce seçimleri kontrol edin.");
+    }
+  }
+  let dirty = false, sending, leaving = false, timer;
+  async function flush() {
+    clearTimeout(timer);
+    if (sending) await sending;
+    if (!dirty) return true;
+    const payload = new URLSearchParams(new FormData(plan));
+    payload.set("act", "draft");
+    dirty = false;
+    sending = fetch(location.href, {method:"POST",body:payload,keepalive:true})
+      .then(r => r.status === 204).catch(() => false);
+    const ok = await sending;
+    sending = null;
+    if (!ok) {
+      dirty = true;
+      show("Taslak kaydedilemedi. Bağlantıyı ve plan sürümünü kontrol edin.");
+      return false;
+    }
+    if (dirty) return flush();
+    show("Taslak saklandı. Uygulamak için planı kaydedin.");
+    return true;
+  }
+  for (const el of fields) el.addEventListener("input", () => {
+    dirty = true;
+    show("Taslak saklanıyor…");
+    clearTimeout(timer);
+    timer = setTimeout(flush, 300);
+  });
+  document.addEventListener("click", async e => {
+    const dest = e.target.closest("a[href],tr[data-href]");
+    if (!dest || (!dirty && !sending) || e.ctrlKey || e.metaKey || e.target.closest("input,button")) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (await flush()) location.href = dest.href || dest.dataset.href;
+  },true);
+  document.addEventListener("submit", async e => {
+    if (leaving) return;
+    const form = e.target, button = e.submitter;
+    if (form===plan && button?.value==="discard") {
+      clearTimeout(timer);
+      leaving=true;
+      return;
+    }
+    if (!dirty && !sending) return;
+    e.preventDefault();
+    if (await flush()) {
+      leaving = true;
+      form.requestSubmit(button || undefined);
+    }
+  },true);
+  window.addEventListener("beforeunload", e => {
+    if (!leaving && (dirty || sending)) {
+      flush();
+      e.preventDefault();
+      e.returnValue = true;
+    }
+  });
+})();

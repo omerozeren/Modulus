@@ -1,4 +1,4 @@
-# MODULUS v0.11 · sunucu kurulumu (Bilgi İşlem için)
+# MODULUS v0.12 · sunucu kurulumu (Bilgi İşlem için)
 
 Sunucuda aşağıdaki hizmeti veya Docker kurulumunu kullanın. Masaüstüne özel `--pilot` seçeneğini sunucu komutuna eklemeyin. Yeni sunucu kurulumu yöneticiyi tek kullanımlık kodla oluşturur.
 

@@ -1,7 +1,4 @@
-<div class="row k-between"><h2>{{ p.term }} · {{ 'Kesin liste' if p.final else 'Dağılım önizlemesi' }}</h2>
-<b>{{ totals.n }} öğrenci · {{ planned }} grup</b></div>
-<div class="row"><a href="{{ link(tab) }}">Tümü</a>{% for s,x in report.items() if x.groups or x.n %}<a href="{{ link(tab,s) }}" class="{{ 'k-warn' if scope==s }}">STD {{ s }} ({{ x.n }})</a>{% endfor %}</div>
-{% if p.final %}<details class="card"><summary>Yeni öğrenci ekle</summary>
+{% if locked %}<details class="card"><summary>Yeni öğrenci ekle</summary>
 {% if scope and p.groups[scope] %}
 <form method="post">{{ form('add') }}<input type="hidden" name="studio" value="{{ scope }}">
 <div class="row"><select name="sid" aria-label="Havuzdan öğrenci"><option value="">Yeni öğrenci</option>{% for r in candidates %}<option value="{{ r.id }}">{{ r.number }} · {{ r.name }}</option>{% endfor %}</select>
@@ -17,7 +14,7 @@
 {% if r.off %}<button name="act" value="enable">Dönem kaydını etkinleştir</button>{% else %}
 {% if r.group %}<button class="ghost small" name="act" value="pin">{{ 'Sabitlemeyi kaldır' if r.pin else 'Öğrenciyi sabitle' }}</button>{% endif %}
 {% if not r.pin %}<select name="code" aria-label="Yeni grup">{% for gr in p.groups[r.studio] %}<option {{ 'selected' if gr.code==r.group }}>{{ gr.code }}</option>{% endfor %}</select><button class="small" name="act" value="move">Grubu değiştir</button>
-{% if not p.final %}<input type="text" name="other" list="swap-options" placeholder="Diğer öğrenci numarası"><datalist id="swap-options">{% for t in p.rows if t.studio==r.studio and t.sid!=r.sid and not t.pin %}<option value="{{ t.number }}">{{ t.name }} · {{ t.group }}</option>{% endfor %}</datalist>
+{% if not locked %}<input type="text" name="other" list="swap-options" placeholder="Diğer öğrenci numarası"><datalist id="swap-options">{% for t in p.rows if t.studio==r.studio and t.sid!=r.sid and not t.pin %}<option value="{{ t.number }}">{{ t.name }} · {{ t.group }}</option>{% endfor %}</datalist>
 <button class="small" name="act" value="swap">Yer değiştir</button>
 {% else %}<button class="small ghost" name="act" value="disable">Dönem kaydını pasifleştir</button>{% endif %}{% endif %}{% endif %}</form>{% endif %}</section>{% endif %}
 {% if editgroup %}<section class="card" id="edit"><h2>STD {{ scope }} · Grup {{ editgroup.code }}</h2>
@@ -26,7 +23,7 @@
 <form method="post">{{ form('correct_group') }}<input type="hidden" name="studio" value="{{ scope }}"><input type="hidden" name="code" value="{{ editgroup.code }}">
 {{ teacher_list(editgroup,'teacher') }}<div class="row"><label>Hedef <input type="number" name="aim" value="{{ editgroup.target if editgroup.custom else '' }}" placeholder="{{ editgroup.target }}" min="1"></label>
 <label>Maksimum <input type="number" name="maximum" value="{{ editgroup.max if editgroup.custom else '' }}" placeholder="{{ editgroup.max }}" min="1"></label><button>Değişiklikleri kaydet</button></div></form></section>{% endif %}
-{% for s,x in report.items() if (not scope or scope==s) and (x.n or x.groups) %}
+{% for s,x in report.items() if scope==s and (x.n or x.groups) %}
 <section class="card"><div class="row k-between"><h2>STD {{ s }} · {{ x.n }} öğrenci</h2><div class="row">{{ reportlink('class','Sınıf Excel',s) }} {{ reportlink('lists','Sınıf PDF',s) }}</div></div>
 <div class="row k-health">
 {% for good,label,fl in [(not x.deficit,'Kapasite' if not x.deficit else 'Kapasite açığı '~x.deficit,'unplaced'),(x.size_ok,'Grup sayıları',''),(x.grades_ok,'Harf dağılımı',''),(x.repeats_ok,'Tekrar dağılımı','repeat'),(not x.overlaps,'Yürütücü tekrarı '~x.overlaps,'overlap')] %}
@@ -34,18 +31,10 @@
 {% if x.missing %}<a class="warn" href="{{ link(tab,s,'missing') }}#liste">Eksik geçmiş {{ x.missing }}</a>{% endif %}
 {% if x.unplaced %}<a class="bad" href="{{ link(tab,s,'unplaced') }}#liste">Atanamayan {{ x.unplaced }}</a>{% endif %}</div>
 <div class="tablebox"><table><thead><tr><th>Grup</th><th>Yürütücü</th><th>Öğrenci / Üst sınır</th><th>Önceki ort.</th><th>Tekrar</th><th>Hoca tekrarı</th><th>Liste</th></tr></thead><tbody>
-{% for gr in x.groups %}<tr><td>{{ gr.code }} {% if p.final %}<a href="{{ url_for('karne',tab=tab,plan=p.id,studio=s,group=gr.code) }}#edit">Düzenle</a>{% endif %}</td><td>{% for uid in gr.teachers %}{{ names[uid] }}{{ ', ' if not loop.last }}{% endfor %}</td>
+{% for gr in x.groups %}<tr><td>{{ gr.code }} {% if locked %}<a href="{{ url_for('karne',tab=tab,plan=p.id,studio=s,group=gr.code) }}#edit">Düzenle</a>{% endif %}</td><td>{% for uid in gr.teachers %}{{ names[uid] }}{{ ', ' if not loop.last }}{% endfor %}</td>
 <td>{{ gr.n }} / {{ gr.max }}</td><td>{{ gr.avg|r1 }}</td><td>{{ gr.repeats }}</td><td>{{ gr.overlaps }}</td><td>{{ reportlink('class','Excel',s,gr.code) }} · {{ reportlink('lists','PDF',s,gr.code) }}</td></tr>{% endfor %}</tbody></table></div>
 <details><summary>Harf notu dağılımı</summary><div class="tablebox"><table><thead><tr><th>Grup</th>{% for grade in x.grades %}<th>{{ grade }}</th>{% endfor %}<th>Tekrar</th></tr></thead>
 <tbody>{% for gr in x.groups %}<tr><td>{{ gr.code }}</td>{% for grade in x.grades %}<td>{{ gr.letters.get(grade,0) }}</td>{% endfor %}<td>{{ gr.repeats }}</td></tr>{% endfor %}</tbody></table></div></details></section>{% endfor %}
-<div class="row k-bar">
-{% if not p.final %}<form method="post">{{ form('again') }}<button class="ghost">Yeniden dağıt · sabitleri koru</button></form>
-<a href="#liste">Manuel düzenle</a>{% endif %}
-{{ reportlink('excel','Excel indir') }}
-{% if not p.final %}<form method="post">{{ form('publish') }}<button class="clay" {{ 'disabled' if totals.unplaced or not totals.n }}>Kesinleştir</button></form>{% endif %}
-</div>
-<section class="card"><div class="row"><b>Duyuru listeleri</b>{{ reportlink('class','Excel') }} {{ reportlink('lists','PDF') }}</div>
-<div class="row"><b>Komisyon</b>{{ reportlink('plan','Dönem planı PDF') }} {{ reportlink('staff','Görevlendirme PDF') }} {{ reportlink('balance','Denge raporu PDF') }}</div></section>
 <section class="card" id="liste"><div class="row"><h2>Öğrenciler · {{ rows|length }}</h2><input type="search" placeholder="Numara veya ad ara" data-table="k-assigned"><a href="{{ link(tab,scope) }}#liste">Filtreyi kaldır</a><a href="{{ link(tab,scope,'pin') }}#liste">Sabitler</a></div>
 <div class="tablebox k-scroll"><table id="k-assigned"><thead><tr><th>Öğrenci</th><th>Stüdyo</th><th>Grup</th><th>Önceki not</th><th>Kontrol</th><th>İşlem</th></tr></thead>
 <tbody>{% for r in rows %}<tr data-searchtext="{{ r.number }} {{ r.name }}"><td>{{ r.number }} · {{ r.name }}</td><td>{{ r.studio }}</td><td>{{ r.group or 'Atanamadı' }} {{ '· Sabit' if r.pin }} {{ '· Pasif' if r.off }}</td><td>{{ r.grade or '–' }} · {{ r.score|r1 }} {{ '· Tekrar' if r.repeat }}</td>

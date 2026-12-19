@@ -204,7 +204,7 @@ class Doc:
         obj(2, f"<< /Type /Pages /Kids [{kids}] /Count {len(self.pages)} >>".encode())
         obj(3, FONTS % b"Helvetica")
         obj(4, FONTS % b"Helvetica-Bold")
-        obj(5, b"<< /Title " + _literal(self.title or "MODULUS") + b" /Producer (MODULUS v0.11) >>")
+        obj(5, b"<< /Title " + _literal(self.title or "MODULUS") + b" /Producer (MODULUS v0.12) >>")
         for img_id, num in img_obj.items():
             im = self.images[img_id]
             data = im["path"].read_bytes()

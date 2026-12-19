@@ -18,7 +18,7 @@ def template(kind):
 
 def tables(p, names, scope=""):
     public, assignments, stats, letters, repeat, collisions, pending = [], [], [], [], [], [], []
-    grades = sorted({r["grade"] or "Yok" for r in p["rows"] if r["studio"] and not r.get("off")})
+    grades = sorted({r["grade"] or "Yok" for r in p["rows"] if r["studio"] and (not scope or r["studio"]==scope) and not r.get("off")})
     appendix = []
     summary = karne.summary(p)
     for s in balance.STUDIOS:
@@ -67,7 +67,7 @@ def tables(p, names, scope=""):
 
 def export(p, names, kind, scope="", code=""):
     tabs = tables(p,names,scope)
-    title = p["term"] + (" · Kesin" if p["final"] else " · Taslak")
+    title = p["term"] + (" · Kesin" if p["final"] or scope in p["locked"] else " · Taslak")
     if kind == "excel":
         return xlsx.make_book(tabs,formatted=True)
     if kind in ("class", "lists"):
@@ -105,7 +105,7 @@ def export(p, names, kind, scope="", code=""):
             pg.text(37,pg.h-57,heading,16,True,"#FFFFFF")
             if sub:
                 pg.text(37,pg.h-101,pdfdoc.fit(sub,520,9),9)
-            pg.text(37,24,"MODULUS v0.11   /   Karne ve Dönem Planlama",8,False,"#546965")
+            pg.text(37,24,"MODULUS v0.12   /   Karne ve Dönem Planlama",8,False,"#546965")
             pg.text(556,24,str(len(doc.pages)),9,True,align="right")
             return pg
         pg = page()

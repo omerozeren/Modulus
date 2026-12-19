@@ -24,7 +24,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import db as dbm
 from . import files as fs
-from . import evidence, jury, miak, rules, service, coursepdf
+from . import evidence, jury, miak, rules, service, coursepdf, karne
 from . import storage as stg
 from . import submissions as subm
 from . import sheet as sheetmod
@@ -687,7 +687,12 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
             for c in courses:
                 s = service.summary(service.course_results(g.d, c), c["pass_mark"])
                 cards.append((c, s))
-            return render_template("admin_home.html", cards=cards, coords=service.coordinators(g.d), miak_states=states)
+            current = [summary for course,summary in cards if not course["closed"]]
+            pending = {key:sum(x["count"][key] for x in current) for key in ("Eksik","Hakemde")}
+            pending["plans"] = g.d.execute("select count(*) from karne_plans where final=0").fetchone()[0]
+            return render_template("admin_home.html", cards=cards, coords=service.coordinators(g.d),
+                                   miak_states=states, pending=pending, opened=len(current),
+                                   keys=sorted(my_studios(), key=miak._roman))
         if g.mode == "genel":
             return redirect(url_for("overview"))
         uid = g.user["id"]
@@ -949,9 +954,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
                                miak_warn=miak.mapping_warning(crit), bench=benchmark(),
                                guest_rows=service.guest_report(g.d, c, results), coord=coord,
                                blind=blind_pending(c), manage=manage,
-                               roster_admin=is_sys() and not g.d.execute(
-                                   "select 1 from karne_plans where final=1 and period=?",
-                                   (dbm.academic_key(c["term"]),)).fetchone(),
+                               roster_admin=is_sys() and not karne.locked(g.d,c),
                                s=service.summary(results, c["pass_mark"]), rep=rep, names=names,
                                groups=groups, teachers=teachers, gteachers=gteachers, mods=mods, all_users=all_users,
                                assignable=[u for u in active if u["id"] not in in_course and u["kind"] != "hakem"],
@@ -1133,8 +1136,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
         if not can_manage(c):
             abort(403)
         if act in {"add_student", "gt_sheet", "gt_add", "gt_remove"}:
-            if not is_sys() or g.d.execute("select 1 from karne_plans where final=1 and period=?",
-                                           (dbm.academic_key(c["term"]),)).fetchone():
+            if not is_sys() or karne.locked(g.d,c):
                 abort(403, "Öğrenci ve yürütücü planını Karne ve Dönem Planlama üzerinden düzenleyin.")
         if act == "reopen":
             if not is_sys():
@@ -1901,8 +1903,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
                 out.append({"key": f"grup:{c['id']}", "mode": "yurutucu",
                             "title": f"Stüdyo {c['studio']} · Grup {grp['code']} yürütücülüğü · {c['term']}",
                             "lines": [("Grubum", f"{done}/{len(rows)}")],
-                            "url": url_for("final_page", cid=c["id"], e=nxt["eid"]) if nxt
-                            else url_for("group_page", cid=c["id"]), "done": nxt is None})
+                            "url": url_for("group_page", cid=c["id"]), "done": nxt is None})
             for c in g.d.execute("select distinct c.* from courses c join active_enrollments e on e.course_id=c.id join "
                                  "reviews r on r.enrollment_id=e.id where r.user_id=? and r.role in ('Dış 1','Dış 2') "
                                  "and c.closed=0 order by c.studio, c.id", (uid,)).fetchall():
@@ -1945,7 +1946,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
     @login_required(mode="yurutucu")
     def score_page(cid):
         c, grp = scorer_course(cid)
-        return redirect(url_for("final_page", cid=cid) if grp else url_for("ext_page", cid=cid))
+        return redirect(url_for("group_page", cid=cid) if grp else url_for("ext_page", cid=cid))
 
     # --- Konuk jüri
     def render_guest(c, grp, eid, posted=None, bad=None, status=200):

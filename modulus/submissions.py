@@ -411,7 +411,8 @@ def totals(d) -> dict:
 
 def course_status(d, course: sqlite3.Row, group_id: int | None = None) -> dict:
     """Yürütücü / koordinatör teslim tablosu: öğrenci satırları ve özet."""
-    sql = ("select e.id, e.label, e.absent, e.group_id, g.code as group_code, s.id as sid, s.number, "
+    sql = ("select e.id, e.label, e.absent, e.group_id, e.vize1, e.vize2, e.vize1_absent, e.vize2_absent, "
+           "g.code as group_code, s.id as sid, s.number, "
            "s.name as student_name, s.active as st_active, s.must_change, s.pw_hash, s.last_login "
            "from active_enrollments e join students s on s.id=e.student_id join groups g on g.id=e.group_id "
            "where e.course_id=?")

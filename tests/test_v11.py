@@ -91,6 +91,8 @@ class Flow(unittest.TestCase):
         if hasattr(self,"pid"):
             fields.setdefault("pid",self.pid)
             fields.setdefault("rev",k.get(self.d,self.pid)["rev"])
+        if act in ("publish","again"):
+            fields.setdefault("confirm",fields.get("studio") or "all")
         r=self.c.post(path,data=dict(fields,act=act,csrf=self.csrf))
         self.assertEqual(r.status_code,status,r.text[1150:1800])
         return r
@@ -284,7 +286,7 @@ class Flow(unittest.TestCase):
                     self.assertTrue(r.data.startswith(b"%PDF"))
 
 
-def example(directory=None, constrained=False):
+def example(directory=None, constrained=False, before_publish=None):
     """8 stüdyo, 40 yürütücü, 440 kurgusal öğrenci ve dönemlik yürütücü geçmişleri."""
     from contextlib import closing
     with tempfile.TemporaryDirectory() as td:
@@ -324,6 +326,11 @@ def example(directory=None, constrained=False):
             with patch.object(k.secrets,"randbits",side_effect=range(8)):
                 k.run(d,p)
             elapsed=time.perf_counter()-start
+            if before_publish:
+                k.save(d,p,1,"İlk dağıtım")
+                d.commit()
+                before_publish(app,d,p)
+                p = k.get(d,p["id"])
             k.publish(d,p,1)
             k.save(d,p,1,"örnek")
             summary=k.summary(p)

@@ -1,10 +1,10 @@
-# MODULUS v0.11 · Sistem yöneticisi kılavuzu
+# MODULUS v0.12 · Sistem yöneticisi kılavuzu
 
 ## Masaüstünde ilk açılış
 
 Python 3.10 veya üzeri gerekir. Gerekli kütüphaneler uygulamanın içindedir. Windows'ta `MODULUS_Baslat.bat`, macOS'ta `MODULUS_Baslat.command` dosyasını açın. Mac'te ilk açılışta sağ tıklayıp **Aç** seçeneğini kullanabilirsiniz.
 
-Mevcut bir kurulumda önce [v0.11 güncelleme adımlarını](KARNE_KILAVUZU.md#ilk-açılış) uygulayın.
+Mevcut bir kurulumda önce [v0.12 güncelleme adımlarını](KARNE_KILAVUZU.md#ilk-açılış) uygulayın.
 
 Yeni bir pilotun tek kullanıcısı `admin` hesabıdır. **Akademik personel** ile başlangıç parolasını (`123456`) girin. **Mevcut parola** alanına aynı parolayı, sonraki iki alana en az 10 karakterlik yeni parolanızı yazıp kaydedin. İlk ekranda **Henüz stüdyo yok** mesajını görürsünüz.
 
@@ -16,6 +16,10 @@ Yeni bir pilotun tek kullanıcısı `admin` hesabıdır. **Akademik personel** i
 | Kurum sunucusu | [Sunucu kurulumunu](../deploy/SUNUCU_KURULUMU.md) izleyin. İlk hesap için tek kullanımlık kod gerekir. |
 
 Başlangıç parolasıyla açılan oturumda sunucu yalnızca bu bilgisayarı dinler. Yerel ağdan erişim için yeni parolayı kaydettikten sonra uygulama penceresini kapatıp başlatıcıyı tekrar açın. Diğer kullanıcılar konsoldaki ağ adresine bağlanır. Kullanım süresince uygulama penceresini açık tutun. Kurumsal kullanımda HTTPS'li sunucu kurulumunu tercih edin.
+
+## Yönetici menüsü
+
+Sol üstteki Menü düğmesiyle gezinme alanını daraltıp genişletin. Ana sayfa açık dönemleri ve bekleyen işleri gösterir. **Stüdyolar** içinden sekiz stüdyonun dönemlerini ve akademik işlemlerini açın. **Karne** üzerinden dönem planlayın. **Raporlar** altında genel bakış, öğrenci geçmişi ve gelişimi, değerlendirme analizi ve MİAK raporu bulunur. **Yayınlar** sergi ve bülteni açar. **Ayarlar** altında hesaplar, koordinatörler, depolama, veritabanı yedeği ve işlem kayıtları bulunur.
 
 ## Pilotu başlatma
 
@@ -40,7 +44,7 @@ Güncellemede eski dönemlerin eşlemeleri ve öğrenci notları korunur. Kayıt
 
 ## Öğrenci hesapları ve teslim ayarları (v0.8)
 
-Üst menüdeki **Öğrenciler ve depolama** sayfası yalnızca yöneticiye açıktır.
+**Ayarlar → Öğrenciler ve depolama** sayfası yalnızca yöneticiye açıktır.
 
 - **İlk giriş yöntemi:** *Öğrencinin adı soyadı* (pilot için kolay; ilk şifre ad soyaddır) ya da *Sistemin ürettiği geçici şifre* (önerilen; yeni öğrenciler için şifre listeye eklendiği anda üretilir ve bir kez gösterilir). Her iki yöntemde de öğrenci ilk girişte kendi şifresini belirlemek zorundadır. Kendi şifresini belirlemiş öğrencinin şifresi yöntem değişince değişmez.
 - **PDF boyut sınırı (MB):** Her teslim için üst sınır; varsayılan 100. nginx kullanıyorsanız `client_max_body_size` değerini bu sınırın üstünde tutun.

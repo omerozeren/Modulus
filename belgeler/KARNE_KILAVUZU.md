@@ -1,14 +1,14 @@
-# MODULUS v0.11 · Karne ve Dönem Planlama
+# MODULUS v0.12 · Karne ve Dönem Planlama
 
 ## İlk açılış
 
 Windows’ta ZIP’in tamamını yeni bir klasöre çıkarın. Örneklerle çalışmak için **MODULUS_Deneme.bat**, pilot kurulum için **MODULUS_Baslat.bat** dosyasını açın. Python 3.10 veya üzeri gerekir. Denemede veriler ayrı bir klasörde tutulur.
 
-Mevcut v0.10 kurulumunda önce eski uygulamayı kapatın. Kullanıcı klasöründeki Modulus_Veri dizinini ve varsa harici teslim klasörünü eksiksiz yedekleyin. Veritabanı yedeği tek başına PDF’leri içermez. Özel veri ve teslim yollarını koruyun. Eski ve yeni sürümü aynı veri üzerinde birlikte çalıştırmayın. Geri dönüş gerekirse v0.11’i kapatın. Yeni kayıtları ayrıca yedekleyin ve v0.10’u geçiş öncesindeki veri ve teslim yedeğiyle açın.
+Mevcut v0.11 kurulumunda önce eski uygulamayı kapatın. Kullanıcı klasöründeki Modulus_Veri dizinini ve varsa harici teslim klasörünü eksiksiz yedekleyin. Veritabanı yedeği tek başına PDF’leri içermez. Özel veri ve teslim yollarını koruyun. Eski ve yeni sürümü aynı veri üzerinde birlikte çalıştırmayın. Geri dönüş gerekirse v0.12’yi kapatın. Yeni kayıtları ayrıca yedekleyin ve v0.11’i geçiş öncesindeki veri ve teslim yedeğiyle açın.
 
-Yönetici **Koordinatörler** sayfasından mevcut bir akademik personele **Karne Koordinatörü** görevini verir. Yönetici üst menüden, görevli personel **Görevlerim → Karne ve Dönem Planlama → Yönet** yoluyla girer. Tek çalışma alanı varsa uygulama onu açar. Bu görev akademik not değiştirme yetkisi vermez.
+Yönetici **Ayarlar → Koordinatörler** sayfasından mevcut bir akademik personele **Karne Koordinatörü** görevini verir. Yönetici sol menüde **Karne** üzerinden, görevli personel **Görevlerim → Karne ve Dönem Planlama → Yönet** yoluyla girer. Tek çalışma alanı varsa uygulama onu açar. Bu görev akademik not değiştirme yetkisi vermez.
 
-## 1. Öğrencileri hazırlayın
+## 1. Öğrenciler
 
 **Öğrenciler → Excel’den aktar** bölümünde aktarım türünü seçin. Excel’den başlıklarla birlikte kopyalayıp yapıştırın veya XLSX / CSV yükleyin. Önizlemede hatalı ve yinelenen satırları düzeltip yeniden yükleyin. Kayıt için **Aktarımı kaydet** düğmesini kullanın. Hatalı aktarımın hiçbir satırı kaydedilmez.
 
@@ -18,32 +18,40 @@ Yönetici **Koordinatörler** sayfasından mevcut bir akademik personele **Karne
 
 **Düzenle** ile öğrenci durumunu ve hesap etkinliğini ayrı yönetin. Dönemlik dağıtımdan çıkarmak için izinli, kayıt dondurmuş veya bu dönem stüdyo almıyor durumunu seçin. Kalıcı hesabı pasifleştirmek giriş erişimini kapatır. Yeniden etkinleştirme eski kayıtları korur.
 
-## 2. Dönemi seçin ve sayıları kontrol edin
+## Dönem seçimi ve öğrenci kontrolü
 
-**Dönem planlama → Yeni dönem oluştur** alanına örneğin 2026–2027 Bahar yazın. Sekiz stüdyo için yeni gelenler, tekrar alanlar, öğrenci toplamı ve grup sayısı hesaplanır. Kaynak bilgiler sonradan değişirse **Havuzu yenile** ile önerileri güncelleyin.
+**Öğrenciler** adımında dönem listesinden seçim yapın veya **Yeni dönem oluştur** alanına örneğin 2026–2027 Bahar yazın. Sekiz stüdyo için yeni gelenler, tekrar alanlar, öğrenci toplamı ve grup sayısı hesaplanır. Kaynak bilgiler sonradan değişirse **Havuzu yenile** ile önerileri güncelleyin.
 
 Yeni kayıt STD I’e, geçen öğrenci sonraki stüdyoya, kalan öğrenci aynı stüdyoya önerilir. STD VIII’i geçen öğrenci stüdyo derslerini tamamlamış görünür. Mezuniyet ayrıca kaydedilir. **Plan dışı ve inceleme** listesinden bekleyen sonuçları kontrol edin. Stüdyo satırını seçerek belirli öğrencinin önerisini değiştirebilir veya dağıtımdan çıkarabilirsiniz.
 
-## 3. Yürütücüleri belirleyin
+Her adım sekiz stüdyonun özetiyle açılır. Bir satıra tıklayınca yalnız o stüdyonun ayrıntıları görünür. Üstteki adımlarla veya alttaki düğmelerle ileri ve geri gidebilirsiniz. Karne’ye yeniden girdiğinizde son dönem, adım ve stüdyo açılır.
 
-Varsayılan minimum 10, hedef 11 ve maksimum 12 öğrencidir. Üst sınır korunur. Örneğin 38 öğrenci için 10, 10, 9, 9 önerilir. 80 öğrenci için önerilen yedi grubu sekize çıkarmak isterseniz planlanan grup sayısına 8 yazıp **Planı güncelle** düğmesine basın.
+## 2. Yürütücüler
+
+Stüdyo satırını seçin. Varsayılan minimum 10, hedef 11 ve maksimum 12 öğrencidir. Üst sınır korunur. Örneğin 38 öğrenci için 10, 10, 9, 9 önerilir. 80 öğrenci için önerilen yedi grubu sekize çıkarmak isterseniz planlanan grup sayısına 8 yazıp **Planı güncelle** düğmesine basın.
 
 Her grupta **Yürütücü seç** ile bir veya daha fazla hocayı işaretleyin. Ortak grubun kapasitesi kişi sayısıyla artar. Gerekirse hedefi ve üst sınırı değiştirin. Aynı stüdyo içinde bir yürütücü tek gruba bağlanır. Diğer stüdyolardaki görevleri ekranda görünür. Önceki grubun kadrosunu getirmek için **Önceki dönemden grup ve yürütücü önerisi al** seçeneğini kullanın.
 
+Seçimleriniz kişisel taslakta otomatik saklanır. **Planı kaydet** ile seçili stüdyoya uygulayın. **Taslağı geri al** son kaydedilen planı geri getirir. Grup kaldırıldığında veya kapasite mevcut öğrenci sayısının altına indiğinde eski dağılım korunur. Yeni planın uygulanması için sonraki adımda yeniden dağıtımı onaylayın.
+
 Stüdyo koordinatörü ders bilgilerini, ölçütleri ve MİAK eşlemesini önceki dönemden akademik taslağa kopyalayabilir. Aynı dönemin boş taslağı kesinleştirmede kullanılır. Taslak yoksa mevcut stüdyo şablonu kullanılır. Öğrencisi bulunan veya kapalı stüdyonun üzerine yeni dağılım yazılmaz.
 
-## 4. Dağıtın ve inceleyin
+## 3. Dağıtım
 
-**Öğrencileri dengeli dağıt** düğmesi bir taslak oluşturur. **Grup dağıtımı** sekmesinde öğrenci sayısı, önceki puanların ortalaması, harf dağılımı ve yürütücü tekrarlarını inceleyin. Uyarılar ilgili öğrenci listesine gider. Bilinmeyen puanlar ortalamaya katılmaz. Geçmişi eksik öğrencilerde yalnız kayıtlı hocalar kontrol edilebilir.
+Seçtiğiniz stüdyoda **Dengeli dağıt** ile ilk dağılımı oluşturun. **Yeniden dağıt** yalnız seçili stüdyoyu etkiler. **Tüm bölümü yeniden dağıt** kesinleşmemiş stüdyoları birlikte işler. Uyarıda kapsamı kontrol edin. **Vazgeç** ile yerleşimi değiştirmeden dönebilirsiniz.
+
+**Dağıtım** adımında öğrenci sayısı, önceki puanların ortalaması, harf dağılımı ve yürütücü tekrarlarını inceleyin. Uyarılar ilgili öğrenci listesine gider. Bilinmeyen puanlar ortalamaya katılmaz. Geçmişi eksik öğrencilerde yalnız kayıtlı hocalar kontrol edilebilir.
 
 Öncelik doğru stüdyo, tek kayıt, üst kapasite ve sabitlerdedir. Sistem daha sonra yürütücü tekrarlarını, grup büyüklüklerini, tekrar alan öğrencileri ve harf dağılımını dengeler. Uygun öğrenci değişimleriyle ortalama farkını azaltır. Tüm hedeflerin aynı anda sağlanması her zaman mümkün olmayabilir.
 
 **Düzenle / Geçmiş** ile bir öğrenciyi taşıyın, başka bir öğrenciyle yer değiştirin veya sabitleyin. **Yeniden dağıt** sabitleri korur. Kontenjan yetmiyorsa kapasiteyi veya grup sayısını düzenleyin. Atanamayan öğrenci varken kesinleştirme yapılamaz.
 
-## 5. Kesinleştirin ve sınıf listelerini alın
+## 4. Kesinleştirme
 
-Plan dışı öğrencileri ve uyarıları inceleyip **Kesinleştir** düğmesine basın. Stüdyolar, gruplar, yürütücüler ve öğrenci bağlantıları birlikte kaydedilir. Dört teslim alanı açılır. Teslim tarihlerini ve bağımsız jüri dağıtımını stüdyo koordinatörü ayrıca belirler. Geçici şifre yönteminde yeni şifreler bir kez görüntülenir.
+Tek stüdyo için ilgili satırı ve stüdyo adını taşıyan kesinleştirme düğmesini seçin. **Tüm dönemi kesinleştir** kalan stüdyoların hepsi hazır olduğunda kullanılabilir. Etkilenecek stüdyo, grup ve öğrenci sayılarını inceleyip onaylayın. Daha önce kesinleştirdiğiniz stüdyolar bu sayılara dahil edilmez.
 
-**Kesinleşen listeler** bölümünde önce stüdyoyu seçin. **Yeni öğrenci ekle** ile havuzdaki bir öğrenciyi seçin veya yeni numara ve ad girin. Öğrenci satırından grubu değiştirebilir veya dönem kaydını pasifleştirebilirsiniz. Grup satırındaki **Düzenle** ile yürütücüyü ve kapasiteyi güncelleyin. Teslim dosyaları kayıtla birlikte korunur. Not, atama, konuk girişi veya bağlı kanıt varsa ekran etkilenen kayıtları gösterir ve çelişen işlem engellenir.
+Stüdyolar, gruplar, yürütücüler ve öğrenci bağlantıları birlikte kaydedilir. Dört teslim alanı açılır. Teslim tarihlerini ve bağımsız jüri dağıtımını stüdyo koordinatörü ayrıca belirler. Geçici şifre yönteminde yeni şifreler bir kez görüntülenir.
+
+Kesinleşen bir stüdyonun satırını seçin. **Yeni öğrenci ekle** ile havuzdaki bir öğrenciyi seçin veya yeni numara ve ad girin. Öğrenci satırından grubu değiştirebilir veya dönem kaydını pasifleştirebilirsiniz. Grup satırındaki **Düzenle** ile yürütücüyü ve kapasiteyi güncelleyin. Teslim dosyaları kayıtla birlikte korunur. Not, atama, konuk girişi veya bağlı kanıt varsa ekran etkilenen kayıtları gösterir ve çelişen işlem engellenir.
 
 **Öğrencilere yalnızca Duyuru listeleri veya Sınıf Excel / PDF dosyalarını iletin.** Komisyon Excel’i, denge raporu ve tekrar listeleri akademik bilgi içerir. Görev değişiklikleri ve manuel düzenlemeler işlem geçmişinde izlenebilir.

@@ -1,4 +1,4 @@
-# MODULUS v0.11 · Kullanım kılavuzu
+# MODULUS v0.12 · Kullanım kılavuzu
 
 Öğrenciler, hocalar ve koordinatörler için. Öğrencinin bilmesi gerekenler yalnızca [Öğrenci: proje teslimi](#öğrenci-proje-teslimi) bölümündedir. Sistem yöneticisinin işleri ayrı kılavuzdadır (YONETICI_KILAVUZU.md). v0.9 ile gelenler: [Değerlendirme analizi](#değerlendirme-analizi), [Akademik gelişim haritası](#akademik-gelişim-haritası), [Dijital sergi ve bülten](#dijital-sergi-ve-bülten).
 
@@ -30,7 +30,7 @@ MODULUS başlık satırını tanır, sütunları eşleştirir (yanlışsa tablon
 | Hakem | Yalnızca kendisine atanan projelerde önce kör görüş, sonra gerekçeli nihai not verir. |
 | Öğrenci | Kendi dört PDF teslimini yükler ve geçmiş stüdyolarındaki dosyalarını görür. Not, jüri görüşü, MiAK bilgisi ve başka öğrenciler görünmez. |
 
-Personel hesapları **Hesaplar** sayfasında açılır. Yönetici Karne Koordinatörünü **Koordinatörler** sayfasından seçer. Grup yürütücüleri Karne planında belirlenir.
+Personel hesapları **Hesaplar** sayfasında açılır. Yönetici Karne Koordinatörünü **Ayarlar → Koordinatörler** sayfasından seçer. Grup yürütücüleri Karne planında belirlenir.
 
 ## Öğrenci: proje teslimi
 
@@ -85,7 +85,7 @@ Sistem hiçbir projeye otomatik "kaldı" kararı vermez ve hakeme formülle not 
 
 ## Yürütücü
 
-1. **Grubum** sekmesinde dört teslimi izleyin. Satırdaki **İşlemler** menüsünden ek süre, geçici şifre ve dönem devamsızlığını yönetin. Liste düzeltmelerini Karne Koordinatörüne bildirin.
+1. Yürütücü görevini seçtiğinizde **Grubum** açılır. Üstte dört teslim için teslim eden öğrenci sayısını, altta öğrenci listesini görürsünüz. Dönem devamsızları teslim özetine dahil edilmez. Yarım kalan bir değerlendirme olduğunda **Değerlendirmeye devam et** ile ilgili forma geçebilirsiniz. Satırdaki **İşlemler** menüsünden ek süre, geçici şifre ve dönem devamsızlığını yönetin. Liste düzeltmelerini Karne Koordinatörüne bildirin.
 2. **Vize** sekmesinde puan yazıldığında katılım otomatik seçilir. İki sınavı ayrı ayrı kontrol edin. **Henüz girilmedi**, **Katıldı**, **Katılmadı**, **Mazeretli** ve **Telafiye katıldı** seçeneklerini kullanın. Telafi notunu ilgili sınava girin. Katılmama veya mazeret puanla çakışırsa hangi bilginin doğru olduğunu kontrol edip düzeltin. Eski çelişkiler korunur. İki geçerli not oluşana kadar ortalama bekler. Ortak yürütücü aynı sınavı değiştirdiyse güncel kaydı inceleyin.
 3. **Final** sekmesinde **+ Konuk ekle** ile üye ekleyin. Konuğa hesap açılmaz. Bekleyen konuk varsa önce konuk formu açılır. Her konuk için ölçütleri doldurun veya o proje için katılmadığını işaretleyin. **Onayla ve yürütücüye geç** aynı öğrencinin ekip formunu açar. Ekip, onaylı konuk puanlarını görebilir. Konuk ekranında ekip puanı gizlidir. Ortak yürütücüler tek oy verir. Ekip puanı 50, tek konuğun puanı 100 ise grup jürisi 75 olur. Ekip onayından sonra sıradaki öğrencinin konuk durumuna göre form açılır. Toplu konuk girişi seçeneği de vardır.
 4. **Sonuçlar** sekmesinde vizeleri, grup jürisini, kesinleşen finali, dönem notunu ve durumu izleyin. Bağımsız jüri üyelerinin tekil puanları gizlidir. Gelişim haritasına ve [sergi ve bülten](#dijital-sergi-ve-bülten) seçimlerine buradan erişebilirsiniz. Sergiye gönderilen projeyi yönetici ya da genel koordinatör ayrıca yayımlar.

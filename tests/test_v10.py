@@ -309,7 +309,7 @@ class LoginAndTasks(V10):
         self.m.d.commit()
         c, r = self.login(uid)
         self.assertEqual(c.get("/gorevlerim").text.count('name="key"'), 1)
-        self.assertIn(f"/studyo/{self.cid}/final", r.headers["Location"])
+        self.assertIn(f"/studyo/{self.cid}/grubum", r.headers["Location"])
         self.assertEqual(c.get(r.headers["Location"], follow_redirects=True).status_code, 200)
 
     def test_multi_task_teacher_sees_separate_progress_lines_and_switches_without_logout(self):
@@ -347,7 +347,7 @@ class LoginAndTasks(V10):
         # Koordinatör + bağımsız jüri: kendi görüşleri kilitlenmeden puanlar gizli kalır.
         self.assertIn("gizli", c.get(f"/studyo/{self.cid}?sekme=degerlendirme").text)
         r = m.post(c, "/gorev", {"key": f"grup:{self.cid}"}, page="/gorevlerim")
-        self.assertIn(f"/studyo/{self.cid}/final", r.headers["Location"])
+        self.assertIn(f"/studyo/{self.cid}/grubum", r.headers["Location"])
         self.assertEqual(c.get(f"/studyo/{self.cid}/grubum").status_code, 200)
         self.assertEqual(c.get(f"/studyo/{self.cid}/bagimsiz").status_code, 403)
         self.assertEqual(m.post(c, f"/studyo/{self.cid}/taslak", {"rid": rids[0], "data": "{}"},
@@ -624,7 +624,7 @@ class CoordinatorTabs(V10):
         coord = self.staff(self.account("Koor Beş", "koordinator", "V"), "coord:V")
         self.assertIn("Tek gruplu stüdyo", coord.get(f"/studyo/{cid}?sekme=gruplar").text)
         c, r = self.login(m.uid("Tek Hoca"))
-        self.assertIn("/final", r.headers["Location"])                 # tek görev doğrudan açılır
+        self.assertIn("/grubum", r.headers["Location"])                 # tek görev doğrudan açılır
 
 
 # ============================================================================ 5: önceki dönemden kopyalama
