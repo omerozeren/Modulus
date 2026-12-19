@@ -87,7 +87,7 @@ class Calculation(unittest.TestCase):
         m.score(e, lv, lv, lv)
         it = m.item(e)
         self.assertEqual((it["mean"], it["final"]), (81.3, 81.3))
-        page = m.client(m.admin).get(f"/studyo/{m.cid}").text
+        page = m.client(m.admin).get(f"/studyo/{m.cid}?sekme=degerlendirme").text
         self.assertIn("81.3", page)
         self.assertNotIn("81.2", page)
 
@@ -306,7 +306,7 @@ class IdentityAndPermissions(unittest.TestCase):
                page=f"/studyo/{m.cid}/vize")
         st = m.d.execute("select name from students where number=?", (e["number"],)).fetchone()[0]
         self.assertNotEqual(st, "Başka Kişi")  # eski sonuçlar başka bir kişiye bağlanmaz
-        self.assertTrue(m.d.execute("select 1 from enrollments en join students s on s.id=en.student_id "
+        self.assertFalse(m.d.execute("select 1 from enrollments en join students s on s.id=en.student_id "
                                     "where s.number='299001' and en.course_id=?", (m.cid,)).fetchone())
 
     def test_studio_coordinator_rights(self):
@@ -338,7 +338,7 @@ class IdentityAndPermissions(unittest.TestCase):
         self.assertEqual(service.general_coordinator(m.d), gid)
         u = m.d.execute("select * from users where id=?", (gid,)).fetchone()
         self.assertEqual(service.login_modes(m.d, u)[0], "genel")
-        self.assertIn("Genel koordinatör girişi", m.app.test_client().get("/giris").text)
+        self.assertNotIn("Genel koordinatör girişi", m.app.test_client().get("/giris").text)  # v0.10: rol seçimi yok
         g = m.client(gid, mode="genel")
         self.assertIn("Genel bakış", g.get("/", follow_redirects=True).text)
         self.assertEqual(g.get(f"/studyo/{m.cid}").status_code, 200)  # izler
@@ -422,7 +422,9 @@ class DataSafety(unittest.TestCase):
         # Final ekranında yürütücü seçimleri taslak olarak durur; bekleyen konuk adıyla gösterilir
         r = m.post(cem, f"/studyo/{cid}/puanla/{rid}", {"act": "draft", **{f"k{i}": "3" for i in range(L)}}, page="/")
         self.assertEqual(r.status_code, 302)
-        page = cem.get(f"/studyo/{cid}/final?e={e}").text
+        # v0.10: konuk kaydı bekleyen öğrencide önce konuk formu açılır; yürütücü formu ekip=1 ile doğrudan açılır
+        self.assertTrue(cem.get(f"/studyo/{cid}/final?e={e}").headers["Location"].endswith(f"/konuk?e={e}"))
+        page = cem.get(f"/studyo/{cid}/final?e={e}&ekip=1").text
         self.assertEqual(len(re.findall(r'name="k\d" value="3"[^>]* checked', page)), L)
         self.assertIn("Konuk kaydı bekleniyor: <b>Zeynep Konuk</b>", page)
         r = m.post(cem, f"/studyo/{cid}/puanla/{rid}", {f"k{i}": "3" for i in range(L)}, page="/")
@@ -484,7 +486,7 @@ class DataSafety(unittest.TestCase):
                          (75.0, 50.0, "Yanlış öğrenciye girilmiş", m.admin, rater))
         self.assertIsNotNone(h["opened_at"])
         self.assertIsNotNone(h["relocked_at"])
-        self.assertIn("Düzeltme kayıtları", admin.get(f"/studyo/{m.cid}").text)
+        self.assertIn("Düzeltme kayıtları", admin.get(f"/studyo/{m.cid}?sekme=degerlendirme").text)
 
 
 # ============================================================================ hakem

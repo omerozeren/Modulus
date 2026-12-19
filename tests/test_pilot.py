@@ -81,7 +81,8 @@ class Pilot(unittest.TestCase):
             self.assertFalse(d.execute("pragma foreign_key_check").fetchall())
         c = web.test_client()
         page = c.get("/giris")
-        self.assertIn('value="admin" selected', page.text)
+        self.assertIn('value="personel" checked', page.text)
+        self.assertNotIn('value="ogrenci"', page.text)  # öğrenci kaydı yokken öğrenci girişi gösterilmez
         self.assertNotIn("koordinatör girişi", page.text)
         self.assertNotIn("123456", page.text)
         self.assertIn("hatalı", c.post("/giris", data={"csrf": csrf(page), "uid": "1"}).text)
@@ -115,7 +116,7 @@ class Pilot(unittest.TestCase):
         c = again.test_client()
         self.assertIn("hatalı", self.login(c, "123456").text)
         self.assertIn("Stüdyo I", self.login(c, new).text)
-        self.assertIn("Yürütücü girişi", c.get("/giris").text)
+        self.assertIn('value="ogrenci"', c.get("/giris").text)
         with closing(sqlite3.connect(self.path)) as d:
             self.assertEqual(d.execute("select number from students").fetchall(), [("001",)])
             self.assertEqual(d.execute("select count(*) from users").fetchone()[0], 2)

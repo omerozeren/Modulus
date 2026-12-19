@@ -85,6 +85,20 @@ create table if not exists decisions(
   reason text not null,
   decided_at text not null default current_timestamp
 );
+-- Karne planları onaya kadar canlı öğrenci ve jüri kayıtlarından ayrıdır.
+create table if not exists karne_pool(
+  student_id integer primary key references students(id),
+  status text not null
+);
+create table if not exists karne_history(
+  student_id integer not null references students(id), period text not null, term text not null,
+  studio text not null, grade text not null, result text not null, score real,
+  teachers text not null, unresolved text not null, primary key(student_id,period)
+);
+create table if not exists karne_plans(
+  id integer primary key, term text not null, period text not null unique, revision integer not null default 1,
+  final integer not null default 0, data text not null
+);
 create table if not exists audit(
   id integer primary key,
   at text not null default current_timestamp,
@@ -225,6 +239,120 @@ create table if not exists score_drafts(
   updated_at text not null default (strftime('%Y-%m-%d %H:%M:%f','now')),
   primary key(user_id, review_id, guest_id)
 );
+-- v0.8 öğrenci teslimleri. PDF'in kendisi veritabanında değil, depolama klasöründedir (storage.py).
+-- Her kayıt (öğrenci × stüdyo-dönem) için her türde tek güncel dosya; değiştirilince satır güncellenir, eski dosya
+-- ancak yenisi başarıyla kaydedildikten sonra silinir. Öğrenci ve stüdyo-dönem ileride analiz için ayrıca tutulur.
+create table if not exists submissions(
+  id integer primary key,
+  enrollment_id integer not null references enrollments(id),
+  course_id integer not null references courses(id),
+  student_id integer not null references students(id),
+  kind text not null check(kind in ('vize1','vize2','final','surec')),
+  storage text not null default 'yerel',
+  stored text not null,
+  size integer not null,
+  sha256 text not null,
+  original text not null default '',
+  uploaded_at text not null,
+  version integer not null default 1,
+  late integer not null default 0,
+  unique(enrollment_id, kind)
+);
+-- Teslim işlemleri günlüğü: başarılı yükleme, değiştirme ve reddedilen denemeler (Türkiye saatiyle).
+create table if not exists submission_log(
+  id integer primary key,
+  at text not null,
+  enrollment_id integer,
+  kind text not null default '',
+  student_id integer,
+  user_id integer,
+  action text not null,
+  detail text not null default '',
+  size integer,
+  sha256 text not null default '',
+  ip text not null default ''
+);
+-- Stüdyo koordinatörünün belirlediği teslim tarihleri (bütün gruplar için). Türkiye saati: 'YYYY-MM-DDTHH:MM'.
+create table if not exists deadlines(
+  course_id integer not null references courses(id),
+  kind text not null check(kind in ('vize1','vize2','final','surec')),
+  opens_at text not null default '',
+  due_at text not null default '',
+  updated_by integer references users(id),
+  updated_at text not null default '',
+  primary key(course_id, kind)
+);
+-- Yürütücünün gerekçeyle verdiği bireysel ek süre.
+create table if not exists extensions(
+  enrollment_id integer not null references enrollments(id),
+  kind text not null check(kind in ('vize1','vize2','final','surec')),
+  due_at text not null,
+  reason text not null,
+  user_id integer not null references users(id),
+  at text not null,
+  primary key(enrollment_id, kind)
+);
+-- v0.9 · Sergi ve bülten seçkisi: proje başına tek satır (mükerrer kayıt olamaz). İki seçim birbirinden bağımsızdır.
+-- token: kamuya açık sergide kullanılan tahmin edilemez kimlik (kayıt numarası adreste görünmez).
+create table if not exists showcase(
+  enrollment_id integer primary key references enrollments(id),
+  exhibit integer not null default 0,
+  exhibit_by integer references users(id),
+  exhibit_at text not null default '',
+  bulletin integer not null default 0,
+  bulletin_by integer references users(id),
+  bulletin_at text not null default '',
+  cover integer not null default 1,
+  bulletin_order integer not null default 0,
+  token text not null unique
+);
+-- Final PDF'inden üretilen önizleme görselleri (k = galeri küçük, b = büyük görüntüleme). Orijinal PDF kopyalanmaz;
+-- görseller PDF'in SHA-256 özetine bağlıdır: öğrenci dosyayı değiştirirse yenileri üretilir.
+create table if not exists previews(
+  enrollment_id integer not null references enrollments(id),
+  sha256 text not null,
+  page integer not null,
+  size text not null check(size in ('k','b')),
+  stored text not null,
+  width integer not null,
+  height integer not null,
+  bytes integer not null,
+  created_at text not null,
+  primary key(enrollment_id, sha256, page, size)
+);
+create table if not exists preview_state(
+  enrollment_id integer primary key references enrollments(id),
+  sha256 text not null,
+  pages integer not null default 0,
+  status text not null check(status in ('hazir','hata')),
+  error text not null default '',
+  warning text not null default '',
+  by_user integer references users(id),
+  at text not null
+);
+-- Dönem sergisi. Varsayılan taslak: kurulumda ya da seçimle hiçbir şey kendiliğinden yayımlanmaz.
+create table if not exists exhibitions(
+  term_key text primary key,
+  term text not null,
+  status text not null default 'taslak' check(status in ('taslak','yayinda','kaldirildi')),
+  published_at text not null default '',
+  published_by integer references users(id),
+  updated_at text not null default '',
+  confirmation text not null default ''
+);
+-- Yayımlanan seçkinin anlık görüntüsü: seçimdeki sonraki değişiklikler "Sergiyi güncelle" ile yayına girer.
+create table if not exists exhibition_items(
+  term_key text not null,
+  enrollment_id integer not null references enrollments(id),
+  position integer not null,
+  cover integer not null default 1,
+  sha256 text not null,
+  pages integer not null,
+  primary key(term_key, enrollment_id)
+);
+create index if not exists ix_sub_course on submissions(course_id);
+create index if not exists ix_sub_student on submissions(student_id);
+create index if not exists ix_sublog_enr on submission_log(enrollment_id);
 create index if not exists ix_jury_guests on jury_guests(course_id, group_id);
 create index if not exists ix_panel on panel_scores(enrollment_id);
 create index if not exists ix_rev_user on reviews(user_id);
@@ -260,6 +388,57 @@ MIGRATIONS["enrollments"]["manual_reason"] = "text not null default ''"
 # Vizeye katılmadı (1. ve 2. vize ayrı): yalnızca o sınavın katılım durumu; puan üretmez, dönem devamsızlığı değildir.
 MIGRATIONS["enrollments"]["vize1_absent"] = "integer not null default 0"
 MIGRATIONS["enrollments"]["vize2_absent"] = "integer not null default 0"
+# v0.10: bağımsız jüri ve hakem için dönemlik, rastgele, sabit ve stüdyo-dönem içinde benzersiz proje kodu (K-047).
+MIGRATIONS["enrollments"]["blind_code"] = "text"
+# v0.8 öğrenci hesabı: öğrenci satırının kendisi kalıcı hesaptır (numara kimliktir). pw_hash boşsa ilk giriş
+# yöntemine göre ad soyad ya da yürütücünün verdiği geçici şifre kullanılır; ilk girişte şifre değiştirilir.
+MIGRATIONS["students"] = {"pw_hash": "text", "must_change": "integer not null default 1",
+                          "active": "integer not null default 1", "version": "integer not null default 0",
+                          "last_login": "text", "pw_set_at": "text"}
+
+MIGRATIONS["enrollments"]["inactive"] = "integer not null default 0"
+
+
+def term_key(term: str) -> str:
+    """term_key_sql ile birebir aynı (SQLite lower() yalnızca ASCII harfleri küçültür)."""
+    s = "".join(ch.lower() if ch.isascii() else ch for ch in (term or ""))
+    for old, new in (("Ü", "ü"), ("İ", "i"), (" ", ""), ("–", "-"), ("—", "-"), ("/", "-")):
+        s = s.replace(old, new)
+    return s
+
+
+SEASONS = {"güz": ("Güz", 0), "guz": ("Güz", 0), "bahar": ("Bahar", 1), "yaz": ("Yaz", 2)}
+
+
+def term_parts(term: str) -> dict:
+    """'2026–2027 Güz' / '2027 Güz' / '2027 Bahar' → akademik yıl, dönem ve sıralama anahtarı.
+    Tek yıl yazılmışsa Güz o yılla başlayan, Bahar ve Yaz önceki yılla başlayan akademik yıl sayılır."""
+    import re
+    low = "".join(ch.lower() if ch.isascii() else ch for ch in (term or "")).replace("Ü", "ü")
+    season, order = next((v for k, v in SEASONS.items() if k in low), ("", 3))
+    years = [int(y) for y in re.findall(r"(\d{4})", term or "")]
+    if len(years) >= 2:
+        start = years[0]
+    elif years:
+        start = years[0] if order in (0, 3) else years[0] - 1
+    else:
+        start = 0
+    year = f"{start}–{start + 1}" if start else ""
+    return {"year": year, "season": season, "sort": (start, order, term_key(term)), "key": term_key(term)}
+
+
+def academic_key(term):
+    """2027 Bahar ve 2026–2027 Bahar aynı kayıt dönemidir."""
+    parts = term_parts(term)
+    if parts["year"] and parts["season"]:
+        return parts["year"] + " " + parts["season"]
+    return parts["key"]
+
+
+def studio_exists(d, studio, term):
+    return any(academic_key(r[0]) == academic_key(term)
+               for r in d.execute("select term from courses where studio=?", (studio,)))
+
 
 # Serbest yazılan dönem adında boşluk, tire, eğik çizgi ve büyük harf farklarını yok say.
 # Aynı SQL ifadesi kayıt öncesi kontrolde ve SQLite kısıtlarında kullanılır.
@@ -271,6 +450,7 @@ def term_key_sql(column):
 
 
 INDEXES = f"""
+create view if not exists active_enrollments as select * from enrollments where inactive=0;
 create index if not exists ix_enr_student on enrollments(student_id);
 create index if not exists ix_student_number_nocase on students(number collate nocase);
 create view if not exists term_projects as
@@ -299,7 +479,15 @@ when exists(select 1 from term_projects a join term_projects b
 begin
   select raise(abort, 'Dönem değişikliği aynı öğrenciye ikinci proje oluşturuyor.');
 end;
+-- Öğrencinin sekiz stüdyo boyunca gelişimini analiz etmek için tek satır = bir stüdyo-dönem kaydı.
+create view if not exists ogrenci_gelisimi as
+  select s.id as student_id, s.number, e.id as enrollment_id, c.id as course_id, c.term, c.studio,
+         c.created_at, c.closed, g.code as group_code, e.absent, e.vize1, e.vize2,
+         (select count(*) from submissions x where x.enrollment_id=e.id) as teslim_sayisi
+    from enrollments e join students s on s.id=e.student_id join courses c on c.id=e.course_id
+    join groups g on g.id=e.group_id;
 create unique index if not exists ux_users_email on users(lower(email)) where email<>'';
+create unique index if not exists ux_blind_code on enrollments(course_id, blind_code) where blind_code is not null;
 create unique index if not exists ux_users_staff on users(staff_no) where staff_no<>'';
 """
 
@@ -328,7 +516,33 @@ def init(path: Path) -> None:
                 d.execute(f"alter table {table} add column {col} {decl}")
     d.executescript(INDEXES)
     d.commit()
+    if d.execute("select 1 from enrollments where blind_code is null limit 1").fetchone():
+        assign_blind_codes(d)
+        d.commit()
     d.close()
+
+
+def assign_blind_codes(d: sqlite3.Connection, course_id: int | None = None) -> int:
+    """Kodu olmayan kayıtlara kör değerlendirme kodu verir (K-047). Kod rastgeledir, kayıt sırası ya da numara
+    taşımaz; bir kez verilince değişmez. Dönüş: verilen kod sayısı."""
+    import secrets
+    rnd = secrets.SystemRandom()
+    where, args = ("where course_id=?", (course_id,)) if course_id else ("", ())
+    courses = [r[0] for r in d.execute(f"select distinct course_id from enrollments {where}", args)]
+    n = 0
+    for cid in courses:
+        rows = d.execute("select id, blind_code from enrollments where course_id=?", (cid,)).fetchall()
+        missing = [r["id"] for r in rows if not r["blind_code"]]
+        if not missing:
+            continue
+        used = {r["blind_code"] for r in rows if r["blind_code"]}
+        size = 999 if len(rows) * 3 <= 999 else 9999
+        width = 3 if size == 999 else 4
+        free = [c for c in (f"K-{i:0{width}d}" for i in range(1, size + 1)) if c not in used]
+        for eid, code in zip(missing, rnd.sample(free, len(missing))):
+            d.execute("update enrollments set blind_code=? where id=?", (code, eid))
+            n += 1
+    return n
 
 
 # Sunucuda tek kullanımlık kurulum kodu, yeni masaüstü pilotunda geçici yönetici parolası kullanılır.

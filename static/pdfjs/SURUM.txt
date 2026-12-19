@@ -1,0 +1,2 @@
+pdfjs-dist 4.10.38 (legacy build), Mozilla, Apache-2.0. https://github.com/mozilla/pdf.js
+Yalnızca hoca tarayıcısında sergi/bülten önizleme görsellerini üretmek için kullanılır.

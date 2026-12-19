@@ -29,7 +29,7 @@ def render(text):
     for n, rows in enumerate(pages, 1):
         content = [b"0.07 0.22 0.27 rg 0 789 595 53 re f",
                    b"BT 1 1 1 rg /B 13 Tf 46 809 Td (MODULUS    /    MiAK     +     EK 3) Tj ET",
-                   f"BT 0.12 0.31 0.34 rg /R 9 Tf 46 29 Td (MODULUS v0.7    /    {n} - {len(pages)}) Tj ET".encode()]
+                   f"BT 0.12 0.31 0.34 rg /R 9 Tf 46 29 Td (MODULUS v0.11    /    {n} - {len(pages)}) Tj ET".encode()]
         for y, heading, line in rows:
             style = "0.00 0.35 0.32 rg /B 11" if heading else "0.09 0.16 0.20 rg /R 10"
             content.append(f"BT {style} Tf 46 {y} Td ".encode() + literal(line) + b" Tj ET")

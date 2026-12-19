@@ -525,7 +525,7 @@ class WebWithMockData(unittest.TestCase):
             f"/studyo/{cid}/bagimsiz": (200, 403, 403, 403),
             f"/studyo/{cid}/sonuclar": (200, 403, 403, 403),
             f"/studyo/{cid}/vize": (200, 403, 403, 403),
-            f"/studyo/{cid}/dosyalar": (200, 403, 200, 200),
+            f"/studyo/{cid}/dosyalar": (200, 403, 403, 200),  # Hakem yalnız kör teslimi açar.
             f"/studyo/{cid}/hakem": (403, 403, 200, 403),
         }
         for url, codes in expect.items():
@@ -663,6 +663,7 @@ class WebWithMockData(unittest.TestCase):
         self.assertEqual(json.loads(m.course()["criteria"])["critical"], [0])
         e = m.enrollments()[0]["id"]
         m.score(e, levels(3), None, None)
+        crit_form["revision"] = m.d.execute("select id from miak_current where course_id=?", (cid,)).fetchone()[0]
         self.assertIn("değiştirilemez", act(crit_form).text)
         act({"act": "mod_add", "user_id": m.outsider})
         self.assertTrue(m.d.execute("select 1 from moderators where user_id=?", (m.outsider,)).fetchone())
@@ -814,7 +815,7 @@ class WebWithMockData(unittest.TestCase):
         names = z.namelist()
         self.assertIn("MiAK_ornek_projeler.csv", names)
         self.assertIn("Olcut_duzey_matrisi.csv", names)
-        self.assertIn(f"Birim_A/1_Yüksek_{top['number']}/pafta.pdf", names)
+        self.assertIn("Grup A/Final/İyi/pafta.pdf", names)  # v0.8 klasör yapısı
         lines = z.read("MiAK_ornek_projeler.csv").decode("utf-8-sig").splitlines()
         n_picks = sum(len(p) for p in service.miak_selection(m.d, m.course()).values())
         self.assertEqual(len(lines), 1 + n_picks)

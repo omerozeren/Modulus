@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% block title %}Teslimlerim{% endblock %}
+{% block body %}
+<div class="stu">
+<h1 class="stu-name">{{ st.name or 'Öğrenci' }} <span class="small">— {{ st.number }}</span></h1>
+{% for it in active %}{% set e = it.e %}{% set crit = e.criteria|fromjson %}
+<section class="card stu-term">
+<div class="small">{{ e.term }}</div>
+<h2 style="margin:2px 0 4px">Mimari Tasarım Stüdyosu {{ e.studio }}</h2>
+<p class="small" style="margin:0 0 14px">{% if crit.topic %}{{ crit.topic }} · {% endif %}Grup {{ e.group_code }}{% if it.teachers %} · Yürütücü {{ it.teachers|join(', ') }}{% endif %}</p>
+{% set n_done = it.slots|selectattr('sub')|list|length %}
+<h3 style="margin:0 0 8px">Teslimlerim – {{ n_done }}/4 tamamlandı</h3>
+<div class="stu-list">
+{% for s in it.slots %}{% set w = s.w %}
+<div class="stu-row{{ ' done' if s.sub }}" id="t-{{ e.id }}-{{ s.kind }}">
+<div class="stu-main">
+<b>{{ s.label }}</b>
+<span class="small">Son teslim: {{ show_dt(w.due) if w.due else 'belirlenmedi' }}{% if w.ext %} <span class="chip Taslak">ek süre</span>{% endif %}</span>
+{% if s.sub %}<span class="stu-state ok">Teslim edildi · {{ show_dt(s.sub.uploaded_at) }} · {{ hsize(s.sub.size) }}</span>
+{% elif w.state == 'acik' %}<span class="stu-state wait">Teslim bekleniyor</span>
+{% else %}<span class="stu-state off">{{ w.text }}</span>{% endif %}
+</div>
+<div class="stu-act">
+{% if s.sub %}<a class="btn ghost small" href="{{ teslim_url(e.id, s.kind) }}" target="_blank" rel="noopener">Görüntüle</a><a class="btn ghost small" href="{{ teslim_url(e.id, s.kind, true) }}">İndir</a>{% endif %}
+{% if w.state == 'acik' %}
+<form method="post" action="{{ url_for('student_upload', eid=e.id, kind=s.kind) }}" enctype="multipart/form-data" class="stu-up" data-upload data-max="{{ max_mb }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="btn {{ 'ghost' if s.sub else 'clay' }} small filepick">{{ 'Dosyayı değiştir' if s.sub else 'PDF yükle' }}<input type="file" name="file" accept="application/pdf,.pdf" required></label>
+<noscript><button class="small">Gönder</button></noscript>
+<div class="progress" hidden><div class="bar"></div><span class="pct">0%</span></div>
+<p class="small upmsg" aria-live="polite"></p>
+</form>{% endif %}
+</div>
+</div>
+{% endfor %}
+</div>
+</section>
+{% else %}
+<div class="card"><h2>Bu dönem aktif stüdyo kaydınız yok</h2><p>Yeni teslim yapamazsınız. Önceki dönemlerde teslim ettiğiniz projeleri <a href="{{ url_for('student_past') }}">Geçmiş stüdyolarım</a> bölümünde görebilir ve indirebilirsiniz.</p></div>
+{% endfor %}
+{% if active %}
+<div class="stu-note">
+<p><b>Teslimden önce:</b> Her teslim tek bir PDF dosyasıdır (en çok {{ max_mb }} MB). Dosya adını değiştirmeniz gerekmez, sistem kendisi adlandırır. Son teslim zamanına kadar dosyanızı değiştirebilirsiniz; yenisi tamamen yüklenene kadar önceki dosyanız korunur.</p>
+<p><b>Paftalarınızda adınız, numaranız ya da fotoğrafınız yer almasın.</b> Jüri değerlendirmesi isimsiz yapılır; PDF içindeki kimlik bilgileri otomatik gizlenmez.</p>
+<p class="small">Son teslim zamanında dosyanın tamamı sisteme ulaşmış olmalıdır; büyük dosyaları son dakikaya bırakmayın. Teslim saatleri Türkiye saatidir.</p>
+</div>
+{% endif %}
+{% if past %}<p class="small"><a href="{{ url_for('student_past') }}">Geçmiş stüdyolarım ({{ past }})</a></p>{% endif %}
+</div>
+<script src="{{ url_for('static', filename='teslim.js') }}" defer></script>
+{% endblock %}

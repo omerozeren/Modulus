@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block title %}Konuk jüri · Stüdyo {{ c.studio }}{% endblock %}
-{% from "_score.html" import tnav, chip, listbar, crit_label, pills, studenthead, stepbar with context %}
+{% from "_score.html" import tnav, chip, listbar, crit_label, pills, studenthead, stepbar, filebar with context %}
 {% block body %}
 {{ tnav(c, nav, 'konuk') }}
 {% set active = guests|selectattr('active')|list %}
@@ -30,6 +30,7 @@
 {% set locked = rv.locked_at or c.closed %}
 <section class="review" aria-label="Konuk jüri formu">
 {{ studenthead(item, pos, rows|length, remaining, true, 'Grup ' ~ grp.code) }}
+{{ filebar(item.eid, 'final') }}
 {% if rv.locked_at %}<div class="flash">Bu öğrencinin fiziksel jürisi kilitli; konuk notları yalnızca görüntülenir.</div>{% endif %}
 {% if not cols %}<p>Bu grupta konuk jüri üyesi yok. Yukarıdaki “Konuk jüri üyeleri” bölümünden ekleyin; konuk yoksa fiziksel jüri notu yürütücü ekip puanıdır.</p>
 <div class="row"><a class="btn clay" href="{{ url_for('final_page', cid=c.id, e=item.eid) }}">Bu öğrencinin Final ekranı</a><a class="btn ghost" href="{{ url_for('guest_page', cid=c.id) }}">Öğrenci listesine dön</a></div>
@@ -49,8 +50,8 @@
 </tbody></table></div>
 <p class="small">Her konuk için ya bütün ölçütleri işaretleyin ya da “Bu projeye katılmadı” seçin; katılmayan konuk ortalamaya girmez. Seçimleriniz her işaretlemede kendiliğinden kişisel taslak olarak kaydedilir; “Onayla” ile ekip kaydına dönüşür ve aynı grubun diğer yürütücüleri ile Final ekranında görünür.</p>
 <p class="small savestate-all" aria-live="polite"></p>
-{% set extra %}<a class="btn ghost" href="{{ url_for('final_page', cid=c.id, e=item.eid) }}">Bu öğrencinin Final ekranı</a>{% if not locked %}<button class="ghost" name="act" value="confirm_final">Onayla ve Final'e geç</button>{% endif %}{% endset %}
-{{ stepbar(url_for('guest_page', cid=c.id, e=prev.eid) if prev else '', url_for('guest_page', cid=c.id), 'Onayla ve sonraki öğrenciye geç', locked, extra=extra) }}
+{% set extra %}<a class="btn ghost" href="{{ url_for('final_page', cid=c.id, e=item.eid, ekip=1) }}">Bu öğrencinin yürütücü formu</a>{% if not locked %}<button class="ghost" name="act" value="confirm">Toplu giriş: onayla ve sonraki öğrencinin konuk formu</button>{% endif %}{% endset %}
+{{ stepbar(url_for('guest_page', cid=c.id, e=prev.eid) if prev else '', url_for('final_page', cid=c.id), 'Onayla ve yürütücüye geç', locked, extra=extra, confirm_act='confirm_final') }}
 </form>
 {% endif %}
 </section>

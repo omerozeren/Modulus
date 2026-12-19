@@ -1,5 +1,10 @@
 {% extends "base.html" %}{% block title %}Stüdyo koordinatörleri{% endblock %}
 {% block body %}
+<section class="card"><h2>Karne Koordinatörü</h2>
+<form class="row" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="karne">
+<select data-search name="karne_id" aria-label="Karne Koordinatörü"><option value="">Atanmadı</option>
+{% for u in teachers %}<option value="{{ u.id }}" {{ 'selected' if karne_id == u.id }}>{{ u.name }} · {{ u.email or u.username }}</option>{% endfor %}</select>
+<button class="small">Kaydet</button><a href="{{ url_for('karne') }}">Karne ve Dönem Planlama</a></form></section>
 <h1>Stüdyo koordinatörleri</h1>
 <p class="lead">Stüdyo koordinatörü kendi stüdyosunun eşlemesini hazırlar. Genel koordinatör veya bir <a href="#komisyon">MiAK komisyonu üyesi</a> başvuruyu inceleyip karar verir.</p>
 <form method="post" class="card"><input type="hidden" name="csrf" value="{{ csrf }}">

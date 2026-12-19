@@ -362,6 +362,49 @@ def parse_students(text: str, groups: set[str]) -> list[tuple[str, str, str, str
     return out
 
 
+# Vize sınavı durumu (enrollments.vizeN_absent): 0 katıldı / henüz girilmedi, 1 katılmadı,
+# 2 mazeretli, 3 telafiye katıldı, 4 katılım bildirildi ama puan henüz yok.
+# Geçmişteki 0 değerinin anlamı puan olup olmadığına göre korunur.
+VIZE_STATES = {0: "Henüz girilmedi", 4: "Katıldı", 1: "Vizeye katılmadı",
+               2: "Mazeretli (telafi bekleniyor)", 3: "Telafiye katıldı"}
+
+
+def vize_exam(score: float | None, state) -> dict:
+    """Bir vize sınavının geçerli kaydı. value yalnızca geçerli bir puan varsa doludur; ortalama, MiAK, kapanış ve
+    raporlar bu değeri kullanır. Puan ile "katılmadı/mazeretli" birlikteyse kayıt çelişkilidir: puan kullanılmaz,
+    kayıt kendiliğinden değiştirilmez."""
+    try:
+        state = int(state or 0)
+    except (TypeError, ValueError):
+        state = 1
+    if state not in VIZE_STATES:
+        state = 1
+    if state in (1, 2):
+        if score is not None:
+            return {"value": None, "state": state, "code": "celiskili", "score": score,
+                    "text": f"Çelişkili kayıt: {score:g} puan ve “{VIZE_STATES[state]}” birlikte işaretli"}
+        return {"value": None, "state": state, "code": "katilmadi" if state == 1 else "mazeretli", "score": None,
+                "text": VIZE_STATES[state]}
+    if score is None:
+        if state == 4:
+            return {"value": None, "state": state, "code": "puan_bekliyor", "score": None,
+                    "text": "Katıldı, not bekleniyor"}
+        return {"value": None, "state": state, "code": "telafi_bekliyor" if state == 3 else "girilmedi",
+                "score": None, "text": "Telafi notu girilmedi" if state == 3 else "Girilmedi"}
+    return {"value": score, "state": state, "code": "telafi" if state == 3 else "katildi", "score": score,
+            "text": VIZE_STATES[state or 4]}
+
+
+VIZE_CLOSE_REASON = {
+    "girilmedi": "girilmedi",
+    "puan_bekliyor": "katıldı, not girilmedi",
+    "katilmadi": "vizeye katılmadı; not için bölüm kararı (telafi ya da not girişi) bekleniyor",
+    "mazeretli": "mazeretli, telafi sınavı bekleniyor",
+    "telafi_bekliyor": "telafiye katıldı, telafi notu girilmedi",
+    "celiskili": "çelişkili kayıt, puan ile sınav durumu uyuşmuyor",
+}
+
+
 def vize(v1: float | None, v2: float | None, calc: str = CALC_CURRENT) -> float | None:
     """İki vize jürisinin ortalaması. Biri eksikse vize de eksiktir."""
     if v1 is None or v2 is None:

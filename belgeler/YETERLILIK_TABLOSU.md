@@ -1,4 +1,4 @@
-# MODULUS v0.7 · Stüdyo yeterlilik tablosu
+# MODULUS v0.9 · Stüdyo yeterlilik tablosu
 
 Bu tablo yeni dönem kurarken kullanılabilecek sekiz şablondan (`modulus/studios.json`) üretilmiştir. Her şablonun yedi ölçütü ve her ölçütün beş düzeyi vardır. **Eğitim amacı, öğrenme çıktıları, somut proje kanıtları ve MiAK eşlemeleri bölüm onayına açık önerilerdir.** Puanlama başlamadan stüdyo sayfasından düzenlenebilir.
 

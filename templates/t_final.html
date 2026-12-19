@@ -1,21 +1,24 @@
 {% extends "base.html" %}{% block title %}Final · Stüdyo {{ c.studio }}{% endblock %}
-{% from "_score.html" import tnav, chip, listbar, crit_label, pills, studenthead, stepbar with context %}
+{% from "_score.html" import tnav, chip, listbar, crit_label, pills, studenthead, stepbar, filebar with context %}
 {% block body %}
 {{ tnav(c, nav, 'final') }}
 {% if crit.minimum %}<details class="minimum"><summary>Stüdyo {{ c.studio }} asgari yeterliliği</summary>{{ crit.minimum }}</details>{% endif %}
 {% if not item %}
 <h2>Final · kendi grubum <span class="small">· fiziksel jüri</span></h2>
 <p class="small">Yürütücü ekibin kendi grubu için fiziksel jüri değerlendirmesi. Ortak yürütücülerden biri ekip notunu girer. Konuk puanları Konuk jüri ekranından salt okunur gelir; burada yeniden girilmez. Fiziksel jüri notu = yürütücü ekip puanı ile puan veren konukların eşit ortalaması{% if c.calc != 'v1' %}; final notu bağımsız görüşlerle birlikte hesaplanır (fiziksel jüri %50, iki bağımsız görüş %25'er){% endif %}.</p>
+<p class="row no-print"><a class="btn ghost small" href="{{ url_for('guest_page', cid=c.id) }}#uyeler">+ Konuk ekle</a><a class="btn ghost small" href="{{ url_for('guest_page', cid=c.id) }}">Konuk kayıtları listesi</a></p>
+<p class="small">Akış: bir öğrenciyi açın. Bekleyen konuk kaydı varsa önce konuk formu gelir; “Onayla ve yürütücüye geç” aynı öğrencinin yürütücü formunu açar. Yürütücü onayından sonra sıradaki öğrenciye geçilir: konuk kaydı bekliyorsa konuk formu, yoksa yürütücü formu.</p>
 {{ listbar('final_page', c) }}
 <div class="tablebox"><table><thead><tr><th>No</th><th>Öğrenci</th><th>Durum</th><th class="num">Fiziksel jüri</th><th></th></tr></thead><tbody>
 {% for r in shown %}<tr><td>{{ r.number }}</td><td>{{ r.student_name or r.label }}</td><td>{{ chip(r.final_status) }}{% if r.waiting %} <span class="small">{{ r.waiting|length }} konuk kaydı bekliyor</span>{% endif %}</td>
 <td class="num">{{ r.score|r1 if r.locked_at else '–' }}</td><td><a class="btn ghost small" href="{{ url_for('final_page', cid=c.id, e=r.eid) }}">Aç</a></td></tr>
 {% else %}<tr><td colspan="5">{% if rows %}Aramaya uyan öğrenci yok.{% else %}Değerlendirmede öğrenci yok.{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
-<p class="small">Dönem devamsızı işaretli öğrenciler bu listede yoktur; Vize ekranından geri alınabilir.</p>
+<p class="small">Dönem devamsızı işaretli öğrenciler bu listede yoktur; Grubum ekranındaki satır menüsünden geri alınabilir.</p>
 {% else %}
 <section class="review{{ ' locked' if rv.locked_at }}" aria-label="Fiziksel jüri formu">
 {{ studenthead(item, pos, rows|length, remaining, true, 'Grup ' ~ grp.code) }}
+{{ filebar(item.eid, 'final') }}
 {% if reopened %}<div class="flash">Bu görüş düzeltme için yeniden açıldı ({{ reopened.opened_at }}). Gerekçe: {{ reopened.reason }}. Önceki not: {{ reopened.old_score|r1 }}. Yeni değerlendirmeyi girip kilitleyin; eski değer kayıtta saklanır.</div>{% endif %}
 {% if rv.locked_at %}
 <div class="tablebox"><table class="scoregrid"><thead><tr><th>Ölçüt</th>{% for p in panel %}<th class="num">{{ 'Yürütücü' if p.guest_id == 0 else p.name }}</th>{% endfor %}</tr></thead><tbody>

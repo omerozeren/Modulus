@@ -1,10 +1,9 @@
 {% extends "base.html" %}{% block title %}Stüdyolarım{% endblock %}
 {% block body %}
-{% if tasks and tasks|length > 1 %}<div class="card no-print" style="margin-bottom:16px"><b>Görevlerim ve bekleyen işler</b>
-<div class="row" style="gap:10px;margin-top:8px">{% for m, label, n in tasks %}<form method="post" action="{{ url_for('switch_mode') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mode" value="{{ m }}"><button class="{{ 'clay' if m == mode else 'ghost' }} small">{{ mode_name(m) }} · {{ label|lower }}: {{ n }}</button></form>{% endfor %}</div></div>{% endif %}
+{% if tasks and tasks|length > 1 %}<div class="card no-print" style="margin-bottom:16px">Birden çok göreviniz var. Her görevin ilerlemesi ayrı satırda: <a href="{{ url_for('my_tasks') }}">Görevlerim</a></div>{% endif %}
 {% if mode and mode.startswith('coord:') %}
 <div class="row" style="justify-content:space-between;margin-bottom:8px"><div><h1 style="margin:0">Stüdyo {{ mode[6:] }} koordinatörlüğü</h1>
-<p class="lead" style="margin:4px 0 0">Stüdyonun dönemlerini kurar ve yönetirsiniz. Yürütücü ve hakem hesaplarını <a href="{{ url_for('accounts') }}">Hesaplar</a> sayfasından açar, görevleri stüdyo sayfasında atarsınız. Kendi jüri görevleriniz için yürütücü girişine geçin.</p></div>
+<p class="lead" style="margin:4px 0 0">Stüdyonun dönemlerini kurar ve yönetirsiniz. Yürütücü ve hakem hesaplarını <a href="{{ url_for('accounts') }}">Hesaplar</a> sayfasından açar, görevleri stüdyo sayfasında atarsınız. Diğer görevlerinize Görevlerim üzerinden geçebilirsiniz.</p></div>
 {% if my_studios %}<a class="btn clay" href="{{ url_for('new_course') }}">Yeni stüdyo kur</a>{% endif %}</div>
 <div class="grid" style="margin-bottom:24px">
 {% for c, s in coord_cards %}
@@ -42,9 +41,10 @@
 <div class="card">
 <div class="small">{{ x.c.term }}</div>
 <h2 style="margin:4px 0 6px">Stüdyo {{ x.c.studio }}</h2>
-{% if x.group %}<p class="small" style="margin:0 0 12px">Grup {{ x.group.code }} · {{ x.todo }} görüş bekliyor</p>
-<div class="row"><a class="btn ghost" href="{{ url_for('vize_page', cid=x.c.id) }}">Vize</a><a class="btn ghost" href="{{ url_for('guest_page', cid=x.c.id) }}">Konuk jüri</a><a class="btn clay" href="{{ url_for('final_page', cid=x.c.id) }}">Final</a><a class="btn ghost" href="{{ url_for('ext_page', cid=x.c.id) }}">Bağımsız görevlerim</a><a class="btn ghost" href="{{ url_for('results_page', cid=x.c.id) }}">Grubumun sonuçları</a></div>
-{% else %}<p class="small" style="margin:0 0 12px">Bağımsız jüri · {{ x.todo }} görüş bekliyor</p>
+{% if x.group %}<p class="small" style="margin:0 0 12px">Grup {{ x.group.code }} · Grubum {{ x.team_done }}/{{ x.team_total }}</p>
+<div class="row"><a class="btn ghost" href="{{ url_for('group_page', cid=x.c.id) }}">Grubum</a><a class="btn ghost" href="{{ url_for('vize_page', cid=x.c.id) }}">Vize</a><a class="btn clay" href="{{ url_for('final_page', cid=x.c.id) }}">Final</a><a class="btn ghost" href="{{ url_for('results_page', cid=x.c.id) }}">Sonuçlar</a></div>
+{% if x.ext_total %}<p class="small" style="margin:10px 0 0">Bu stüdyoda ayrıca bağımsız jüri göreviniz var ({{ x.ext_done }}/{{ x.ext_total }}): <a href="{{ url_for('ext_page', cid=x.c.id) }}">Bağımsız jüri</a></p>{% endif %}
+{% else %}<p class="small" style="margin:0 0 12px">Bağımsız jüri {{ x.ext_done }}/{{ x.ext_total }}</p>
 <a class="btn clay" href="{{ url_for('ext_page', cid=x.c.id) }}">Bağımsız görevlerim</a>{% endif %}
 </div>
 {% endfor %}

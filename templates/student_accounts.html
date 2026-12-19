@@ -1,0 +1,53 @@
+{% extends "base.html" %}{% block title %}Öğrenciler ve depolama{% endblock %}
+{% macro tok(act) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="{{ act }}">{% endmacro %}
+{% block body %}
+<h1>Öğrenciler ve depolama</h1>
+<p class="lead">Öğrenci hesapları, öğrenci yürütücünün ya da koordinatörün listesine eklendiğinde kendiliğinden açılır; serbest kayıt yoktur. Numara kimliktir ve bütün eğitim boyunca aynı hesap kullanılır. Dönem kapanınca hesap silinmez.</p>
+
+<section class="card">
+<h2>Öğrenci ve teslim ayarları</h2>
+<form method="post">{{ tok('settings') }}
+<div class="grid">
+<div class="field"><label for="mode">İlk giriş yöntemi</label><select id="mode" name="mode">{% for k, v in PW_MODES.items() %}<option value="{{ k }}" {{ 'selected' if k == mode }}>{{ v }}</option>{% endfor %}</select>
+<span class="help">Ad soyad kolay ama tahmin edilebilir; pilot dışında <b>geçici şifre</b> önerilir. Güvenli kipte listeye yeni eklenen öğrencilerin geçici şifreleri ekleyen kişiye bir kez gösterilir; yürütücü ve koordinatör Teslimler sayfasından listeyi yeniden alabilir. Kendi şifresini belirlemiş öğrenciler etkilenmez.</span></div>
+<div class="field"><label for="max_mb">PDF boyut sınırı (MB)</label><input id="max_mb" name="max_mb" type="number" min="1" max="2048" value="{{ max_mb }}">
+<span class="help">Her teslim tek PDF. Sunucunun önünde nginx varsa <code>client_max_body_size</code> bu sınırın üstünde olmalı.</span></div>
+</div><button class="clay">Ayarları kaydet</button></form>
+</section>
+
+<section class="card" id="depolama">
+<h2>Depolama</h2>
+<div class="tablebox"><table><thead><tr><th>Bilgi</th><th class="num">Değer</th></tr></thead><tbody>
+<tr><td>Toplam dosya</td><td class="num">{{ '{:,}'.format(s.count).replace(',', '.') }} <span class="small">({{ s.submissions }} öğrenci teslimi, {{ s.files }} MiAK / stüdyo dosyası)</span></td></tr>
+<tr><td>Kullanılan alan</td><td class="num">{{ hsize(s.bytes) }}</td></tr>
+<tr><td>Boş alan</td><td class="num">{{ hsize(s.disk_free) }} <span class="small">/ {{ hsize(s.disk_total) }}</span></td></tr>
+<tr><td>Teslim klasörü</td><td class="num"><code>{{ s.disk_root }}</code></td></tr>
+</tbody></table></div>
+<p class="small">PDF'ler veritabanına yazılmaz; veritabanı yalnızca dosya yolunu, öğrenciyi, dönemi, stüdyoyu, teslim türünü ve teslim zamanını tutar. Klasör <code>--storage</code> seçeneği ya da <code>MODULUS_STORAGE</code> ortam değişkeniyle harici diske, NAS'a veya üniversite sunucusuna taşınabilir (bkz. Yönetici kılavuzu). Dosyalar herkese açık bağlantıyla erişilemez; her açılışta yetki denetlenir.</p>
+</section>
+
+<section class="card" id="yedek">
+<h2>Yedekler</h2>
+<p><b>Veritabanı yedeği projeleri içermez.</b> Notlar, hesaplar ve kayıtlar veritabanındadır; öğrenci PDF'leri ve MiAK dosyaları ayrıca yedeklenmelidir.</p>
+<div class="row"><a class="btn ghost" href="{{ url_for('backup') }}">Veritabanı yedeği (.db)</a><a class="btn clay" href="{{ url_for('files_backup') }}">Dosya yedeği indir (ZIP)</a>
+{% if backup_dir %}<form method="post">{{ tok('backup_copy') }}<button class="ghost" {{ 'disabled' if backup.running }}>Sunucudaki yedek klasörüne kopyala</button></form>{% endif %}</div>
+<p class="small">Dosya yedeği ZIP'i sunucuda geçici dosya oluşturmadan parça parça indirilir; boyutu kullanılan alan kadardır. Büyük arşivler için sunucuda yedek klasörü tanımlayın (<code>MODULUS_YEDEK</code>) ya da <code>python app.py --dosya-yedegi KLASÖR</code> komutunu kullanın: yalnızca yeni ve değişen dosyalar kopyalanır.</p>
+{% if backup_dir %}<p class="small">Yedek klasörü: <code>{{ backup_dir }}</code>{% if backup.last %} · Son işlem: {{ backup.last }}{% endif %}</p>{% endif %}
+</section>
+
+<section class="card" id="ogrenciler">
+<h2>Öğrenci hesapları <span class="small">· {{ counts.total }} hesap, {{ counts.active }} etkin, {{ counts.ready }} kendi şifresini belirlemiş</span></h2>
+<form method="get" class="row" role="search"><input type="search" name="q" value="{{ q }}" placeholder="Numara ya da ad" aria-label="Öğrenci ara" style="max-width:320px"><button class="small">Ara</button></form>
+{% if q %}
+<div class="tablebox" style="margin-top:10px"><table><thead><tr><th>Numara</th><th>Ad soyad</th><th>Durum</th><th class="num">Stüdyo kaydı</th><th class="num">Teslim</th><th>Son giriş</th><th></th></tr></thead><tbody>
+{% for st in found %}<tr><td><code>{{ st.number }}</code></td><td>{{ st.name or '–' }}</td>
+<td>{% if not st.active %}<span class="chip Devamsız">Pasif</span>{% elif st.must_change %}<span class="chip Eksik">İlk giriş bekleniyor</span>{% else %}<span class="chip Tamam">Etkin</span>{% endif %}</td>
+<td class="num">{{ st.n_enr }}</td><td class="num">{{ st.n_sub }}</td><td class="small">{{ show_dt(st.last_login) if st.last_login else '–' }}</td>
+<td class="row" style="gap:6px"><form method="post">{{ tok('toggle') }}<input type="hidden" name="sid" value="{{ st.id }}"><input type="hidden" name="q" value="{{ q }}"><button class="ghost small">{{ 'Pasifleştir' if st.active else 'Etkinleştir' }}</button></form>
+<form method="post" onsubmit="return confirm('{{ st.number }} için yeni geçici şifre üretilecek; mevcut şifre geçersiz olur.')">{{ tok('temp') }}<input type="hidden" name="sid" value="{{ st.id }}"><button class="ghost small">Geçici şifre</button></form></td></tr>
+{% else %}<tr><td colspan="7">Eşleşen öğrenci yok.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">Pasif hesap giriş yapamaz; dosyaları, notları ve geçmiş kayıtları korunur. Mezuniyet sonrasında hesabı pasifleştirebilirsiniz.</p>
+{% endif %}
+</section>
+{% endblock %}

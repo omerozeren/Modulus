@@ -1,0 +1,212 @@
+"""Karne dağıtımı. Tam sayılı en düşük maliyetli akış ve yerel değişimler."""
+from collections import Counter, defaultdict
+from fractions import Fraction
+import heapq
+import random
+
+STUDIOS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
+
+
+def recommend(n, low=10, target=11, high=12):
+    if not 1 <= low <= target <= high:
+        raise ValueError("Minimum, hedef ve maksimum kapasiteyi artan sırada girin.")
+    if not n:
+        return 0
+    least = (n + high - 1) // high
+    return min(range(least, max(least, n // low) + 1), key=lambda k: abs(Fraction(n, k) - target))
+
+
+def size_pattern(n, k):
+    return [n // k + (i < n % k) for i in range(k)]
+
+
+def weight(group):
+    # Özel hedef yoksa gerçek üst sınır, ortak grupların da orantılı payını belirler.
+    return group["weight"] if group.get("weight") else group["max"]
+
+
+def overlap(row, group):
+    return set(group["teachers"]).intersection(row["past"])
+
+
+def risk(row, group):
+    seen = overlap(row, group)
+    return (len(seen), len(seen.intersection(row["failed"])) + len(seen.intersection(row["last"])),
+            sum(row["past"].count(uid) for uid in seen))
+
+
+class Network:
+    """Birim kapasiteli artık ağ. Ters kenarlar, önceki atamaları da yeniden değerlendirebilir."""
+    def __init__(self):
+        self.graph = []
+
+    def node(self):
+        self.graph.append([])
+        return len(self.graph) - 1
+
+    def edge(self, a, b, cost):
+        x = [b, cost, 1, len(self.graph[b])]
+        y = [a, -cost, 0, len(self.graph[a])]
+        self.graph[a].append(x)
+        self.graph[b].append(y)
+        return x
+
+    def flow(self, src, sink, units):
+        g = self.graph
+        prices = [0] * len(g)
+        for _ in range(units):
+            dist, prev = [None] * len(g), [None] * len(g)
+            dist[src] = 0
+            q = [(0, src)]
+            while q:
+                value, u = heapq.heappop(q)
+                if value != dist[u]:
+                    continue
+                for e in g[u]:
+                    v, cost, available, _ = e
+                    if available:
+                        d = value + cost + prices[u] - prices[v]
+                        if dist[v] is None or d < dist[v]:
+                            dist[v], prev[v] = d, (u, e)
+                            heapq.heappush(q, (d, v))
+            if prev[sink] is None:
+                raise ValueError("Uygun kapasite bulunamadı. Sabitleri ve yürütücüleri kontrol edin.")
+            for i, diff in enumerate(dist):
+                if diff is not None:
+                    prices[i] += diff
+            v = sink
+            while v != src:
+                u, edge = prev[v]
+                edge[2] = 0
+                g[v][edge[3]][2] = 1
+                v = u
+
+
+def distribute(rows, groups, seed):
+    """Bir stüdyoda sabitler dışındaki atamaları yeniden hesaplar. Aşırı talep boş atama olarak görünür."""
+    by = {g["code"]: g for g in groups}
+    pinned = defaultdict(list)
+    free = []
+    for r in rows:
+        if r.get("pin"):
+            if r["group"] not in by:
+                raise ValueError(f"{r['number']} için sabitlenen grup yok. Önce sabitlemeyi kaldırın.")
+            pinned[r["group"]].append(r)
+        else:
+            free.append(r)
+            r["group"] = ""
+    if any(len(pinned[c]) > by[c]["max"] for c in by):
+        raise ValueError("Sabit öğrenciler kapasiteyi aşıyor. Kapasiteyi artırın veya sabitlemeyi kaldırın.")
+    rng = random.Random(seed)
+    rng.shuffle(free)
+    net = Network()
+    src, sink = net.node(), net.node()
+    n = len(rows)
+    graph = {}
+    edges = [[] for _ in free]
+    # Her seviyenin maliyeti bir alt seviyenin bütün olası değişimlerinden büyüktür.
+    scale = 10**6
+    base = (2 * n * n + 1) * scale + 1
+    seen_bound = 1 + sum(len(r["past"]) for r in rows)
+    priority = base ** 3
+    def slots(u, v, start, count, mult, size):
+        for k in range(start, start + count):
+            net.edge(u, v, ((2 * k + 1) * scale // size) * mult)
+
+    categories = Counter((r["repeat"], r["grade"]) for r in free)
+    for code, group in by.items():
+        fixed = pinned[code]
+        room = min(len(free), group["max"] - len(fixed))
+        if not room:
+            continue
+        node = net.node()
+        size = weight(group)
+        slots(node, sink, len(fixed), room, base ** 2, size)
+        bucket = {}
+        graph[code] = bucket
+        for repeat in (False, True):
+            section = net.node()
+            fixed_grades = Counter(r["grade"] for r in fixed if r["repeat"] == repeat)
+            slots(section, node, sum(fixed_grades.values()), room, base if repeat else 0, size)
+            for key, amount in categories.items():
+                if key[0] == repeat:
+                    bucket[key] = net.node()
+                    slots(bucket[key], section, fixed_grades[key[1]], min(room, amount), 1, size)
+    for i, r in enumerate(free):
+        u = net.node()
+        net.edge(src, u, 0)
+        for c, bucket in graph.items():
+            a, b, f = risk(r, by[c])
+            cost = ((a * (2 * seen_bound + 1) + b) * seen_bound + f) * priority
+            e = net.edge(u, bucket[r["repeat"], r["grade"]], cost)
+            edges[i].append((c, e))
+    net.flow(src, sink, min(len(free), sum(g["max"] for g in groups) - sum(map(len, pinned.values()))))
+    for row, links in zip(free, edges):
+        row["group"] = next((c for c, e in links if not e[2]), "")
+    improve(rows, by)
+
+
+def improve(rows, by):
+    """Boyutları ve yürütücü maliyetini koruyarak tekrar, harf ve puan dağılımını iyileştir."""
+    free = [r for r in rows if not r.get("pin") and r["group"]]
+    if len(by) < 2 or len(free) < 2:
+        return
+    costs = {(r["sid"], c): risk(r, g) for r in free for c, g in by.items()}
+    known = [r["score"] for r in rows if r["score"] is not None and r["group"]]
+    avg = sum(known) / len(known) if known else 0
+    def features(r):
+        x = r["score"]
+        return (int(r["repeat"]), int(r["fails"] > 1), r["grade"], x - avg if x is not None else 0,
+                int(x is not None))
+
+    stats = {c: [0, 0, Counter(), 0., 0] for c in by}
+    def adjust(st, f, sign):
+        for k in (0, 1, 3, 4):
+            st[k] += f[k] * sign
+        st[2][f[2]] += sign
+    for r in rows:
+        if r["group"]:
+            adjust(stats[r["group"]], features(r), 1)
+    data = [features(r) for r in free]
+    if len(set(data)) == 1:
+        return
+    weights = {c: weight(g) for c, g in by.items()}
+    for _ in range(8):
+        changed = False
+        for i, left in enumerate(free):
+            a = left["group"]
+            s, x, wa = stats[a], data[i], weights[a]
+            best, partner = (0, 0, 0, -1e-8), None
+            for j in range(i + 1, len(free)):
+                right = free[j]
+                b = right["group"]
+                if a == b or x == data[j]:
+                    continue
+                l, r = left["sid"], right["sid"]
+                if costs[l, a] + costs[r, b] != costs[l, b] + costs[r, a]:
+                    # Değişen kişilerdeki risklerin toplamı aynı kalabilir.
+                    old1, old2, new1, new2 = costs[l, a], costs[r, b], costs[l, b], costs[r, a]
+                    if any(old1[k] + old2[k] != new1[k] + new2[k] for k in (0, 1, 2)):
+                        continue
+                t, y, wb = stats[b], data[j], weights[b]
+                delta = [(2 * s[k] * (y[k]-x[k]) + (y[k]-x[k])**2) * wb +
+                         (2 * t[k] * (x[k]-y[k]) + (y[k]-x[k])**2) * wa for k in (0, 1)]
+                g, h = x[2], y[2]
+                letter = ((s[2][h]-s[2][g]+1) * wb + (t[2][g]-t[2][h]+1) * wa) if g != h else 0
+                diff, count = y[3] - x[3], y[4] - x[4]
+                numeric = ((s[3]+diff)**2 / max(1, s[4]+count) + (t[3]-diff)**2 / max(1, t[4]-count)
+                           - s[3]**2 / max(1,s[4]) - t[3]**2 / max(1,t[4]))
+                score = (delta[0], delta[1], letter, numeric)
+                if score < best:
+                    best, partner = score, j
+            if partner is not None:
+                right = free[partner]
+                b, y = right["group"], data[partner]
+                adjust(s, x, -1)
+                adjust(s, y, 1)
+                adjust(stats[b], y, -1)
+                adjust(stats[b], x, 1)
+                left["group"], right["group"] = b, a
+                changed = True
+        if not changed:
+            break

@@ -2,12 +2,12 @@
 {% macro unit_name(u) %}{% if '+' in u %}Ortak birim {{ u }}{% else %}Grup {{ u }}{% endif %}{% endmacro %}
 {% macro file_list(items, editable) %}
 {% if items %}<ul style="list-style:none;padding:0;margin:0">
-{% for f in items %}<li class="row" style="justify-content:space-between;border-top:1px solid #EEEBE3;padding:8px 0">
-<div style="min-width:0"><a href="{{ url_for('file_get', fid=f.id) }}" target="_blank" rel="noopener">{{ f.title or f.filename }}</a>
-{% if f.title %}<span class="small"> · {{ f.filename }}</span>{% endif %}<br>
+{% for f in items %}{% set tes = f.source == 'teslim' %}{% set can = not tes or sub_full or (grp and f.group_id == grp.id) %}<li class="row" style="justify-content:space-between;border-top:1px solid #EEEBE3;padding:8px 0">
+<div style="min-width:0">{% if tes %}<span class="chip Tamam">Öğrenci teslimi</span> {% if can %}<a href="{{ teslim_url(f.eid, f.kind) }}" target="_blank" rel="noopener">{{ f.filename }}</a>{% else %}{{ f.filename }}{% endif %}{% else %}<a href="{{ url_for('file_get', fid=f.id) }}" target="_blank" rel="noopener">{{ f.title or f.filename }}</a>
+{% if f.title %}<span class="small"> · {{ f.filename }}</span>{% endif %}{% endif %}<br>
 <span class="small">{% if not f.available %}Dosya eksik · {% endif %}{{ f.evidence_code }} {{ size(f.size) }} · {{ f.uploader or '–' }}{% if f.group_code %} (Grup {{ f.group_code }}){% endif %} · {{ f.uploaded_at[:16] }}</span></div>
-<div class="row"><a class="btn ghost small" href="{{ url_for('file_get', fid=f.id, indir=1) }}">İndir</a>
-{% if editable and not c.closed %}<form method="post" action="{{ url_for('file_delete', fid=f.id) }}" onsubmit="return confirm('Dosya silinsin mi?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost small">Sil</button></form>{% endif %}</div>
+<div class="row">{% if tes %}{% if can %}<a class="btn ghost small" href="{{ teslim_url(f.eid, f.kind, true) }}">İndir</a>{% endif %}{% else %}<a class="btn ghost small" href="{{ url_for('file_get', fid=f.id, indir=1) }}">İndir</a>{% endif %}
+{% if editable and not c.closed and not tes %}<form method="post" action="{{ url_for('file_delete', fid=f.id) }}" onsubmit="return confirm('Dosya silinsin mi?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost small">Sil</button></form>{% endif %}</div>
 </li>{% endfor %}</ul>
 {% else %}<p class="small" style="margin:0">Henüz dosya yok.</p>{% endif %}
 {% endmacro %}
@@ -26,14 +26,14 @@
 {% if report %}<div class="row"><a class="btn ghost" href="{{ url_for('course_pdf', cid=c.id) }}">Ders dosyası (PDF)</a><a class="btn clay" href="{{ url_for('miak_zip', cid=c.id) }}">MiAK arşivini indir (ZIP)</a></div>{% endif %}
 </div>
 <p class="lead">Her şube ve sınav için ayrı seçim yapılır. İyi, en yüksek notu alan çalışmadır. Orta, geçenlerin ortancasıdır. Sınırda geçer, {{ c.pass_mark|r1 }} ve üzerindeki en düşük nottur. Geçen yoksa orta örnek tüm notlardan seçilir. Orta örneği eklemek isteğe bağlıdır.</p>
-<p class="small">Notlar girildikçe öneriler değişir. Dosyalar öğrenci ve sınava bağlı kalır. Aynı çalışma iki düzeye denk gelirse bir kez yükleyin. En çok {{ max_mb }} MB · {{ allowed|join(', ') }}</p>
+<p class="small">Notlar girildikçe öneriler değişir. <b>Öğrencilerin MODULUS'a yüklediği PDF'ler seçilen örneklere kendiliğinden bağlanır</b>; yeniden yüklemeniz gerekmez ve ikinci kopya oluşmaz. Süreç dosyaları finalde seçilen öğrencilerden gelir. Gerekirse ek dosyayı elle yükleyebilirsiniz. Aynı çalışma iki düzeye denk gelirse bir kez yükleyin. En çok {{ max_mb }} MB · {{ allowed|join(', ') }}</p>
 {% if c.closed %}<div class="flash">Bu dönem kapatıldı. Dosyalar yalnızca görüntülenebilir.</div>{% endif %}
 {% if blind %}<p class="flash">Bağımsız görüşleriniz kilitlenene kadar diğer birimlerin örnekleri gizlidir.</p>{% endif %}
 {% if report %}
 <section class="card">
 <details><summary><b>Kanıt kontrolü · {{ gaps|length }} eksik</b></summary>
 <ul>{% for msg in gaps %}<li>{{ msg }}</li>{% else %}<li>Kontrol listesindeki alanlar dolu. Dosya içeriğini ayrıca inceleyin.</li>{% endfor %}</ul></details>
-<details style="margin-top:14px"><summary><b>Ders dosyası · EK 3</b></summary>
+<details id="ders-dosyasi" style="margin-top:14px"><summary><b>Ders dosyası · EK 3</b></summary>
 <form method="post" action="{{ url_for('save_dossier',cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="grid">{% for k,label in FIELDS.items() %}<label>{{ label }}<textarea rows="{{ 5 if k in ('plan','outputs') else 3 }}" maxlength="5000" name="{{ k }}" {{ 'readonly' if not manager or c.closed }}>{{ fields.get(k,'') }}</textarea></label>{% endfor %}</div>
 {% if manager and not c.closed %}<button>Kaydet</button>{% endif %}</form></details></section>
@@ -51,9 +51,10 @@
 {% for slot in sec.slots %}{% set pick = slot.pick %}
 <div class="review">
 <div class="row"><b>{{ slot.label }}</b><span class="chip {{ 'Hakemde' if slot.problem else 'Tamam' }}">{{ slot.problem or 'Yüklendi' }}</span></div>
-{% if pick %}<p>{{ pick.e.student_name or pick.e.label }} · {{ pick.e.number }}<br><b>{{ sec.title }} · {{ pick.score|r1 }}</b></p>{% endif %}
+{% if pick %}<p>{{ pick.e.student_name or pick.e.label }} · {{ pick.e.number }}<br><b>{{ 'Final' if sec.exam == 'surec' else sec.title }} · {{ pick.score|r1 }}</b></p>{% endif %}
 {% if slot.reason %}<p class="small">Hoca seçimi · {{ slot.reason }}</p>{% endif %}
-{% if editable and not c.closed %}
+{% if sec.exam == 'surec' %}<p class="small">Finalde seçilen öğrencinin süreç dosyası.</p>{% endif %}
+{% if editable and not c.closed and sec.exam != 'surec' %}
 <details><summary class="small">{{ 'Seçimi değiştir' if pick else 'Öğrenci seç' }}</summary>
 <form method="post" action="{{ url_for('sample_choice',cid=c.id) }}">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="gid" value="{{ sec.group.id }}"><input type="hidden" name="exam" value="{{ sec.exam }}"><input type="hidden" name="slot" value="{{ slot.key }}">
@@ -77,5 +78,13 @@
 <script>
 function showExam(){const el=document.getElementById(location.hash.slice(1));if(el?.matches('details.sample-exam')){el.open=true;el.scrollIntoView()}}
 window.addEventListener('hashchange', showExam);showExam();
+</script>
+<script>
+function openSample() {
+  const part = document.getElementById(location.hash.slice(1));
+  if (part && part.tagName === 'DETAILS') { part.open = true; part.scrollIntoView(); }
+}
+window.addEventListener('hashchange', openSample);
+openSample();
 </script>
 {% endblock %}

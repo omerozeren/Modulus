@@ -4,41 +4,48 @@
 {% set off = c.closed or e.absent %}
 <input aria-label="{{ e.number }} {{ k }}. vize" name="{{ key }}" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="{{ values[key] if key in values else curs }}" style="width:96px" {{ 'disabled' if off }}{% if marks.get(key) %} class="bad"{% endif %}>
 <input type="hidden" name="o{{ key }}" value="{{ orig[key] if key in orig else curs }}" {{ 'disabled' if off }}>
-{% set mk = 'm' ~ k ~ '_' ~ e.id %}{% set mcur = e['vize' ~ k ~ '_absent'] %}
-<br><label class="small vmiss"><input type="checkbox" name="{{ mk }}" value="1" {{ 'checked' if mcur }} {{ 'disabled' if off }}> Vizeye katılmadı</label>
-<input type="hidden" name="p{{ mk }}" value="1" {{ 'disabled' if off }}><input type="hidden" name="o{{ mk }}" value="{{ 1 if mcur else 0 }}" {{ 'disabled' if off }}>
-{% if mcur and cur is none %}<br><span class="small">Not bekleniyor (mazeret/telafi sonrası girilebilir)</span>{% endif %}
+{% set mk = 'm' ~ k ~ '_' ~ e.id %}{% set mcur = e['vize' ~ k ~ '_absent'] or 0 %}{% set ex = it.exams[k - 1] %}
+{% set selected = 4 if mcur == 0 and values.get(key, curs) else mcur %}
+<br><select name="{{ mk }}" class="vstate" aria-label="{{ e.number }} {{ k }}. vize sınav durumu" {{ 'disabled' if off }}>{% for sv, sl in VIZE_STATES.items() %}<option value="{{ sv }}" {{ 'selected' if sv == selected }}>{{ sl }}</option>{% endfor %}</select>
+<input type="hidden" name="p{{ mk }}" value="1" {{ 'disabled' if off }}><input type="hidden" name="o{{ mk }}" value="{{ mcur }}" {{ 'disabled' if off }}>
+{% if ex.code == 'celiskili' %}<br><span class="small vbad">{{ ex.text }}. Ortalamaya, MiAK'a ve kapanışa girmez; hangisi doğruysa onu bırakıp kaydedin.</span>
+{% elif ex.code in ('katilmadi', 'mazeretli', 'telafi_bekliyor', 'puan_bekliyor') %}<br><span class="small">{{ ex.text }}{% if ex.code == 'katilmadi' %} · bölüm kararı bekleniyor{% endif %}</span>{% endif %}
 {% if marks.get(key) %}<br><span class="small" style="color:var(--clay-ink)">{{ marks[key] }}</span>{% endif %}{% endmacro %}
 {% block body %}
 {{ tnav(c, nav, 'vize') }}
-<div class="row"><h2>Vize notları</h2><a class="btn ghost small" href="{{ url_for('files_page',cid=c.id) }}#miak">Vize örneklerini yükle</a></div>
-<p class="small">İki vize jürisinin notlarını grubunuz için siz girersiniz. Vize, iki notun ortalamasıdır{% if c.calc != 'v1' %} (tek ondalık, yarım yukarı){% endif %}; biri eksikse vize “Not bekleniyor” görünür, tek not ortalama yerine kullanılmaz. “Vizeye katılmadı” yalnızca o sınavın katılımını kaydeder, 0 puan üretmez ve dönem devamsızlığı sayılmaz. Yalnızca değiştirdiğiniz alanlar kaydedilir: aynı grubun başka bir yürütücüsü siz ekranı açtıktan sonra bir alanı değiştirdiyse onun kaydı ezilmez.</p>
+<h2>Vize notları</h2>
+<p class="small">Puan yazınca “Katıldı” seçilir. Katılmadı veya mazeretli seçtiğinizde puanı boş bırakın. Dönem devamsızlığını <a href="{{ url_for('group_page', cid=c.id) }}">Grubum</a> sekmesinden yönetebilirsiniz.</p>
+<details class="small"><summary>ⓘ Ortalama ve telafi</summary>
+İki puan da geçerli olduğunda ortalama hesaplanır. Katılmadı ve mazeretli durumları sıfır puan üretmez. Telafi puanı için “Telafiye katıldı” seçin. Başka bir yürütücü aynı sınavı değiştirmişse güncel kaydı kontrol etmeniz istenir.
+</details>
 {% set n_abs = mine|selectattr('e.absent')|list|length %}
 <p class="row counts" id="devam"><span class="chip Tamam">Değerlendirmede {{ mine|length - n_abs }}</span><span class="chip Devamsız">Dönem devamsızı {{ n_abs }}</span></p>
 <form method="post" action="{{ url_for('vize', cid=c.id) }}" id="vizeform"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sr-default" tabindex="-1" aria-hidden="true">Kaydet</button>
 <div class="tablebox"><table><thead><tr><th>Öğrenci</th><th>No</th><th>1. vize</th><th>2. vize</th><th class="num">Vize ortalaması</th><th>Devam durumu</th></tr></thead><tbody>
-{% for it in mine %}{% set e = it.e %}<tr {% if e.absent %}class="absent-row"{% endif %}><td>{{ e.student_name or e.label }}</td><td>{{ e.number }}</td>
+{% for it in mine %}{% set e = it.e %}{% set fs = subs.get(e.id, {}) %}<tr {% if e.absent %}class="absent-row"{% endif %}><td>{{ e.student_name or e.label }}<div class="row vfiles no-print">{% for k in ('vize1', 'vize2') %}{% if fs.get(k) %}<a class="small" href="{{ teslim_url(e.id, k) }}" target="_blank" rel="noopener">{{ TESLIM_KINDS[k] }} PDF</a>{% else %}<span class="small dash">{{ TESLIM_KINDS[k] }} —</span>{% endif %}{% endfor %}</div></td><td>{{ e.number }}</td>
 <td>{{ vin(e, 1, it) }}</td><td>{{ vin(e, 2, it) }}</td>
-<td class="num"><b>{% if it.vize is not none %}{{ it.vize }}{% elif e.vize1 is not none or e.vize2 is not none or e.vize1_absent or e.vize2_absent %}<span class="small">Not bekleniyor</span>{% else %}–{% endif %}</b></td>
+<td class="num"><b>{% if it.vize is not none %}{{ it.vize }}{% elif it.exams|selectattr('code', 'equalto', 'celiskili')|list %}<span class="small vbad">Çelişkili kayıt</span>{% elif e.vize1 is not none or e.vize2 is not none or e.vize1_absent or e.vize2_absent %}<span class="small">Not bekleniyor</span>{% else %}–{% endif %}</b></td>
 <td>{% if e.absent %}<span class="chip Devamsız">Dönem devamsızı</span>{% else %}<span class="small">Değerlendirmede</span>{% endif %}
-{% if not c.closed %}<br><button class="ghost small" name="devam" value="{{ e.id }}:{{ 0 if e.absent else 1 }}" data-confirm-msg="{% if e.absent %}{{ e.student_name or e.label }} ({{ e.number }}) yeniden değerlendirmeye alınacak. Daha önce girilmiş notları geri gelir, eksik görevleri yeniden kontrol edilip atanır. Bu sayfadaki kaydedilmemiş vize girişleri de kaydedilir. Devam edilsin mi?{% else %}{{ e.student_name or e.label }} ({{ e.number }}) dönem devamsızı işaretlenecek. Öğrenci puanlamadan, bekleyen görevlerden ve başarı hesaplarından çıkar; kilitsiz bağımsız jüri görevleri serbest kalır. Girilmiş notlar silinmez, işaret kaldırılınca geri gelir. Bu sayfadaki kaydedilmemiş vize girişleri de kaydedilir. Devam edilsin mi?{% endif %}">{{ 'Değerlendirmeye al' if e.absent else 'Dönem devamsızı işaretle' }}</button>{% endif %}</td></tr>{% else %}<tr><td colspan="6">Grubunuzda öğrenci yok.</td></tr>{% endfor %}
+</td></tr>{% else %}<tr><td colspan="6">Grubunuzda öğrenci yok.</td></tr>{% endfor %}
 </tbody></table></div>
-{% if not c.closed and mine %}<p class="row" style="margin-top:14px"><button class="clay">Vize notlarını kaydet</button><a class="btn ghost" href="{{ url_for('guest_page', cid=c.id) }}">Konuk jüriye geç</a><a class="btn ghost" href="{{ url_for('final_page', cid=c.id) }}">Finale geç</a></p>{% endif %}
+{% if not c.closed and mine %}<p class="row" style="margin-top:14px"><button class="clay">Vize notlarını kaydet</button><a class="btn ghost" href="{{ url_for('final_page', cid=c.id) }}">Finale geç</a></p>{% endif %}
 </form>
 
-{% if not c.closed %}
-<h2 id="liste" style="margin-top:32px">Grubumun öğrenci listesi</h2>
-<p class="small"><b>1.</b> OBS'den indirdiğiniz Excel listesini açın. <b>2.</b> Öğrenci numarası ve ad soyad hücrelerini seçip kopyalayın (başlık satırı ya da ayrı “Ad”, “Soyad” sütunları da olabilir). <b>3.</b> Aşağıdaki tabloya tıklayıp yapıştırın ya da Excel dosyasını yükleyin. <b>4.</b> Kırmızı hücreleri düzeltip kaydedin. Öğrenciler grubunuza kendiliğinden atanır.</p>
-<p class="small">Numara kimliktir: kayıtlı öğrencinin numarası değiştirilemez, adı boşsa tamamlanır, farklı yazılmışsa kayıtlı ad korunur. Aynı dönemde başka bir gruba veya stüdyoya kayıtlı öğrenci eklenmez. Yanlış kayıt için koordinatöre başvurun. Hatalı bir satır diğerlerinin kaydını engellemez; kaydedilemeyen satırlar tabloda kalır. Vize, kilitli görüş ya da dosyası olan öğrenci silinemez; değerlendirmeye girmeyecekse yukarıdaki tablodan “Dönem devamsızı işaretle”yi kullanın.</p>
-{% from "_sheet.html" import sheet %}
-<form method="post" action="{{ url_for('group_roster', cid=c.id) }}" id="listeform"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="sheet">
-{{ sheet("students", with_drafts(roster, sheet_drafts.get("roster")), act="sheet", check_url=url_for('group_roster', cid=c.id), min_rows=5) }}
-<button class="clay">Listeyi kaydet</button></form>
-{% endif %}
 <script>
 // Kaydedilmemiş vize girişi varken sayfadan çıkılırsa uyar.
 (()=>{const f=document.getElementById('vizeform');let dirty=false;f.addEventListener('input',()=>dirty=true);
-f.addEventListener('submit',e=>{const b=e.submitter;if(b&&b.dataset.confirmMsg&&!confirm(b.dataset.confirmMsg)){e.preventDefault();return;}dirty=false;});
+// Sunucudaki denetimin aynısı: puan ile "Katılmadı" / "Mazeretli" birlikte gönderilmez.
+const clash=()=>[...f.querySelectorAll('select.vstate')].filter(sel=>{const td=sel.closest('td');const n=td.querySelector('input[type=number]');
+  if(sel.disabled)return false;
+  if(n.value!==''&&sel.value==='0')sel.value='4';
+  const bad=(sel.value==='1'||sel.value==='2')&&n.value!=='';
+  td.classList.toggle('vclash',bad);
+  return bad&&(n.value!==n.defaultValue||!sel.selectedOptions[0].defaultSelected);});
+f.addEventListener('input',clash);
+f.addEventListener('change',clash);
+clash();
+f.addEventListener('submit',e=>{
+  const bad=clash();if(bad.length){e.preventDefault();alert(bad.length+' sınavda puan ile “Katılmadı/Mazeretli” birlikte seçili. Puanı silin ya da durumu “Katıldı” yapın.');bad[0].focus();return;}dirty=false;});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});})();
 </script>
 {% endblock %}

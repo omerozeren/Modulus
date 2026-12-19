@@ -5,6 +5,10 @@ Kullanım:
   python app.py --data KLASÖR   sunucu kurulumu (yeni veritabanında tek kullanımlık kod)
   python app.py --pilot --lan   parola değişiminden sonra aynı ağa açar
 Seçenekler: --port 8080  --data KLASÖR  --open (tarayıcıyı açar)
+  --storage KLASÖR        öğrenci PDF'lerinin klasörü (varsayılan: veri klasöründe 'teslimler')
+  --yedek KLASÖR          yönetici ekranındaki "Sunucudaki yedek klasörüne kopyala" düğmesinin hedefi
+  --dosya-yedegi KLASÖR   sunucuyu açmadan öğrenci PDF'lerini ve MiAK dosyalarını klasöre yedekler
+                          (yalnızca yeni ve değişen dosyalar kopyalanır; veritabanı ayrıca yedeklenmelidir)
 """
 import argparse
 from contextlib import closing
@@ -78,18 +82,31 @@ def change_admin_password(path: Path, username: str):
     print("Parola değişti. MODULUS'u yeniden başlatın.")
 
 
+def file_backup(data: Path, storage: Path | None, target: str):
+    from modulus import storage as stg
+    src = Path(storage or os.getenv("MODULUS_STORAGE") or data / "teslimler")
+    dst = Path(target)
+    a = stg.copy_tree_incremental(src, dst / "teslimler")
+    b = stg.copy_tree_incremental(data / "dosyalar", dst / "dosyalar")
+    print(f"Dosya yedeği: {a[0] + b[0]} dosya kopyalandı, {a[1] + b[1]} değişmemiş dosya atlandı → {dst}")
+    print("Not: Bu yedek veritabanını içermez. Notlar ve hesaplar için yönetici ekranından veritabanı yedeği alın.")
+
+
 def main():
     ap = argparse.ArgumentParser(description="MODULUS jüri sistemi")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--pilot", action="store_true", help="yeni masaüstü kurulumunda admin hesabını hazırla")
     mode.add_argument("--change-admin-password", metavar="KULLANICI",
                       help="ilk girişte zorunlu yönetici parolası değişikliğini terminalden yap")
+    mode.add_argument("--dosya-yedegi", metavar="KLASÖR", help="öğrenci PDF'lerini ve dosyaları klasöre yedekle")
     ap.set_defaults(demo=False)
     if (HERE / "modulus" / "demo.py").is_file():
         mode.add_argument("--demo", action="store_true", help="ayrı klasörde yerel deneme kipi")
     ap.add_argument("--lan", action="store_true", help="aynı ağdan erişime aç")
     ap.add_argument("--port", type=int, default=int(os.getenv("PORT", "0")) or None)
     ap.add_argument("--data")
+    ap.add_argument("--storage", help="öğrenci teslim dosyalarının klasörü (harici disk, NAS)")
+    ap.add_argument("--yedek", help="sunucudaki dosya yedeği klasörü")
     ap.add_argument("--open", action="store_true", help="tarayıcıyı aç")
     a = ap.parse_args()
     if a.demo:
@@ -105,7 +122,11 @@ def main():
         data = Path(a.data or os.getenv("MODULUS_DATA") or Path.home() / "Modulus_Veri")
         if a.change_admin_password is not None:
             return change_admin_password(data / "modulus.db", a.change_admin_password)
-        app = create_app(data, pilot=a.pilot)
+        if a.dosya_yedegi:
+            return file_backup(data, Path(a.storage) if a.storage else None, a.dosya_yedegi)
+        app = create_app(data, pilot=a.pilot, storage=Path(a.storage) if a.storage else None)
+        if a.yedek:
+            app.config["BACKUP_DIR"] = a.yedek
     if app.config.get("SETUP_CODE"):
         from modulus import db as dbm
         print("Henüz sistem yöneticisi yok. Tarayıcıda açılan 'İlk kurulum' sayfasına şu kodu yazın:")
@@ -120,8 +141,9 @@ def main():
         print(f'Terminalden değiştirmek için: python app.py --data "{data}" --change-admin-password admin')
         print("Aynı ağdan erişim için ardından MODULUS'u yeniden başlatın.")
     url = f"http://127.0.0.1:{port}"
-    print(f"\nMODULUS v0.7 çalışıyor: {url}")
+    print(f"\nMODULUS v0.11 çalışıyor: {url}")
     print(f"Veriler: {data}")
+    print(f"Öğrenci teslimleri: {app.config['STORAGE'].root}")
     if a.lan and host == "0.0.0.0":
         for ip in local_ips():
             print(f"Aynı ağdaki hocalar için: http://{ip}:{port}")

@@ -334,7 +334,7 @@ class PhysicalJury(unittest.TestCase):
         rep = service.guest_report(m.d, m.course(), res)
         self.assertEqual((rep[0]["g"]["n_scores"], rep[0]["g"]["avg_score"], rep[0]["diff"]), (1, 100.0, 50.0))
         admin = m.client(m.admin)
-        self.assertIn("2 üye", admin.get(f"/studyo/{cid}").text)
+        self.assertIn("2 üye", admin.get(f"/studyo/{cid}?sekme=degerlendirme").text)
         self.assertIn("Zeynep Konuk 100", self.teacher.get(f"/studyo/{cid}/sonuclar").text)
         rows = admin.get(f"/studyo/{cid}/csv").data.decode("utf-8-sig").splitlines()
         self.assertEqual(rows[1].split(";")[7], "Fiziksel jüri")
@@ -421,6 +421,9 @@ class Coordinators(unittest.TestCase):
                 **{f"label{i}": lab for i, lab in enumerate(CRIT["labels"])},
                 **{f"w{i}": str(w) for i, w in enumerate(CRIT["weights"])}}
         self.assertEqual(m.post(self.c, "/yeni", {**form, "studio": "IV"}, page="/yeni").status_code, 403)
+        self.assertEqual(m.post(self.c, "/yeni", {**form,"studio":"III"},page="/yeni").status_code,403)
+        form.pop("people")
+        form.pop("students")
         m.post(self.c, "/yeni", {**form, "studio": "III"}, page="/yeni")
         self.assertIsNotNone(m.d.execute("select 1 from courses where term='2028 Bahar' and studio='III'").fetchone())
         # Öğrenci geçmişi: yalnızca yönettiği stüdyolar
@@ -490,7 +493,7 @@ class MiakWeb(unittest.TestCase):
 
     def test_unapproved_mapping_editable_after_scoring_and_closing(self):
         m = self.m
-        self.assertIn("henüz MiAK yeterliliklerine eşlenmedi", self.admin.get(f"/studyo/{m.cid}").text)
+        self.assertIn("henüz MiAK yeterliliklerine eşlenmedi", self.admin.get(f"/studyo/{m.cid}?sekme=miak").text)
         m.score(m.enrollments()[0]["id"], levels(3), levels(3), levels(3))
         m.d.execute("update courses set closed=1 where id=?", (m.cid,))
         m.d.commit()
@@ -500,7 +503,7 @@ class MiakWeb(unittest.TestCase):
         self.assertIn("adlı MiAK yeterliliği yok", self.act({"act": "miak_map", "miak0": "Z.1"}).text)
         too_many = {"act": "miak_map", **{f"miak{i}": [c] for i, c in enumerate(["I.1", "I.2", "I.3", "I.4", "II.1", "II.2"])}}
         self.assertIn("en fazla 5", self.act(too_many).text)
-        page = self.admin.get(f"/studyo/{m.cid}").text
+        page = self.admin.get(f"/studyo/{m.cid}?sekme=miak").text
         self.assertIn("I.1</b> Eleştirel Düşünme", page)
 
     def test_criteria_edit_keeps_mapping(self):
@@ -593,10 +596,12 @@ class LoginTypesAndAccounts(unittest.TestCase):
         return self.m.post(c, "/hesaplar", data, page="/hesaplar", follow_redirects=True)
 
     def test_login_page_offers_all_login_types(self):
+        # v0.10: giriş ekranında yalnızca "Akademik personel" ve "Öğrenci"; kimlik doğrulamadan önce rol seçilmez.
         page = self.m.app.test_client().get("/giris").text
-        for label in ("Yönetici girişi", "Stüdyo II koordinatör girişi", "Stüdyo VIII koordinatör girişi",
-                      "Yürütücü girişi", "Hakem girişi"):
-            self.assertIn(label, page)
+        self.assertIn('value="personel"', page)
+        self.assertIn('value="ogrenci"', page)
+        for label in ("Yönetici girişi", "Stüdyo II koordinatör girişi", "Yürütücü girişi", "Hakem girişi"):
+            self.assertNotIn(label, page)
 
     def test_login_type_must_match_account(self):
         m = self.m
@@ -645,7 +650,7 @@ class LoginTypesAndAccounts(unittest.TestCase):
         self.assertEqual(service.login_modes(m.d, h), ["hakem"])  # yalnızca hakem girişi
         self.assertIn("zaten bir hesap var", self.create(self.admin, "Dış Hakem", "yurutucu").text)
         # Hakem hesabı stüdyoya hakem olarak atanabilir ve hakem girişiyle görevini görür
-        self.assertIn("(hakem hesabı)", self.admin.get(f"/studyo/{m.cid}").text)
+        self.assertIn("(hakem hesabı)", self.admin.get(f"/studyo/{m.cid}?sekme=degerlendirme").text)
         m.post(self.admin, f"/studyo/{m.cid}/islem", {"act": "mod_add", "user_id": h["id"]}, page=f"/studyo/{m.cid}")
         c, r = self.login(h["id"], "hakem")
         self.assertIn(f"/studyo/{m.cid}/hakem", r.text)

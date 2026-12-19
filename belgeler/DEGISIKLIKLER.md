@@ -1,3 +1,107 @@
+# MODULUS v0.11 · Karne ve Dönem Planlama
+
+- Yönetici tek bir akademik personele Karne Koordinatörü görevi verebilir.
+- Öğrenci havuzu, yürütücü geçmişi ve OBS sonuçları ayrı Excel şablonlarıyla aktarılır.
+- Dönem önerileri, kapasiteler, sabit öğrenciler, dengeli dağıtım, düzeltmeler ve ayrı duyuru listeleri aynı modülde yönetilir.
+- Yürütücü ve stüdyo koordinatörü öğrenci listelerini görüntüleyebilir. Liste yönetimi Karne Koordinatörüne ve yöneticiye aittir.
+- Akademik taslakların içeriği korunur. Bağımsız jüri atamaları stüdyo koordinatörünün kontrolündedir.
+
+[Kılavuz](KARNE_KILAVUZU.md) · [Testler](TEST_SONUCLARI.md)
+
+---
+
+# MODULUS v0.10 · Görevler ve dönem yönetimi
+
+- Personel tek girişle kendi görevlerine ulaşır. Mevcut hesabı e-posta veya personel numarasıyla eşleştirmek parolayı korur. Çelişen kimlikler birleştirilmez.
+- Yürütücünün dört sekmesi öğrenci listesi ve teslimleri, vizeleri, konuk ve ekip puanlamasını, sonuçları ayırır. Koordinatörün beş sekmesinde kalan işlerden ilgili kayda geçilebilir.
+- Vize notu ile katılım birlikte doğrulanır. Eski çelişkiler yetkili incelemesine bırakılır. Katılmama, mazeret ve telafi durumları kapanışta ayrı değerlendirilir.
+- Bağımsız jüri ve hakem aynı dönemlik projeyi sabit, rastgele bir kodla görür. Yüklenen PDF’in içeriği aynen korunur.
+- Dönem kopyalama ders ve grup yapısını seçerek aktarır. Öğrenci kayıtları, değerlendirmeler ve yayın seçimleri kaynak dönemde kalır.
+- Windows’ta eşzamanlı PDF yüklemelerinde görülen klasör oluşturma sorunu düzeltildi.
+
+[Güncelleme](GUNCELLEME_v0.10.md) · [Çalıştırılan testler](TEST_SONUCLARI.md)
+
+---
+
+# MODULUS v0.9 · Değerlendirme analizi, öğrenci gelişim haritası, dijital sergi ve bülten
+
+Puanlama algoritmaları, not hesapları, kör değerlendirme, öğrenci hesapları, teslim sistemi ve MiAK değişmedi. Yeni modüller yalnızca var olan verileri okur; öğretim elemanından ek veri girişi ya da dosya yüklemesi istemez. v0.8 verisi ilk açılışta kayıpsız güncellenir (yalnızca 5 yeni tablo eklenir).
+
+## Değerlendirme analizi
+
+- Yönetici ve genel koordinatör için **Değerlendirme analizi** menüsü; stüdyo koordinatörü yalnızca kendi stüdyosunu görür. Yürütücü, hakem ve öğrenci erişemez.
+- Süzgeçler: akademik yıl, dönem, stüdyo, grup, yürütücü. Varsayılan etkin dönemdir; **Bütün dönemler** ile hepsi görülür.
+- **Grup bazlı karşılaştırma:** her öğrenci için `fark = fiziksel jüri notu − iki bağımsız jüri notunun ortalaması`; grup satırında proje sayısı, ortalamalar, ortalama fark ve mutlak fark. Yalnızca üç ana görüşü kilitli **aynı projeler** karşılaştırılır; grup ortalamaları karşılaştırılmadığı için başarı düzeyi farklı gruplar yanlış yorumlanmaz. Hakem öncesi ağırlıklı not ve hakem kararı karşılaştırmaya girmez. Bağımsız görüşü eksik projeler dışarıda kalır ve sayısı gösterilir.
+- Renkler (mutlak ortalama fark): 0–5 yeşil, 5–10 sarı, 10–15 turuncu, 15 üzeri kırmızı. Sınırlar ve asgari proje sayısı (varsayılan 5; altı "Yetersiz veri") yönetici tarafından değiştirilebilir. Renklerin performans sınıflandırması olmadığı ekranda yazar; sıralama yapılmaz.
+- **Bireysel yürütücü analizi:** yürütücünün kendi notu (konuklu jüride konuk notları ayrı tutulur) ile bağımsız jüri ortalaması. Ortak yürütülen gruplar tek kişiye bölünmez, "ortak değerlendirme" satırında gösterilir.
+- **Uyum göstergeleri** (kart ve grafik): ortalama işaretli fark, ortalama mutlak fark, 15 puandan fazla fark (sayı ve %), iki bağımsız jüri arasındaki mutlak fark, hakeme yönlendirilen (sayı ve %).
+- **Ölçüt karşılaştırması** (0–4), her stüdyonun kendi ölçütleriyle; **dönemler arası eğilim** tablosu ve grafikleri (yürütücü süzgeciyle kişi/ekip eğilimi).
+- **Excel** (5 sayfa) ve **PDF** raporu. Kullanıcının henüz kilitlemediği bağımsız görüşü bulunan stüdyo-dönem analize alınmaz (kör değerlendirme gizliliği). Analiz hiçbir notu değiştirmez.
+
+## Öğrenci akademik gelişim haritası
+
+- Öğrenci geçmişi ekranına **Akademik gelişim** bölümü ve ayrı sayfası eklendi (yeni öğrenci bilgi sistemi yok).
+- Matris: MiAK yeterlilikleri × STD I–VIII. Her hücre, o stüdyoda bu yeterliliğe eşlenmiş ölçütlerin notu kesinleşmiş projedeki ortalamasıdır; yalnızca aynı yeterliliğe eşlenmiş ölçütler birleştirilir. Stüdyoların zorluk düzeyinin farklı olduğu notu ekrandadır.
+- Renkler: 0–1,99 kırmızı, 2–2,49 sarı, 2,50–2,99 açık yeşil, 3–4 koyu yeşil, değerlendirilmemiş gri (sıfır sayılmaz). Hücreye tıklayınca stüdyo, dönem, ölçütler ve hesaplamanın dayandığı görüşler açılır.
+- Seçilen yeterlilik için çizgi grafik; tamamlanan ve tekrar edilen stüdyolar (iki kayıt da korunur, değerler önceki → sonraki); asgari düzeyin altındaki ölçütler; dönemler boyunca sonuçlar ve teslim edilen dosyalar. "Başarılı/başarısız" etiketi kullanılmaz. **PDF raporu** indirilebilir.
+- Yetki: yönetici ve genel koordinatör tümü; stüdyo koordinatörü kendi stüdyosunda kaydı olan öğrenciler (başka stüdyoların yalnızca yeterlilik ortalamaları; notları ve dosyaları gizli); yürütücü kendi öğrencisi, bu dönemki notu kesinleştikten sonra ve bağımsız jürilerin tek tek düzeyleri olmadan. Bağımsız jüri, hakem ve öğrenci göremez.
+- **Ön yargı koruması:** bir öğrenci için kilitlemediği görüşü ya da vermediği hakem kararı olan kişi (koordinatör dahil) o öğrencinin gelişim haritasını ve geçmiş notlarını göremez; yönetici hariç.
+
+## Dijital sergi ve bölüm bülteni
+
+- Yürütücünün **Grubumun sonuçları** ekranına her öğrenci için **Sergiye gönder** ve **Bültene gönder** düğmeleri eklendi. Tek tıkla seçer ("Sergiye gönderildi ✓"), ikinci tıklama geri alır; ikisi bağımsızdır, mükerrer kayıt oluşmaz, öğrenci onayı istenmez. Koordinatör kendi stüdyosu, yönetici ve genel koordinatör hepsi için aynı işlemi yapabilir.
+- **Künye** var olan verilerden kendiliğinden oluşur: öğrenci adı, akademik yıl, dönem, stüdyo, grup, proje konusu, yürütücüler, final PDF ve kapak görseli. Öğrenci numarası, notlar ve jüri bilgisi kamuya açık sergide yer almaz.
+- **Kapak görseli** öğrencinin final PDF'inin ilk sayfasından üretilir; yürütücü başka bir sayfayı kapak seçebilir. Oran korunur, kırpılmaz. Her sayfa için galeri (800 px) ve büyük görüntüleme (2400 px) JPEG'i bir kez üretilir ve PDF'in SHA-256 özetine bağlı saklanır; PDF değişirse yeniden üretilir. Görseller yetkili hocanın tarayıcısında, pakete gömülü **pdf.js** ile üretilir (sunucuya ek program gerekmez). PDF metninde öğrenci numarası ya da adı geçiyorsa yayından önce kontrol uyarısı gösterilir. Bozuk PDF yalnızca o projeyi etkiler; hata ekranda gösterilir.
+- **Sergi ve bülten** menüsü (yönetici, genel koordinatör; koordinatör kendi stüdyosu): **Dijital sergi** ve **Bölüm bülteni** sekmeleri; yıl, dönem, stüdyo, yürütücü ve seçim süzgeçleri; eksik ya da hatalı dosya listesi.
+- **Yayımlama:** sergiye göndermek yayımlamak değildir. Her dönem için tek **Sergiyi yayımla** düğmesi; kurumsal izin ve kişisel bilgi kontrolünün onay kutusuyla teyidi zorunludur. Yayın o andaki seçkinin anlık görüntüsüdür; **Sergiyi güncelle** ile yenilenir, **Yayından kaldır** ile kapanır. Seçimden çıkarılan proje yayından hemen kalkar. Önizleme, bağlantıyı kopyalama, QR kod (PNG/SVG), geçmiş dönemler arşivi. Yayımlama ve kaldırma yalnızca yönetici ve genel koordinatördedir. Kurulumda hiçbir şey kamuya açık değildir.
+- **Kamuya açık sergi** (`/sergi`, giriş gerekmez): sade beyaz mimari portfolyo düzeni, [Tümü] [STD I…VIII] süzgeci, 3–4 sütunlu galeri, kartlarda kapak, proje konusu, öğrenci adı, stüdyo ve yürütücüler; büyük görüntüleyicide yakınlaştırma, tam ekran, sayfalar arası geçiş, önceki/sonraki proje ve künye. Görseller ihtiyaç oldukça yüklenir. Orijinal PDF'e erişim verilmez; sayfa sıkı içerik güvenliği politikasıyla (satır içi betik ve dış kaynak yok) sunulur.
+- **Bölüm bülteni:** dönem havuzu, stüdyo içinde sıralama (↑↓), çıkarma; künye Excel'i, pafta görselleri ZIP'i, orijinal PDF'ler ZIP'i, **PDF katalog** (A4 yatay: kapak, dönem, içindekiler, stüdyo bölüm kapakları, en az bir sayfa proje, künyeler, yürütücü bilgileri) ve tam **bülten paketi**: `Stüdyo X/Proje künyeleri|Pafta görselleri|PDF dosyaları`, `Tüm proje künyeleri.xlsx`, `Dönem kataloğu.pdf`; eksik ya da hatalı dosyalar `UYARILAR.txt` ile ve ekranda bildirilir.
+
+## Depolama
+
+- Orijinal PDF'ler kopyalanmaz: teslim, jüri, MiAK, sergi, bülten ve gelişim haritası aynı dosyayı kullanır. Yalnızca önizleme görselleri üretilir (`onizleme/` klasörü, depolama dizininde; dosya yedeğine dahildir). Katalog ve ZIP'ler indirme sırasında üretilir, kalıcı kopya bırakılmaz.
+- Paket içine iki açık kaynak bileşen eklendi: **pdf.js 4.10.38** (Mozilla, Apache-2.0; `static/pdfjs`) ve **segno 1.6.6** (QR kod, BSD; `vendor/segno`). Kurulum değişmedi, internet bağlantısı gerekmez.
+
+# MODULUS v0.8 · Öğrenci girişi, dijital teslim ve otomatik MiAK arşivi
+
+Puanlama algoritmaları, not hesapları, yetkiler, kör değerlendirme ve MiAK onay altyapısı değişmedi. v0.7 verisi ilk açılışta kayıpsız güncellenir.
+
+## Öğrenci girişi ve kalıcı hesap
+
+- Giriş ekranına **Öğrenci girişi** eklendi: öğrenci numarası (baştaki sıfırlar korunur) ve şifre. Serbest kayıt yoktur.
+- Hesap, öğrenci bir stüdyo listesine eklendiğinde (stüdyo kuruluşu, koordinatörün öğrenci eklemesi, yürütücünün Excel aktarımı) kendiliğinden açılır. Aynı numara ikinci hesap açmaz, mevcut şifre değişmez; ad farklı yazılmışsa kayıtlı ad korunur ve uyarı gösterilir.
+- İlk giriş yöntemi yönetici ayarıdır: **ad soyad** (Türkçe karakterli/karaktersiz, büyük/küçük harf ve boşluk fark etmez) ya da **sistemin ürettiği geçici şifre**. İlk girişte öğrenci kendi şifresini belirlemek zorundadır (en az 8 karakter; ad ya da numara olamaz). Şifreler PBKDF2-SHA256 ile özetlenir.
+- Yürütücü ve koordinatör kendi öğrencileri için geçici şifre üretebilir. Yönetici hesabı kapatabilir (mezuniyet); dosyalar ve notlar korunur.
+- Hesap dönemlerden bağımsızdır: her yeni dönem aynı hesaba bağlı yeni bir kayıt ve dört boş teslim alanı açar. Stüdyo tekrarı eski kaydın üzerine yazmaz. Dönem başına tek proje kuralı korunur.
+
+## Dijital proje teslimi
+
+- Öğrenci ekranı (telefon öncelikli): ad—numara, dönem, stüdyo, grup ve yürütücü, "Teslimlerim – 2/4 tamamlandı" listesi. Menü yalnızca Teslimlerim, Geçmiş stüdyolarım, Şifre değiştir ve Çıkış'tır. Not, jüri, MiAK ve diğer öğrenciler görünmez.
+- Dört teslim: 1. Vize, 2. Vize, Final, Süreç dosyası. Tek PDF, varsayılan 100 MB (yönetici ayarı), yükleme yüzdesi, tarih/saat/boyut, görüntüleme ve indirme, son tarihe kadar değiştirme.
+- Yeni dosya tamamen kaydedilmeden eski dosya silinmez; yarım ya da hatalı yükleme sayılmaz. PDF imzası ve dosya sonu sunucuda denetlenir. Her yükleme, değiştirme ve ret kayda geçer (boyut, SHA-256, IP).
+- Dosyalar sistemce adlandırılır: `2026_Guz_STD3_B_231405012_Final.pdf`. Diskteki fiziksel ad rastgeledir ve kimlik içermez.
+- **Teslim tarihleri:** Stüdyo koordinatörü dört teslimin açılış ve son teslim zamanını tek ekranda bütün gruplar için girer (Türkiye saati). Alan zamanı gelince kendiliğinden kapanır. Stüdyo geneli uzatma ve yürütücünün gerekçeli bireysel ek süresi kayda geçer. Kapalı dönemde her şey salt okunurdur. Teslim etmemek devamsızlık ya da sıfır üretmez.
+
+## Hoca ekranları
+
+- Stüdyo sekmelerine **Teslimler** eklendi: ✓/— tablosu, toplam/teslim eden/etmeyen özeti, teslim etmeyenleri süzme, grup ve sınav ZIP indirme.
+- Final, konuk jüri ve vize ekranlarında **[1. Vize] [2. Vize] [Final] [Süreç Dosyası]** düğmeleri; PDF yeni sekmede ya da geniş ekranda formun yanında açılır, girilen puanlar kaybolmaz. Yüklenmeyen dosyanın düğmesi pasiftir.
+- Bağımsız jüri ve hakem yalnızca atandıkları projelerin Final ve Süreç dosyasını kimliksiz dosya adıyla görür. Öğrenciler paftalarına kimlik bilgisi koymamaları konusunda uyarılır.
+
+## Otomatik MiAK arşivi
+
+- Öğrenci PDF'leri mevcut otomatik seçime (her şube ve sınav için iyi, orta, sınırda geçer) kendiliğinden bağlanır; ikinci fiziksel kopya oluşmaz. Not değişince seçki ve dosyalar güncellenir. Gerekçeli öğretim elemanı seçimi korunur.
+- **Süreç dosyaları** final için seçilen öğrencilerden gelir. Eksik PDF uyarılır ("Dosya bekleniyor" / "Dosya eksik"). Elle yüklenmiş eski MiAK dosyaları korunur, elle ekleme sürer.
+- MiAK ZIP yeni klasör yapısı: `Grup A/1. Vize|2. Vize|Final|Süreç dosyaları/İyi|Orta|Sınırda geçer`. Aynı öğrenci iki düzeydeyse dosya bir kez konur. EK 3 PDF, CSV tabloları ve karar geçmişi önceki gibi arşivdedir.
+
+## Depolama, yedek ve yetki
+
+- PDF'ler veritabanına yazılmaz; veritabanı yol, öğrenci, dönem, stüdyo, tür, boyut ve özet tutar. Varsayılan klasör veri klasöründeki `teslimler`; `--storage` / `MODULUS_STORAGE` ile ayrı disk ya da NAS seçilebilir. Yüklemeler belleğe alınmadan parça parça diske yazılır.
+- Yönetici ekranında depolama özeti (toplam dosya, kullanılan ve boş alan). **Veritabanı yedeğinin projeleri içermediği** açıkça yazar; ayrı **Dosya yedeği** (akış hâlinde ZIP), sunucu klasörüne artımlı kopya ve `--dosya-yedegi` komutu eklendi.
+- Yetki matrisi sunucuda uygulanır: öğrenci yalnızca kendi dosyası, yürütücü kendi grubu, bağımsız değerlendirici ve hakem atandığı projeler, stüdyo koordinatörü kendi stüdyosu, genel koordinatör ve yönetici tümü. Adres değiştirerek başka dosya açılamaz.
+- Gelecekteki sekiz stüdyo gelişim analizi için `ogrenci_gelisimi` görünümü eklendi (analiz ekranı yoktur).
+- [Test sonuçları](TEST_SONUCLARI.md)
+
 # MODULUS v0.7 · MiAK pilotu
 
 - Öğrenci numarasıyla aynı dönemde ikinci proje kaydı engellenir. Eski çakışmalar Genel bakış sayfasında gösterilir.

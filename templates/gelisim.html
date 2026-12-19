@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Akademik gelişim · {{ dv.student.name or dv.student.number }}{% endblock %}
+{% block body %}
+<div class="small">Öğrenci akademik gelişim haritası</div>
+<h1>{{ dv.student.name or dv.student.number }} <span class="small">— {{ dv.student.number }}</span></h1>
+<p class="lead">{{ dv.entries|length }} stüdyo kaydı · {{ dv.completed|length }} tamamlanan stüdyo. Bu ekran yalnızca yetkili akademik personel içindir; öğrenciye gösterilmez.</p>
+{% include "_gelisim.html" %}
+{% endblock %}

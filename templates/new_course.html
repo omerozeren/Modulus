@@ -1,7 +1,8 @@
 {% extends "base.html" %}{% block title %}Yeni stüdyo{% endblock %}
 {% block body %}
 <h1>Yeni stüdyo kur</h1>
-<p class="lead">Listeleri Excel'den kopyalayıp yapıştırın. Kurulum ile bağımsız jüri dağıtımı ayrıdır: kurulumdan sonra stüdyo sayfasında başka stüdyolardan bağımsız jüri seçer, hoca başına yükü ön izleyip dağıtımı onaylarsınız.</p>
+<div class="row no-print" style="margin-bottom:12px"><span class="btn clay small" aria-current="page">Sıfırdan oluştur</span><a class="btn ghost small" href="{{ url_for('copy_course_page') }}">Önceki dönemden kopyala</a></div>
+<p class="lead">Stüdyonun akademik içeriğini hazırlayın. Karne Koordinatörü aynı dönemin boş stüdyosuna grup ve öğrenci planını bağlayabilir.</p>
 <form method="post" id="f"><input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="card">
 <h2>Dönem ve stüdyo</h2>
@@ -31,16 +32,17 @@
 </div>
 
 <div class="card">
-<h2>Gruplar ve hocalar</h2>
+{% if is_sys %}<h2>Gruplar ve hocalar</h2>
 {% from "_sheet.html" import sheet %}
 <p class="small"><b>1.</b> Excel'i açın. <b>2.</b> “Grup”, “Ad soyad” ve “Kurumsal e-posta” hücrelerini kopyalayın. <b>3.</b> Tabloya tıklayıp Ctrl+V (Mac: ⌘+V) ile yapıştırın ya da Excel dosyasını yükleyin. <b>4.</b> Kırmızı hücreleri düzeltin. Bir gruba birden çok yürütücü için grup kodunu her satıra yazın ya da alt satırlarda boş bırakın (üstteki grup kullanılır). Tek grup ve tek yürütücü de olabilir.</p>
 <p class="small"><b>Sistemde hesabı olan hocayı ad hücresine yazmaya başlayıp listeden seçin.</b> E-posta sütununa e-postası ya da kullanıcı adı gelir. Yeni hesap yalnızca listede olmayan kişi için açılır. Benzer ad uyarısı alırsanız aynı kişi için kayıtlı kullanıcı adını, farklı bir kişi için yeni kişinin kurumsal e-postasını yazın.</p>
 {{ sheet("teachers_group", drafts.people, field="people_rows", check_url="", atomic=True, id="peoplesheet", min_rows=3, people=people) }}
 <h2>Öğrenciler <span class="help">isteğe bağlı</span></h2>
-<p class="small"><b>Bir öğrenci aynı dönemde yalnızca bir stüdyoya kaydolabilir.</b> OBS listesinden “Öğrenci numarası”, “Ad soyad” ve “Grup” hücrelerini yapıştırın; numaralardaki baştaki sıfırlar korunur. Listeyi şimdi boş bırakabilirsiniz: her yürütücü kendi grubunun öğrencilerini Vize ekranındaki tabloya yapıştırarak ekler.</p>
+<p class="small"><b>Bir öğrenci aynı dönemde yalnızca bir stüdyoya kaydolabilir.</b> OBS listesinden “Öğrenci numarası”, “Ad soyad” ve “Grup” hücrelerini yapıştırın; numaralardaki baştaki sıfırlar korunur. Öğrenci planlamasını Karne ve Dönem Planlama üzerinden de yapabilirsiniz.</p>
 {{ sheet("students_group", drafts.students, field="students_rows", check_url="", atomic=True, groups_from="#peoplesheet", min_rows=5) }}
 </div>
 <label class="row" style="margin-bottom:16px"><input type="checkbox" required style="width:22px;height:22px"> Listeleri kontrol ettim. Öğrenci ve yürütücü eklemeleri sonradan da yapılabilir.</label>
+{% else %}Gruplar ve öğrenci listeleri Karne Koordinatörü tarafından planlanır.</div>{% endif %}
 <button class="clay">Stüdyoyu kur</button>
 </form>
 <script>

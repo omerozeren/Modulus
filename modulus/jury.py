@@ -224,12 +224,12 @@ def team_rows(d: sqlite3.Connection, course: sqlite3.Row, group_id: int, user_id
         "(select count(*) from score_drafts x where x.review_id=r.id and x.user_id=? and x.guest_id=0) as own_draft, "
         "(select count(*) from score_drafts x where x.review_id=r.id and x.user_id=? and x.guest_id<>0) as guest_draft, "
         "(select count(*) from guest_entries ge where ge.enrollment_id=e.id) as n_entries "
-        "from enrollments e join students s on s.id=e.student_id join reviews r on r.enrollment_id=e.id "
+        "from active_enrollments e join students s on s.id=e.student_id join reviews r on r.enrollment_id=e.id "
         "and r.role='Ekip' where e.course_id=? and e.group_id=? and e.absent=0 order by e.id",
         (user_id, user_id, course["id"], group_id)).fetchall()
     active = [x["id"] for x in d.execute("select id from jury_guests where group_id=? and active=1", (group_id,))]
     have: dict[int, set[int]] = {}
-    for r in d.execute("select ge.enrollment_id, ge.guest_id from guest_entries ge join enrollments e on "
+    for r in d.execute("select ge.enrollment_id, ge.guest_id from guest_entries ge join active_enrollments e on "
                        "e.id=ge.enrollment_id where e.course_id=? and e.group_id=?", (course["id"], group_id)):
         have.setdefault(r[0], set()).add(r[1])
     out = []
@@ -244,11 +244,12 @@ def team_rows(d: sqlite3.Connection, course: sqlite3.Row, group_id: int, user_id
 def ext_rows(d: sqlite3.Connection, course_id: int, user_id: int) -> list[dict]:
     """Oturumdaki hocanın bu stüdyodaki bağımsız görevleri (yalnızca kendi görüşü)."""
     rows = d.execute(
-        "select r.id as rid, r.role, r.locked_at, r.score, r.levels, r.note, e.id as eid, e.label, e.project_url, "
-        "s.number, gr.code as group_code, (select count(*) from score_drafts x where x.review_id=r.id and "
-        "x.user_id=?) as own_draft from reviews r join enrollments e on e.id=r.enrollment_id join students s on "
-        "s.id=e.student_id join groups gr on gr.id=e.group_id where e.course_id=? and r.user_id=? and "
-        "r.role in ('Dış 1','Dış 2') and e.absent=0 order by e.id, r.role", (user_id, course_id, user_id)).fetchall()
+        # Kör görev: öğrenci adı, numarası, grubu, sıra etiketi ve yürütücü bilgisi seçilmez; yalnızca dönemlik kod.
+        "select r.id as rid, r.role, r.locked_at, r.score, r.levels, r.note, e.id as eid, e.blind_code, "
+        "(select count(*) from score_drafts x where x.review_id=r.id and "
+        "x.user_id=?) as own_draft from reviews r join active_enrollments e on e.id=r.enrollment_id "
+        "where e.course_id=? and r.user_id=? and "
+        "r.role in ('Dış 1','Dış 2') and e.absent=0 order by e.blind_code, r.role", (user_id, course_id, user_id)).fetchall()
     return [{**dict(r), "status": DONE if r["locked_at"] else (DRAFT if r["own_draft"] else WAITING)} for r in rows]
 
 

@@ -1,10 +1,12 @@
-# MODULUS v0.7 · Kısa kullanım kılavuzu
+# MODULUS v0.11 · Kullanım kılavuzu
 
-Hocalar ve koordinatörler için. Sistem yöneticisinin işleri ayrı kılavuzdadır (YONETICI_KILAVUZU.md).
+Öğrenciler, hocalar ve koordinatörler için. Öğrencinin bilmesi gerekenler yalnızca [Öğrenci: proje teslimi](#öğrenci-proje-teslimi) bölümündedir. Sistem yöneticisinin işleri ayrı kılavuzdadır (YONETICI_KILAVUZU.md). v0.9 ile gelenler: [Değerlendirme analizi](#değerlendirme-analizi), [Akademik gelişim haritası](#akademik-gelişim-haritası), [Dijital sergi ve bülten](#dijital-sergi-ve-bülten).
 
-## Listeleri Excel'den aktarma (bütün ekranlarda aynı)
+[Karne ve dönem planlama kılavuzu](KARNE_KILAVUZU.md) · [Excel şablonları](Excel_Sablonlari/)
 
-Öğrenci, yürütücü, koordinatör ve hakem listelerinde özel biçim (noktalı virgül, virgül, `<e-posta>`) gerekmez. Dört adım:
+## Akademik personel listelerini Excel’den aktarma
+
+Aşağıdaki işlemler akademik personel tabloları içindir. Öğrenci havuzu ve OBS aktarımında Karne kılavuzunu kullanın.
 
 1. Excel'i (OBS listesi, Numbers ya da Google E-Tablolar da olur) açın.
 2. Gerekli hücreleri seçip kopyalayın (Ctrl+C / Mac'te ⌘+C). Başlık satırı, "Sıra No" sütunu ya da ayrı "Adı" / "Soyadı" sütunları sorun değildir.
@@ -15,18 +17,50 @@ MODULUS başlık satırını tanır, sütunları eşleştirir (yanlışsa tablon
 
 ## Giriş ve roller
 
-Giriş sayfasında kullanıcı adı ve parolanızla birlikte **giriş türünü** seçersiniz: Yönetici, Genel koordinatör, Stüdyo N koordinatörü, Yürütücü ya da Hakem. Birden fazla göreviniz varsa giriş yaptıktan sonra üst menüden parola sormadan tür değiştirebilirsiniz. Ana sayfanın üstünde her görevinizde kaç işin beklediği yazar.
+**Akademik personel** seçeneğiyle mevcut kullanıcı adınızı ve parolanızı girin. Tek çalışma alanınız varsa doğrudan açılır. Birden fazla göreviniz varsa **Görevlerim** üzerinden ilgili stüdyo ve görevi seçin. Görev değiştirmek için üst menüden buraya dönebilirsiniz. Grup ve bağımsız jüri sayaçları ayrı ilerler.
 
 | Rol | Ne yapar |
 |---|---|
 | Sistem yöneticisi (1 kişi) | Bütün hesap türlerini açar; hesap kapatma, parola sıfırlama, kimlik tamamlama ve yedek yalnızca ondadır. Kapanmış dönemi yeniden açar. |
 | Genel koordinatör (1 kişi) | Stüdyoları izler ve raporlar. MiAK başvurularını karara bağlar. Yürütücü ve hakem hesabı açar. Not girmez, stüdyo ayarı değiştirmez, hakem olamaz. |
 | MiAK komisyonu üyesi | Kendisine açılan komisyon girişinde eşlemeleri inceler, onaylar veya gerekçesiyle düzeltme ister. Öğrenci bilgileri ve notlar bu girişte görünmez. |
-| Stüdyo koordinatörü (her stüdyoya 1) | Kendi stüdyosunun dönemini kurar, görevleri atar, bağımsız jüri dağıtımını yapar, dönemi kapatır. Yürütücü ve hakem hesabı açar; hesap kapatamaz, parola sıfırlayamaz. |
-| Yürütücü | Kendi grubunun vize notlarını ve fiziksel jüri notunu girer; kendisine atanan projelere bağımsız jüri görüşü verir; grubunun öğrenci listesini Excel'den aktarır. |
+| Karne Koordinatörü | Merkezi havuzu yönetir, dönem planını ve grup dağılımını hazırlar, kesinleştirir ve günceller. |
+| Stüdyo koordinatörü | Akademik taslağı, ölçütleri, teslim tarihlerini, bağımsız jüriyi, hakemleri, MİAK ve kapanışı yönetir. |
+| Yürütücü | Kendi grubunu değerlendirir, teslimleri ve devamsızlığı izler, ek süre ve şifre işlemlerini yapar. Bağımsız görevlerini ayrı açar. |
 | Hakem | Yalnızca kendisine atanan projelerde önce kör görüş, sonra gerekçeli nihai not verir. |
+| Öğrenci | Kendi dört PDF teslimini yükler ve geçmiş stüdyolarındaki dosyalarını görür. Not, jüri görüşü, MiAK bilgisi ve başka öğrenciler görünmez. |
 
-Hesap açmak göreve atamak değildir. Hesap **Hesaplar** sayfasında açılır (kimlik: kurumsal e-posta ya da personel numarası; ad soyad kimlik sayılmaz). Dönemlik görevler (gruba yürütücü, bağımsız jüri havuzu, hakem) stüdyo sayfasında atanır.
+Personel hesapları **Hesaplar** sayfasında açılır. Yönetici Karne Koordinatörünü **Koordinatörler** sayfasından seçer. Grup yürütücüleri Karne planında belirlenir.
+
+## Öğrenci: proje teslimi
+
+**Giriş:** Giriş sayfasında **Öğrenci** seçeneğini seçin. Kullanıcı adı öğrenci numaranızdır (baştaki sıfırlarla birlikte). İlk şifreniz, bölümün seçtiği yönteme göre ya **adınız ve soyadınızdır** (örneğin `Ayşe Yılmaz`; büyük/küçük harf, boşluk ve Türkçe karakter fark etmez) ya da yürütücünüzün verdiği **geçici şifredir**. İlk girişte en az 8 karakterlik kendi şifrenizi belirlersiniz; adınız ya da numaranız şifre olamaz. Şifrenizi unutursanız yürütücünüzden geçici şifre isteyin. Kendi kendine kayıt yoktur: hesabınız, hocanız sizi stüdyo listesine eklediğinde açılır ve mezun olana kadar aynı kalır.
+
+**Teslimlerim** sayfasında bu dönemki stüdyonuz, grubunuz, yürütücünüz ve dört teslim alanı vardır: **1. Vize, 2. Vize, Final, Süreç dosyası**. Her satırda son teslim zamanı ve durum yazar.
+
+1. **PDF yükle** düğmesine basıp dosyanızı seçin. Yükleme yüzdesi görünür; bitince satırda tarih, saat ve dosya boyutu yazar.
+2. **Görüntüle** ile yüklediğinizi kontrol edin.
+3. Son teslim zamanına kadar **Dosyayı değiştir** ile yenisini yükleyebilirsiniz. Yenisi tamamen yüklenene kadar önceki dosyanız korunur; yarım kalan ya da hatalı yükleme sayılmaz.
+
+Kurallar: her teslim **tek PDF** dosyasıdır (varsayılan sınır 100 MB). Dosyayı adlandırmanız gerekmez; sistem `2026_Guz_STD3_B_231405012_Final.pdf` gibi adlandırır. Teslim saatleri Türkiye saatidir ve son teslim anında dosyanın **tamamı** sisteme ulaşmış olmalıdır; büyük dosyaları son dakikaya bırakmayın. Süre dolunca alan kendiliğinden kapanır. **Paftalarınıza adınızı, numaranızı ya da fotoğrafınızı koymayın**: bağımsız jüri değerlendirmesi isimsizdir ve PDF içindeki bilgiler otomatik gizlenmez.
+
+**Geçmiş stüdyolarım** önceki dönemlerdeki dosyalarınızı gösterir; bunları açıp indirebilir, değiştiremezsiniz. Bu dönem kaydınız yoksa yalnızca geçmiş görünür. Aynı stüdyoyu tekrar alırsanız yeni dönem ayrı bir kayıttır; eski dosyalarınız silinmez.
+
+## Teslimler (yürütücü ve koordinatör)
+
+Yürütücü **Grubum**, koordinatör **Gruplar** üzerinden teslimleri izler. Koordinatör tarihleri **Ayarlar** üzerinden düzenler.
+
+- **Tablo:** Her öğrenci için 1. Vize, 2. Vize, Final ve Süreç dosyası sütunlarında ✓ (teslim edildi) ya da — (yok) görünür. ✓ işaretine tıklayınca PDF yeni sekmede açılır. Üstte toplam öğrenci, teslim eden ve etmeyen sayısı vardır. **Yalnızca teslim etmeyenleri göster** ile liste süzülür. **Grubun dosyalarını indir (ZIP)** bütün PDF'leri sınav klasörlerine ayrılmış olarak, **Yalnızca Final (ZIP)** gibi bağlantılar tek sınavı indirir. Yürütücü yalnızca kendi grubunu görür; koordinatör grup seçebilir.
+- **Teslim tarihleri (stüdyo koordinatörü):** Dört teslim için açılış tarihini ve son teslim tarih-saatini tek ekranda girip **Tarihleri kaydet**e basın; bütün gruplara uygulanır. Tarih girilmemiş teslim kapalıdır. Süreyi stüdyo genelinde uzatmak için tarihi ileri alın. Değişiklikler işlem kaydına yazılır.
+- **Bireysel ek süre (yürütücü):** Öğrenci satırındaki **İşlemler** bölümünde teslim türünü, yeni son tarihi ve gerekçeyi (zorunlu) yazıp kaydedin. Ek sürede yapılan teslim kayıtta "ek sürede" olarak görünür.
+- **Geçici şifre:** Aynı bölümdeki **Geçici şifre oluştur** öğrencinin eski şifresini geçersiz kılar ve yenisini bir kez gösterir. **İlk girişi bekleyenler için geçici şifre listesi** grubun henüz giriş yapmamış öğrencilerinin listesini verir.
+- Teslim etmemek devamsızlık ya da sıfır puan **üretmez**; not girişi her zamanki gibi elle yapılır. Dönem kapanınca bütün teslimler salt okunur olur, dosyalar korunur.
+
+Öğrenci numarası hesap kimliğidir. Merkezi havuza aktarım mevcut şifreleri korur. İlk giriş için geçici şifre seçildiyse yeni şifreler kesinleştirme sırasında görüntülenir.
+
+**Puanlama ekranlarında dosyalar**
+
+Vize tablosunda iki sınavın PDF bağlantıları bulunur. Final ve konuk formlarından proje dosyalarını açabilirsiniz. Bağımsız jüri ve hakem, atandığı projenin final ve süreç PDF’lerine proje koduyla erişir. Örneğin final dosyasının adı K-047_Final.pdf olur. Kod aynı dönemlik proje için sabit kalır. PDF içeriğindeki isim, numara ve diğer tanıtıcı bilgiler kendiliğinden temizlenmez.
 
 ## Yeni dönemlerde not nasıl hesaplanır?
 
@@ -51,28 +85,17 @@ Sistem hiçbir projeye otomatik "kaldı" kararı vermez ve hakeme formülle not 
 
 ## Yürütücü
 
-Stüdyo sayfasındaki sekmeler ayrı çalışma alanlarıdır: **Vize · Konuk jüri · Final · Bağımsız görevlerim · Grubumun sonuçları**. Vize toplu tablodur; diğer sekmelerde ekranda her zaman tek öğrencinin formu açıktır. Listeyi numarayla arayabilir, "Bekliyor / Taslak / Tamamlandı" durumuna göre süzebilirsiniz.
+1. **Grubum** sekmesinde dört teslimi izleyin. Satırdaki **İşlemler** menüsünden ek süre, geçici şifre ve dönem devamsızlığını yönetin. Liste düzeltmelerini Karne Koordinatörüne bildirin.
+2. **Vize** sekmesinde puan yazıldığında katılım otomatik seçilir. İki sınavı ayrı ayrı kontrol edin. **Henüz girilmedi**, **Katıldı**, **Katılmadı**, **Mazeretli** ve **Telafiye katıldı** seçeneklerini kullanın. Telafi notunu ilgili sınava girin. Katılmama veya mazeret puanla çakışırsa hangi bilginin doğru olduğunu kontrol edip düzeltin. Eski çelişkiler korunur. İki geçerli not oluşana kadar ortalama bekler. Ortak yürütücü aynı sınavı değiştirdiyse güncel kaydı inceleyin.
+3. **Final** sekmesinde **+ Konuk ekle** ile üye ekleyin. Konuğa hesap açılmaz. Bekleyen konuk varsa önce konuk formu açılır. Her konuk için ölçütleri doldurun veya o proje için katılmadığını işaretleyin. **Onayla ve yürütücüye geç** aynı öğrencinin ekip formunu açar. Ekip, onaylı konuk puanlarını görebilir. Konuk ekranında ekip puanı gizlidir. Ortak yürütücüler tek oy verir. Ekip puanı 50, tek konuğun puanı 100 ise grup jürisi 75 olur. Ekip onayından sonra sıradaki öğrencinin konuk durumuna göre form açılır. Toplu konuk girişi seçeneği de vardır.
+4. **Sonuçlar** sekmesinde vizeleri, grup jürisini, kesinleşen finali, dönem notunu ve durumu izleyin. Bağımsız jüri üyelerinin tekil puanları gizlidir. Gelişim haritasına ve [sergi ve bülten](#dijital-sergi-ve-bülten) seçimlerine buradan erişebilirsiniz. Sergiye gönderilen projeyi yönetici ya da genel koordinatör ayrıca yayımlar.
 
-1. **Vize:** Tabloda numara, ad, 1. vize, 2. vize, vize ortalaması ve devam durumu vardır; üstte değerlendirmedeki ve dönem devamsızı öğrenci sayısı görünür.
-   - **"Vizeye katılmadı"** her vize için ayrıdır. Öğrenciyi devamsız yapmaz ve 0 puan üretmez. Eksik not "Not bekleniyor" olarak görünür; tek not ortalama yerine kullanılmaz. Mazeret ya da telafi sonrası not girilebilir.
-   - **"Dönem devamsızı işaretle"** öğrenciyi puanlama, bekleyen görevler ve başarı hesaplarından çıkarır. Onay penceresinde ad, numara ve etkisi yazar. Notlar silinmez; geri alınınca korunur ve eksik görevler yeniden oluşur. Devam düğmesine basmak, yazdığınız ama kaydetmediğiniz vize notlarını da kaydeder.
-   - Yalnızca değiştirdiğiniz alanlar kaydedilir; ortak yürütücünün siz ekranı açtıktan sonra değiştirdiği alan ezilmez.
-   - Kapalı dönemde ekran yalnızca görüntülemedir.
-   - Öğrenci listesi aynı sayfadaki tablodadır (Excel'den yapıştırma).
-2. **Konuk jüri:** Konukları ekleyip çıkarabilirsiniz; konuklara hesap açılmaz. Konuk varken üye bölümü kapanır, "Üyeleri düzenle" ile açılır.
-   - Ekranda yalnızca konuk sütunları vardır; yürütücü notu ve fiziksel jüri ortalaması burada görünmez.
-   - Her konuk için ya bütün ölçütleri işaretleyin ya da **"Bu projeye katılmadı"** seçin. Katılmayan konuk ortalamaya girmez. Hücre durumları birbirinden ayrılır: "Girilmedi", "Taslak", "Kaydedildi", "Katılmadı".
-   - **"Konuk girişini temizle"** tek konuğun girişini boşaltır.
-   - Eksik ölçüt ya da eksik gerekçe varsa yalnızca o alan işaretlenir; diğer seçimler kaybolmaz.
-   - **"Onayla ve sonraki öğrenciye geç"** yalnızca bu öğrencinin konuk kayıtlarını ekip kaydına dönüştürür. Yürütücü notu gerekmez ve fiziksel jüri bu adımda kilitlenmez.
-3. **Final (kendi grubunuz):** Yürütücü ekip notunu siz girersiniz. Konuk notları, Konuk jüri sekmesinden salt okunur gelir; yeniden girilmez. "Düzelt" bağlantısı aynı öğrencinin konuk ekranını açar ve taslağınız korunur.
-   - Fiziksel jüri notu, yürütücü ve puan veren konukların eşit ortalamasıdır. Örnek: 70 / 77,5 / 80 → 75,8. Bu, nihai final notu değildir.
-   - Ortak yürütücüler tek bir ekip notu girer.
-   - Kilitleme onayında öğrenci adı, numarası, üye sayısı ve fiziksel jüri notu yazar.
-   - Kaydı bekleyen bir konuk varsa kilitlenmez ve konuğun adı gösterilir. Yürütücü ve konuk notları birlikte kilitlenir.
-4. **Bağımsız görevlerim:** Yalnızca size atanan projeler ve kendi görüşünüz görünür: tek öğrenci, tek puan sütunu. Fiziksel jüri notunu ve diğer görüşleri görmezsiniz.
-5. **Grubumun sonuçları:** Vize, fiziksel jüri ve süreç durumu görünür. Final ve dönem notu kesinleşince görünür. Bağımsız jüri hocalarının tek tek puanları, düzeyleri, gerekçeleri ve kimlikleri hiçbir yürütücü ekranına, veri yanıtına ya da indirilen dosyaya gönderilmez.
-6. **Taslaklar:** Her işaretleme kendiliğinden kişisel taslak olarak kaydedilir.
+**Bağımsız jüri ve hakemlik** için üst menüdeki **Görevlerim** sayfasına dönün. Projeyi koduyla arayın. Görev değiştirince açık kalan eski sekmeden işlem yapmak için önce ilgili görevi yeniden açın.
+
+**Taslaklar**
+
+Her işaretleme kendiliğinden kişisel taslak olarak kaydedilir.
+
    - Taslak, kullanıcı + görev + dönem + stüdyo + öğrenci (+ konuk) için ayrıdır. Aynı bilgisayarda başka hesapla girildiğinde önceki kullanıcının onaylanmamış seçimleri görünmez.
    - "Cihazda bekliyor": bağlantı yok, seçim yalnızca bu cihazda. "Kaydedildi hh:mm": sunucu kaydı aldı.
    - Bağlantı gelince bekleyen taslak gönderilir. Kayıt bu arada başka bir yürütücü tarafından değiştirilmiş ya da kilitlenmişse taslak uygulanmaz; "Güncel kaydı yükle" bağlantısı çıkar.
@@ -81,9 +104,13 @@ Stüdyo sayfasındaki sekmeler ayrı çalışma alanlarıdır: **Vize · Konuk j
 
 ## Stüdyo koordinatörü
 
-1. **Yeni stüdyo kur:** Dönem, stüdyo, kurallar (geçme sınırı, vize ağırlığı, final barajı, hakeme gönderme puan farkı), gruplar ve öğrenciler. Tek grup ve tek yürütücü olabilir; bir grupta birden fazla yürütücü olabilir. Gruplar ve yürütücüler bir tabloya (Grup | Ad soyad | Kurumsal e-posta), öğrenciler isteğe bağlı ikinci tabloya (Öğrenci numarası | Ad soyad | Grup) yapıştırılır. Bir gruba birden çok yürütücü için alt satırların grup hücresi boş bırakılabilir. Öğrenci tablosu boş kalabilir; yürütücüler kendi listelerini sonra ekler. Hatalı hücre varken stüdyo kurulmaz, girilenler kaybolmaz.
+**Genel bakış** sekmesindeki kalan sayıları seçerek ilgili listeyi süzün. Atanan ve puanlanan görüşler ayrı sayılır. **Gruplar** öğrenci listelerini ve teslimleri, **Değerlendirme** sonuçları, dağıtımı, hakemleri ve analizleri, **MİAK** örnekleri ve dosyaları, **Ayarlar** tarihleri ve kuralları içerir. **Kapanışı kontrol et** ile bütün engelleri inceleyin.
+
+**Önceki dönemden kopyala** ile akademik içerik ve değerlendirme kurallarını aktarın. MİAK eşlemesini taslak olarak gözden geçirin. Yürütücü önerilerini Karne Koordinatörü kendi ekranından alır.
+
+1. **Yeni stüdyo kur** sayfasında dönem, stüdyo ve dersin akademik kurallarını belirleyin. Karne planının dönemiyle aynı dönemi seçin. Stüdyo zaten kurulduysa **Ayarlar** üzerinden içeriği kontrol edin.
 2. **Bağımsız jüri dağıtımı (stüdyo sayfası, "Bağımsız jüri dağıtımı"):** Gerekirse başka stüdyolardan hocaları bir kez havuza ekleyin. Ön izleme her hocanın yükünü ve atanamayan görev sayısını nedeniyle gösterir; onaylayınca dağıtılır. Öncelik: iki farklı dış gruptan birer yürütücü → diğer gruptan iki yürütücü → havuzdan başka stüdyo hocası. Aynı hoca bir öğrenciye iki kez, kendi ekibine hiç atanmaz; ortak yürüyen gruplar tek birim sayılır; kapalı hesaplar ve devamsızlar dışarıda kalır; kilitli görevler yeniden dağıtılmaz.
-3. **Görevliler:** Gruba yürütücü eklemek için kayıtlı hesabı aranabilir listeden seçin ya da her grubun yürütücü tablosuna Ad soyad ve Kurumsal e-posta yapıştırın. E-postası kayıtlı kişi yeni hesap açılmadan atanır; olmayan için hesap açılır ve parolası bir kez gösterilir. Ortak yürüyen gruplar "Ayarlar" altındaki açılır listelerden seçilir. Hakem listesi de buradadır. Hakemde bekleyen her proje uygun hakemler arasında yük dengelenerek tek hakeme atanır; uygun hakem yoksa sayfa uyarır.
+3. **Görevliler** bölümünde grup yürütücülerini kontrol edin. Ortak jüri birimlerini **Gruplar**, hakemleri **Değerlendirme** sekmesinden yönetin.
 4. **Hakeme gönder:** Öğrenci satırında gerekçe yazarak.
 5. **Kilitli görüşü düzeltmeye açma:** Öğrenci satırında "Diğer → Düzeltmeye aç", zorunlu gerekçeyle. Eski not, gerekçe, açan, zaman saklanır; değerlendirici yeni notu girince o da kaydedilir. Koordinatör notu kendisi değiştiremez.
 6. **Ayarlar ve ölçütler:** Geçme sınırı, ağırlıklar, baraj, fark eşiği, ölçütler, düzey açıklamaları ve kanıtlar puanlama başlayana kadar düzenlenebilir; sonra kilitlenir.
@@ -96,17 +123,18 @@ Stüdyo sayfasındaki sekmeler ayrı çalışma alanlarıdır: **Vize · Konuk j
 
 ## Vize ve final kanıtları
 
-1. **Vize → Vize örneklerini yükle** veya **Dosyalar ve MiAK** bölümünü açın. İlgili şubede **1. Vize**, **2. Vize** veya **Final** satırını seçin. Ortak yürütülen şubelerin örnekleri ayrı tutulur.
-2. **İyi** en yüksek puanı, **Orta** geçenlerin ortancasını, **Sınırda geçer** stüdyonun geçme puanına ulaşan en düşük puanı gösterir. Her sınav kendi puanlarıyla sıralanır. Dönem ortalaması ve final barajı bu seçimi etkilemez. Puanlar eşitse kayıt sırası kullanılır. Tek çalışma birden fazla düzeye karşılık gelebilir. Geçen yoksa orta örnek tüm katılımcılardan seçilir ve sınırda geçen alanı eksik kalır.
+1. **v0.8 ile dosya yüklemek gerekmez:** öğrencinin yüklediği PDF, seçilen örneğe kendiliğinden bağlanır. **Dosyalar ve MiAK** sayfasında her şube için **1. Vize**, **2. Vize**, **Final** ve **Süreç dosyası** bölümleri görünür. Ortak yürütülen şubelerin örnekleri ayrı tutulur. Arşiv için ikinci bir kopya oluşturulmaz.
+2. **İyi** en yüksek puanı, **Orta** geçenlerin ortancasını, **Sınırda geçer** stüdyonun geçme puanına ulaşan en düşük puanı gösterir. Her sınav kendi puanlarıyla sıralanır. Dönem ortalaması ve final barajı bu seçimi etkilemez. Puanlar eşitse kayıt sırası kullanılır. Tek çalışma birden fazla düzeye karşılık gelebilir. Geçen yoksa orta örnek tüm katılımcılardan seçilir ve sınırda geçen düzeyi için dosya aranmaz.
 3. Dersin geçme puanı her sınav için öneri sınırı olarak kullanılır. Dönem devamsızları, ilgili vizeye katılmayanlar ve kesinleşmemiş finaller otomatik seçilmez. **Öğrenci seç** veya **Seçimi değiştir** ile gerekçe yazarak öğretim elemanı seçimi yapabilirsiniz. Not gelmeden seçilen çalışma not girilene kadar beklemede görünür. Geçme puanı altındaki bir çalışma sınırda geçen olarak kaydedilemez. **Otomatik seçime dön** ile önerileri yeniden kullanabilirsiniz.
-4. PDF, görsel veya diğer desteklenen dosyaları seçip **Yükle** düğmesine basın. İsterseniz ilgili yeterliliği ve pafta ya da sayfa bilgisini girin. Aynı öğrenci farklı sınavlarda farklı dosya kullanır. Aynı sınavda iki düzeye denk gelen öğrencinin dosyasını bir kez yüklemek yeterlidir. Başka bir sistemden veya teslim bağlantısından dosya indirilmez.
-5. Notlar değişince otomatik öneriler yenilenir. Eski dosyalar ilgili öğrencide saklanır. Seçki dışında kalanları şubenin altındaki listeden bulabilirsiniz. v0.6 örnek dosyaları final olarak kabul edilir. Güncel seçkiye girmeyenler MiAK ZIP dosyasına eklenmez. Yedek indirerek tüm kayıtları koruyun.
+4. **Süreç dosyası** ayrıca seçilmez: finalde iyi, orta ve sınırda geçer seçilen öğrencilerin süreç dosyaları getirilir. Seçilen öğrencinin PDF'i yoksa bölümde "Dosya bekleniyor", kayıtlı dosya diskte bulunamıyorsa "Dosya eksik" uyarısı çıkar.
+5. Öğrenci teslimi yoksa ya da ek belge gerekiyorsa eskisi gibi elle yükleyebilirsiniz: dosyaları seçip **Yükle** düğmesine basın. İsterseniz ilgili yeterliliği ve pafta ya da sayfa bilgisini girin. Aynı öğrenci farklı sınavlarda farklı dosya kullanır. Aynı sınavda iki düzeye denk gelen öğrencinin dosyasını bir kez yüklemek yeterlidir. Başka bir sistemden veya teslim bağlantısından dosya indirilmez.
+6. Notlar değişince otomatik öneriler ve bağlı PDF'ler yenilenir. Eski dosyalar ilgili öğrencide saklanır. Seçki dışında kalanları şubenin altındaki listeden bulabilirsiniz. v0.6 örnek dosyaları final olarak kabul edilir. Güncel seçkiye girmeyenler MiAK ZIP dosyasına eklenmez. Yedek indirerek tüm kayıtları koruyun.
 
 ## MiAK raporları ve ziyaret
 
 - **Kanıt kontrolü** onay, sınav örnekleri, dosyaların diskte bulunması, kaynaklar, süreç ve ders bilgilerini kontrol eder. Orta düzey örnekler isteğe bağlıdır. Vize ağırlığı sıfırsa ve vize notu yoksa o sınavın dosyası beklenmez. Kontrol listesi akademik yeterlilik kararı vermez.
 - **Ders dosyası · EK 3** bölümünde stüdyo koordinatörü veya yönetici eksik bilgileri doldurur. Şablonun amaç ve çıktıları başlangıç önerisidir. PDF'de ders bilgileri, ölçütler, örnekler, kaynaklar, şube oranları ve eksikler bulunur. Uygulama öğrenci paftalarının içeriğini PDF’ye dönüştürmez. Asıl dosyalar ZIP içinde saklanır.
-- **MiAK arşivi** içinde `MiAK_sinav_kanitlari.csv` her sınavın seçimini, pafta bilgisini ve dosya yolunu verir. `MiAK_ornek_projeler.csv` final örneklerini listeler. Vize dosyaları `vize1` ve `vize2` altında, final örnekleri `Birim_` ile başlayan şube klasörlerinde, kaynak ve süreç dosyaları `Belgeler` altında bulunur. ZIP öğrenci bilgisi içerir. Dışarı açmadan önce içeriği ve paylaşım izinlerini kontrol edin.
+- **MiAK arşivi** içinde `MiAK_sinav_kanitlari.csv` her sınavın seçimini, pafta bilgisini ve dosya yolunu verir. `MiAK_ornek_projeler.csv` final örneklerini listeler. Örnek PDF'ler şube ve sınav klasörlerindedir: `Grup A/1. Vize`, `Grup A/2. Vize`, `Grup A/Final` ve `Grup A/Süreç dosyaları`, her birinin altında `İyi`, `Orta`, `Sınırda geçer`. Aynı öğrenci iki düzeye denk gelirse dosya bir kez konur, diğer klasörde `AYNI_OGRENCI.txt` açıklaması bulunur. Boş kalan düzeyde `EKSIK.txt` nedenini yazar. Seçki dışında elle yüklenmiş dosyalar `Seçki dışı dosyalar`, kaynak ve şube belgeleri `Belgeler` altındadır. ZIP öğrenci bilgisi içerir. Dışarı açmadan önce içeriği ve paylaşım izinlerini kontrol edin.
 - **MiAK raporu → Ziyaret ve kanıtlar** bölümünde yönetici ve genel koordinatör dönem ve yeterliliğe göre onaylı stüdyoları süzer. Jüri açıklamaları ile işaretlenmiş dosyaları görüntüleyebilir. Etiketsiz çalışmalar genel örneklerdir. Ziyaret sırasında yetkili kullanıcı ekranı gösterir. Dışarıya otomatik erişim verilmez.
 - **Öğrenci geçmişi** ekranındaki karne onaylı stüdyolarda kesinleşen proje ölçümlerini gösterir. Bir öğrenci aynı dönemde yalnızca bir proje alabilir. Dönemler birlikte raporlanırken öğrencinin her dönemdeki projesi ayrı sayılır. Oranlar proje sayısıyla hesaplanır. Tekil öğrenci sayısı ayrıca gösterilir.
 - **İyileştirme notu** alanına sorumlu, hedef tarih, sonuç veya uygulama kanıtı ekleyin. Aynı stüdyonun bir sonraki döneminde önceki onaylı dönemle 2+ oranları karşılaştırılır. Öğrenci grubu veya ölçüt değiştiğinde farkı yorumlarken bunu dikkate alın.
@@ -114,7 +142,7 @@ Stüdyo sayfasındaki sekmeler ayrı çalışma alanlarıdır: **Vize · Konuk j
 
 ## MiAK eşlemesi ve akademik karar
 
-1. **Stüdyo koordinatörü** olarak stüdyoyu açın. Üstteki **MiAK eşlemesi** bağlantısını seçin. Şablon ölçütleriyle kurulan dönemde sistem öneri getirir. Özel ölçüt kullandıysanız ilişkileri kontrol edin.
+1. **Stüdyo koordinatörü** olarak stüdyoyu açın. **MİAK** sekmesinden eşlemeyi açın. Şablon ölçütleriyle kurulan dönemde sistem öneri getirir. Özel ölçüt kullandıysanız ilişkileri kontrol edin.
 2. **Eşlemeyi düzenle ve onaya gönder** bölümünde ölçüt adını açın. Stüdyoda ölçülen 1–5 temel yeterliliği seçin. Bazı ölçütler yalnızca jüri puanına katılacaksa ilgili kutuyu işaretleyin. Aynı yeterlilik birden fazla ölçüte bağlanabilir. MODULUS bir dönem için en fazla beş farklı yeterlilikle başvuru alır. Eksik eşlemeyi **Taslağı kaydet** ile saklayabilirsiniz.
 3. İsterseniz akademik açıklama ekleyin. **Onaya gönder** ile o anda görünen seçimler kaydedilir. İnceleme sırasında ölçütler ve eşleme kilitlenir. Karar verilmeden önce **Başvuruyu geri çek** ile tekrar düzenleyebilirsiniz.
 4. **Genel koordinatör** veya **MiAK komisyonu** girişiyle **MiAK onayları → İncele** sayfasını açın. Karar gerekçesini veya kurul karar numarasını yazın. **Düzeltme iste** ile öneriyi açıklamanızla birlikte geri gönderebilirsiniz. Koordinatör düzenledikten sonra yeniden başvurur.
@@ -126,13 +154,63 @@ Jüri üyeleri yalnızca olağan değerlendirmeyi yapar. Eşleme değişiklikler
 
 Kendi stüdyonuzda size atanmış bir bağımsız jüri göreviniz varsa, onu kilitleyene kadar stüdyonun puanları ve raporları size gizlidir.
 
+## Değerlendirme analizi
+
+**Kim görür:** yönetici ve genel koordinatör bütün stüdyoları, stüdyo koordinatörü (koordinatör girişiyle) yalnızca kendi stüdyosunu. Yürütücü, hakem ve öğrenci göremez. Menü: **Değerlendirme analizi**.
+
+1. Ekran etkin dönemle açılır. Akademik yıl, dönem, stüdyo, grup ve yürütücü süzgeçlerini seçip **Uygula**'ya basın; **Bütün dönemler** hepsini getirir.
+2. **Grup bazlı karşılaştırma:** her öğrenci için *fark = fiziksel jüri notu − iki bağımsız jüri notunun ortalaması* hesaplanır, tabloda grubun ortalaması yazar. Pozitif fark fiziksel jürinin daha yüksek not verdiğini gösterir. Grup ortalamaları değil aynı projeler karşılaştırıldığından, başarılı ya da zayıf bir grubun not düzeyi farkı yükseltmez.
+3. Karşılaştırmaya yalnızca fiziksel jüri ve iki bağımsız görüşü kilitli projeler girer. Hakem öncesi ağırlıklı not ve hakem kararı kullanılmaz. Bağımsız görüşü eksik projeler satırın altında sayı olarak yazar.
+4. **Renkler** mutlak ortalama farka göredir: 0–5 yeşil, 5–10 sarı, 10–15 turuncu, 15 üzeri kırmızı. 5'ten az karşılaştırılabilir proje varsa "Yetersiz veri" yazar. Renkler incelemeyi kolaylaştırır; akademik başarı ya da öğretim elemanı performans sınıflandırması değildir. Sınırları yönetici sayfanın altındaki **Renk sınırları** bölümünden değiştirir.
+5. **Bireysel yürütücü analizi** yürütücünün kendi notunu bağımsız jüri ortalamasıyla karşılaştırır (konuklu jüride konuk notları hariç). Ortak yürütülen gruplar tek kişiye bölünmez, "ortak değerlendirme" satırında görünür.
+6. **Uyum göstergeleri**, **ölçüt karşılaştırması** (0–4, her stüdyonun kendi ölçütleri) ve **dönemler arası eğilim** grafikleri aynı sayfadadır. Bir yürütücünün ya da ekibin eğilimi için yürütücü süzgecini seçip **Bütün dönemler**'i kullanın.
+7. **Excel indir** ve **PDF indir** o anki süzgeçle rapor verir.
+
+Size atanmış ve henüz kilitlemediğiniz bir bağımsız görüş bulunan stüdyo-dönem, kör değerlendirme gizliliği nedeniyle analize alınmaz; ekranda kaç stüdyo-dönemin dışarıda kaldığı yazar. Analiz hiçbir notu değiştirmez ve sıralama yapmaz.
+
+## Akademik gelişim haritası
+
+**Nerede:** **Öğrenci geçmişi** ekranında öğrenciyi açınca **Akademik gelişim** bölümü görünür. Yürütücü kendi öğrencisi için **Sonuçlar** ekranındaki **Gelişim haritası** bağlantısını kullanır.
+
+- Satırlar MiAK yeterlilikleri, sütunlar STD I–VIII'dir. Hücredeki değer, o stüdyoda bu yeterliliğe eşlenmiş ölçütlerin (notu kesinleşmiş projede, üç görüşün ortalaması) ortalamasıdır, 0–4 ölçeğinde.
+- Renkler: 0–1,99 kırmızı, 2–2,49 sarı, 2,50–2,99 açık yeşil, 3–4 koyu yeşil, gri = değerlendirilmedi (sıfır değildir). Stüdyoların ölçütleri ve zorlukları farklıdır; değerler eğilim gösterir, doğrudan karşılaştırma değildir.
+- Hücredeki değere tıklayınca stüdyo, dönem, ölçütler ve hesaplamanın dayandığı görüşler açılır. Tekrar edilen stüdyoda iki kayıt da yazar (önceki → sonraki).
+- Altında seçilen yeterlilik için çizgi grafik, tamamlanan ve tekrar edilen stüdyolar, asgari düzeyin (2) altındaki ölçütler, dönemler boyunca sonuçlar ve teslim edilen dosyalar yer alır. **PDF raporu indir** aynı bilgiyi verir.
+
+| Kim | Ne görür |
+|---|---|
+| Yönetici, genel koordinatör | Bütün öğrenciler, bütün ayrıntılar |
+| Stüdyo koordinatörü | Stüdyosunda kaydı olan öğrenciler. Başka stüdyoların yalnızca yeterlilik ortalamaları görünür; o stüdyoların notları ve dosyaları gizlidir. |
+| Yürütücü | Yalnızca kendi grubundaki öğrenci, bu dönemki notu kesinleştikten sonra. Bağımsız jürilerin tek tek düzeyleri görünmez. |
+| Bağımsız jüri, hakem, öğrenci | Göremez |
+
+Bir öğrenci için kilitlemediğiniz bir görüşünüz ya da vermediğiniz hakem kararınız varsa (koordinatör olsanız bile), ön yargı oluşmaması için o öğrencinin gelişim haritası ve geçmiş notları size kapalıdır. Değerlendirmenizi kilitleyince açılır.
+
+## Dijital sergi ve bülten
+
+**Yürütücü (tek tık):** **Sonuçlar** ekranında her öğrencinin satırında **Sergiye gönder** ve **Bültene gönder** düğmeleri vardır. Tıklayınca "Sergiye gönderildi ✓" olur; ikinci tıklama geri alır. İkisi birbirinden bağımsızdır. Bilgi girmeniz ya da dosya yüklemeniz gerekmez: künye ve görseller öğrencinin final PDF'inden hazırlanır. Sergiye göndermek yayımlamak değildir.
+
+- Seçtiğiniz projenin görselleri, sayfa açıkken tarayıcınızda kendiliğinden hazırlanır ("Önizleme hazırlanıyor…"). Birkaç saniye sürer, bir kez yapılır. Sayfayı hazırlanırken kapatırsanız bir sonraki açılışta devam eder.
+- "Önizleme hazır" yazınca küçük kapak görünür. **Kapak** listesinden başka bir sayfayı kapak yapabilirsiniz. Görseller oran korunarak üretilir, kırpılmaz.
+- PDF'in metninde öğrenci numarası ya da adı geçiyorsa uyarı çıkar. PDF açılamazsa "Önizleme oluşturulamadı" ve **Yeniden dene** görünür; diğer işlemler etkilenmez.
+- Final PDF'i yüklenmemiş öğrenci de seçilebilir; görsel, PDF yüklenince hazırlanır.
+
+**Sergi ve bülten ekranı** (yönetici, genel koordinatör; koordinatör kendi stüdyosu): menüde **Sergi ve bülten**.
+
+- **Dijital sergi** sekmesinde dönemin seçkisi, önizleme durumları, kapaklar ve **Eksik ya da hatalı dosyalar** listesi vardır. **Önizle** taslağı kamuya açmadan gösterir.
+- **Yayımlama (yalnızca yönetici ve genel koordinatör):** "Kurumsal izinleri ve PDF'lerdeki kişisel bilgileri kontrol ettim" kutusunu işaretleyip **Sergiyi yayımla**'ya basın. Yalnızca görselleri hazır projeler yayına girer; girmeyenler bildirilir. Sonradan eklenen projeler için **Sergiyi güncelle**. Seçimden çıkarılan proje yayından hemen kalkar. **Yayından kaldır** sergiyi kapatır, seçki korunur.
+- Yayındaki sergi için **Bağlantıyı kopyala**, **QR kod (PNG)** ve **QR kod (SVG)**. Önceki dönemlerin sergileri **arşiv** listesinde kalır.
+- **Bölüm bülteni** sekmesinde bülten havuzu, stüdyo içinde ↑ ↓ ile sıralama ve **Bültenden çıkar** vardır. İndirmeler: **Bülten paketini indir (ZIP)** (`Stüdyo X/Proje künyeleri`, `Pafta görselleri`, `PDF dosyaları`, `Tüm proje künyeleri.xlsx`, `Dönem kataloğu.pdf`), **PDF katalog** (A4 yatay), **Künyeler (Excel)**, **Görseller** ve **Orijinal PDF'ler**. Eksik ya da hatalı dosyalar ekranda ve paketteki `UYARILAR.txt` dosyasında yazar.
+
+**Kamuya açık sergi:** yayımlanan dönemin adresi `…/sergi`'dir; giriş gerekmez. Ziyaretçi stüdyoya göre süzer, projeyi açar, yakınlaştırır, tam ekrana geçer, paftalar ve projeler arasında gezinir, künyeyi görür. Öğrenci numarası, notlar, jüri bilgileri ve orijinal PDF sergide yer almaz.
+
 ## Hakem
 
-Hakem girişinde size atanan projeler listelenir. Önce diğer puanları görmeden kör görüşünüzü kilitlersiniz. Ardından üç ana görüş, **hakem öncesi jüri notu** (ağırlıklı) ve sizin görüşünüz ayrı ayrı gösterilir; nihai notu ve gerekçesini kendiniz yazarsınız.
+**Görevlerim** üzerinden hakemliği açınca size atanan projeler listelenir. Önce diğer puanları görmeden kör görüşünüzü kilitlersiniz. Ardından üç ana görüş, **hakem öncesi jüri notu** (ağırlıklı) ve sizin görüşünüz ayrı ayrı gösterilir; nihai notu ve gerekçesini kendiniz yazarsınız.
 
 ## Genel koordinatör
 
-"Genel bakış" sekiz stüdyonun dönemlerini yan yana gösterir: öğrenci, kesinleşen, hakemde, hakem kararı, geçen, final ortalaması, görüş farkı ortalaması, eşik üstü fark, kritik eksik, atanmamış bağımsız jüri. Altında son hakem kararları vardır. Öğrenci gelişimi "Öğrenci geçmişi"nde, yeterlilikler ve iyileştirme notları "MiAK raporu" ve stüdyo sayfalarındadır. Grup ortalamaları otomatik eşitlenmez.
+"Genel bakış" sekiz stüdyonun dönemlerini yan yana gösterir: öğrenci, kesinleşen, hakemde, hakem kararı, geçen, final ortalaması, görüş farkı ortalaması, eşik üstü fark, kritik eksik, atanmamış bağımsız jüri. Altında son hakem kararları vardır. Değerlendirme tutarlılığı "Değerlendirme analizi"nde, öğrenci gelişimi "Öğrenci geçmişi"ndeki Akademik gelişim bölümünde, sergi ve bülten "Sergi ve bülten"de, yeterlilikler ve iyileştirme notları "MiAK raporu" ve stüdyo sayfalarındadır. Grup ortalamaları otomatik eşitlenmez.
 
 ## Mükerrer hesaplar
 

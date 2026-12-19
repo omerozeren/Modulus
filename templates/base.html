@@ -4,26 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#16181D">
-<title>{% block title %}MODULUS{% endblock %} · MODULUS v0.7</title>
+<title>{% block title %}MODULUS{% endblock %} · MODULUS v0.11</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <script src="{{ url_for('static', filename='sheet.js') }}" defer></script>
+<script src="{{ url_for('static', filename='teslim.js') }}" defer></script>
 <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
 </head>
 <body data-instance="{{ instance_id }}">
 {% if demo %}<div class="demo">Deneme kipi · örnek veriler · parola sorulmaz. Gerçek öğrenci bilgisi girmeyin.</div>{% endif %}
 <header class="top"><div class="in">
 <a class="brand" href="{{ url_for('home') }}"><svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true"><circle cx="6" cy="15" r="4" fill="none" stroke="#F4F2EC" stroke-width="2"/><circle cx="15" cy="15" r="5" fill="#E8865A"/><circle cx="24" cy="15" r="4" fill="none" stroke="#F4F2EC" stroke-width="2"/></svg>MODULUS</a>
+{% if student and not user %}<nav aria-label="Öğrenci menüsü">
+<a href="{{ url_for('student_home') }}">Teslimlerim</a>
+<a href="{{ url_for('student_past') }}">Geçmiş stüdyolarım</a>
+<a href="{{ url_for('change_password') }}">Şifre değiştir</a>
+<form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost small">Çıkış</button></form>
+</nav>{% endif %}
 {% if user %}<nav aria-label="Ana menü">
-{% if mode != 'miak' %}<a href="{{ url_for('home') }}">Stüdyolar</a>{% endif %}
+{% if g.task_key != 'choose' %}
+{% if mode not in ('miak', 'karne') and not g.task_key.startswith(('grup:', 'ext:', 'hakem:')) %}<a href="{{ url_for('home') }}">Stüdyolar</a>{% endif %}
+{% if is_sys or mode == 'karne' %}<a href="{{ url_for('karne') }}">Karne ve Dönem Planlama</a>{% endif %}
 {% if can_review_miak %}<a href="{{ url_for('miak_queue') }}">MiAK onayları</a>{% endif %}
 {% if can_reports %}<a href="{{ url_for('overview') }}">Genel bakış</a>{% endif %}
-{% if is_sys or is_genel or my_studios %}<a href="{{ url_for('student') }}">Öğrenci geçmişi</a>{% endif %}
+{% if is_sys or is_genel or my_studios %}<a href="{{ url_for('student') }}">Öğrenci geçmişi</a><a href="{{ url_for('analysis_page') }}">Değerlendirme analizi</a><a href="{{ url_for('showcase_admin') }}">Sergi ve bülten</a>{% endif %}
 {% if can_reports %}<a href="{{ url_for('miak_report') }}">MiAK raporu</a>{% endif %}
 {% if is_sys %}<a href="{{ url_for('coordinators_page') }}">Koordinatörler</a>{% endif %}
 {% if can_accounts %}<a href="{{ url_for('accounts') }}">Hesaplar</a>{% endif %}
-{% if is_sys %}<a href="{{ url_for('audit') }}">Kayıtlar</a><a href="{{ url_for('backup') }}">Yedek indir</a>{% endif %}
-{% if modes|length > 1 %}<form method="post" action="{{ url_for('switch_mode') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><select name="mode" aria-label="Giriş türü" onchange="this.form.submit()" class="small">{% for v, l in modes %}<option value="{{ v }}" {{ 'selected' if v == mode }}>{{ l }}</option>{% endfor %}</select></form>
-{% elif mode_label %}<span class="small" title="Giriş türü">{{ mode_label }}</span>{% endif %}
+{% if is_sys %}<a href="{{ url_for('student_accounts') }}">Öğrenciler ve depolama</a><a href="{{ url_for('audit') }}">Kayıtlar</a><a href="{{ url_for('backup') }}" title="Yalnızca veritabanı; öğrenci PDF'leri dahil değildir">Veritabanı yedeği</a>{% endif %}
+{% endif %}
+{% if not is_sys %}<a href="{{ url_for('my_tasks') }}">Görevlerim</a>{% endif %}
+{% if request.endpoint != 'my_tasks' and mode!='karne' and (task_title or mode_label) %}<span class="small" title="Açık görev">{{ task_title or mode_label }}</span>{% endif %}
 <a href="{{ url_for('change_password') }}">{{ user.name }}</a>
 <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost small">Çıkış</button></form>
 </nav>{% endif %}

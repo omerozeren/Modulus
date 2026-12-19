@@ -1,0 +1,42 @@
+{% macro states(key) %}<select name="status" aria-label="Öğrenci durumu">{% for value,label in statuses.items() %}<option value="{{ value }}" {{ 'selected' if value==key }}>{{ label }}</option>{% endfor %}</select>{% endmacro %}
+{% if review is defined %}
+<section class="card">
+<div class="row k-between"><h2>Aktarım önizlemesi</h2><a href="{{ url_for('karne') }}">Listeye dön</a></div>
+<p>{{ review|length }} satır · {{ errors }} hatalı · {{ matches|length }} yürütücü kontrolü</p>
+<form method="post">{{ form('import') }}<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="data" value="{{ raw }}">
+{% if matches %}<p class="small">Her ad için hesabı kontrol edin. Seçim aynı adla gelen tüm satırlara uygulanır. Adaşlar için Excel’e kullanıcı adı veya personel numarası yazın.</p>
+<div class="grid">{% for label,(key,options) in matches.items() %}<label class="field">{{ label }}
+<select name="{{ key }}" required><option value="">Hesap seçin</option>
+{% for uid in options %}<option value="{{ uid }}" {{ 'selected' if options|length==1 and staff[uid].name==label }}>Öneri · {{ names[uid] }} · {{ staff[uid].email or staff[uid].username }}</option>{% endfor %}
+<option value="unknown">Eksik olarak kaydet</option>
+{% for uid,u in staff.items() if uid not in options %}<option value="{{ uid }}">{{ u.name }} · {{ u.email or u.username }}</option>{% endfor %}</select></label>{% endfor %}</div>{% endif %}
+<div class="tablebox k-scroll"><table><thead><tr><th>Satır</th><th>Öğrenci</th><th>Dönem</th><th>Stüdyo</th><th>Harf</th><th>Puan</th><th>Sonuç</th><th>Yürütücü</th><th>Kontrol</th></tr></thead>
+<tbody>{% for r in review|sort(attribute='errors',reverse=true) %}<tr><td>{{ r.line }}</td><td>{{ r.number }} · {{ r.name }}</td><td>{{ r.term or '–' }}</td><td>{{ r.studio }}</td><td>{{ r.grade }}</td><td>{{ r.score if r.score is not none else '–' }}</td><td>{{ r.result or '–' }} {{ r.status }}</td>
+<td>{{ r.staff|join(', ') }}{% for uid in r.teachers %}<div class="small">{{ names[uid] }}</div>{% endfor %}</td>
+<td>{% if r.errors %}<b class="k-error">{{ r.errors|join(' ') }}</b>{% else %}{{ 'Güncelle' if r.sid else 'Yeni' }}{% endif %}<div class="small">{{ r.warnings|join(' ') }}</div></td></tr>{% endfor %}</tbody></table></div>
+<div class="row"><a class="btn ghost" href="{{ url_for('karne') }}">Vazgeç</a>{% if errors %}<b class="k-error">Hataları düzeltip yeniden aktarın.</b>{% else %}<button class="clay">Aktarımı kaydet</button>{% endif %}</div></form></section>
+{% else %}
+<div class="row k-between"><div><b>{{ active_n }}</b> aktif hesap · {{ rows|length }} toplam · {{ missing_n }} eksik geçmiş</div><a class="btn clay small" href="{{ link('plan') }}">Dönemi planla →</a></div>
+<details class="card" {{ 'open' if not rows }}><summary>Excel’den aktar</summary>
+<form method="post" enctype="multipart/form-data">{{ form('preview') }}
+<div class="row"><select name="kind" aria-label="Aktarım türü" id="k-kind">
+{% for key,label in [('pool','Öğrenci havuzu'),('history','Geçmiş stüdyolar'),('obs','Güncel OBS sonuçları')] %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+<input type="file" name="file" accept=".xlsx,.csv" aria-label="Excel dosyası yükle"></div>
+{% for key,columns in headers.items() %}<p class="small" data-example="{{ key }}" {{ 'hidden' if key!='pool' }}>{{ columns|join(' · ') }} &nbsp; <a href="{{ url_for('karne_template',kind=key) }}">Örnek Excel indir</a></p>{% endfor %}
+<textarea name="text" aria-label="Excel verisi" placeholder="Excel’den seçtiğiniz hücreleri buraya yapıştırın veya yukarıdan bir dosya seçin."></textarea>
+<button class="clay small">Önizle</button></form></details>
+<details class="card"><summary>Öğrenci ekle</summary>
+<form method="post" class="row">{{ form("student") }}<input type="hidden" name="active" value="1">
+<input type="text" name="number" placeholder="Öğrenci numarası" required><input type="text" name="name" placeholder="Ad soyad" required>{{ states('new') }}<button class="small">Ekle</button></form></details>
+<div class="row"><input type="search" placeholder="Numara veya ad ile ara" data-table="k-students"><select data-status><option value="">Tüm öğrenciler</option><option value="missing">Geçmiş eksik</option><option value="passive">Pasif hesaplar</option>{% for key,label in statuses.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+<div class="tablebox k-scroll"><table id="k-students"><thead><tr><th>Öğrenci</th><th>Durum</th><th>Son stüdyo</th><th>Öneri</th><th>Geçmiş</th><th>İşlem</th></tr></thead><tbody>
+{% for r in rows %}<tr data-searchtext="{{ r.number }} {{ r.name }}" data-keys="{{ r.status }} {{ 'missing' if r.missing }} {{ 'passive' if not r.active }}">
+<td><b>{{ r.name }}</b><div class="small">{{ r.number }}</div></td><td>{{ statuses[r.status] if r.active else 'Pasif' }}</td>
+<td>{% if r.history %}{{ r.history[-1].studio }} · {{ r.history[-1].grade or '–' }} · {{ outcomes[r.history[-1].result] }}{% else %}–{% endif %}</td><td>{{ 'STD '+r.studio if r.studio else r.reason }}</td>
+<td>{% if r.missing %}<span class="k-warn">Eksik geçmiş</span>{% endif %}{{ history(r) }}</td>
+<td><details><summary>Düzenle</summary><form method="post">{{ form('student') }}<input type="hidden" name="sid" value="{{ r.sid }}">
+<input type="text" name="name" value="{{ r.name }}" aria-label="Öğrenci adı" required>{{ states(r.status) }}
+<label><input type="checkbox" name="active" value="1" {{ 'checked' if r.active }}> Hesap aktif</label>
+<button class="small">Kaydet</button></form></details></td></tr>
+{% else %}<tr><td colspan="6">Henüz öğrenci yok.</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}

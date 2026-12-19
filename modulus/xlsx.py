@@ -210,3 +210,98 @@ def make_xlsx(rows: list[list], text_cols: set[int] = frozenset()) -> bytes:
         z.writestr("xl/_rels/workbook.xml.rels", rels)
         z.writestr("xl/worksheets/sheet1.xml", sheet)
     return buf.getvalue()
+
+
+def _col(c: int) -> str:
+    s = ""
+    c += 1
+    while c:
+        c, rem = divmod(c - 1, 26)
+        s = chr(65 + rem) + s
+    return s
+
+
+def make_book(sheets: list[tuple[str, list[list]]], text_cols: set[int] = frozenset(), *,
+              formatted: bool = False) -> bytes:
+    """Birden çok sayfalı .xlsx (v0.9 analiz ve künye dışa aktarımı). İlk satır kalın başlık olarak biçimlenir.
+    Formül gibi başlayan metinler (=, +, -, @) hücrede metin kalır; .xlsx inlineStr formül çalıştırmaz."""
+    def esc(s):
+        return (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\x00", ""))
+    used: set[str] = set()
+    names = []
+    for name, _ in sheets:
+        clean = "".join(ch for ch in name if ch not in '[]:*?/\\')[:31] or "Sayfa"
+        base, i = clean, 2
+        while clean.lower() in used:
+            clean = f"{base[:28]} {i}"
+            i += 1
+        used.add(clean.lower())
+        names.append(clean)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        overrides = "".join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.'
+                            f'openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' for i in range(1, len(sheets) + 1))
+        z.writestr("[Content_Types].xml",
+                   '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/'
+                   'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.'
+                   'relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/'
+                   'workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+                   '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.'
+                   'spreadsheetml.styles+xml"/>' + overrides + '</Types>')
+        z.writestr("_rels/.rels",
+                   '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/'
+                   'package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/'
+                   'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+        z.writestr("xl/workbook.xml",
+                   '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/'
+                   'spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/'
+                   'relationships"><sheets>' + "".join(
+                       f'<sheet name="{esc(n)}" sheetId="{i}" r:id="rId{i}"/>' for i, n in enumerate(names, 1)) +
+                   '</sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels",
+                   '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/'
+                   'package/2006/relationships">' + "".join(
+                       f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+                       f'relationships/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in range(1, len(sheets) + 1)) +
+                   f'<Relationship Id="rId{len(sheets) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/'
+                   '2006/relationships/styles" Target="styles.xml"/></Relationships>')
+        z.writestr("xl/styles.xml",
+                   '<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/'
+                   'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>'
+                   '<font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill '
+                   'patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders '
+                   'count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3">'
+                   '<xf fontId="0"/><xf fontId="1" applyFont="1"/>'
+                   '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>')
+        for i, (_, rows) in enumerate(sheets, 1):
+            body = []
+            for r, row in enumerate(rows, 1):
+                cells = []
+                for c, v in enumerate(row):
+                    ref = f"{_col(c)}{r}"
+                    style = ' s="1"' if r == 1 else ""
+                    if isinstance(v, bool) or v is None:
+                        v = "" if v is None else ("evet" if v else "")
+                    if isinstance(v, (int, float)) and c not in text_cols:
+                        cells.append(f'<c r="{ref}"{style}><v>{v}</v></c>')
+                    else:
+                        cells.append(f'<c r="{ref}"{style} t="inlineStr"><is><t xml:space="preserve">{esc(v)}</t></is></c>')
+                body.append(f'<row r="{r}">{"".join(cells)}</row>')
+            layout = filtering = ""
+            if formatted and rows:
+                widths = [max(13, len(str(title)) + 5) for title in rows[0]]
+                for row in rows[1:]:
+                    for j, value in enumerate(row[:len(widths)]):
+                        widths[j] = max(widths[j], min(54, len(str(value)) + 3))
+                layout = ('<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" '
+                          'activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>')
+                for j,width in enumerate(widths):
+                    fmt = ' style="2"' if j in text_cols else ''
+                    layout += f'<col min="{j+1}" max="{j+1}" width="{width}" customWidth="1"{fmt}/>'
+                layout += '</cols>'
+                filtering = f'<autoFilter ref="A1:{_col(len(widths)-1)}{len(rows)}"/>'
+            z.writestr(f"xl/worksheets/sheet{i}.xml",
+                       '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/'
+                       f'spreadsheetml/2006/main">{layout}<sheetData>{"".join(body)}</sheetData>{filtering}</worksheet>')
+    return buf.getvalue()

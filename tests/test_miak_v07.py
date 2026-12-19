@@ -27,7 +27,8 @@ class EvidenceTests(unittest.TestCase):
         return evidence.inspect(self.m.d, self.m.dir, self.m.course())
 
     def test_independent_exams_before_final_and_archive(self):
-        first, second, final = self.data()["sections"]["B"]
+        first, second, final, surec = self.data()["sections"]["B"]
+        self.assertEqual(surec["exam"], "surec")  # v0.8: süreç dosyası finali izler
         self.assertEqual(first["slots"][2]["pick"]["e"]["id"], self.a["id"])
         self.assertEqual(second["slots"][0]["pick"]["e"]["id"], self.a["id"])
         self.assertIsNone(final["slots"][0]["pick"])
@@ -40,7 +41,8 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("B;1. Vize;Sınırda geçer", index)
         self.assertIn("B;2. Vize;İyi", index)
         for exam in ("vize1", "vize2"):
-            key = next(k for k in z.namelist() if k.startswith(exam+"/Birim_B/") and k.endswith("pafta.pdf"))
+            folder = {"vize1": "1. Vize", "vize2": "2. Vize"}[exam]  # v0.8 klasör yapısı
+            key = next(k for k in z.namelist() if k.startswith(f"Grup B/{folder}/") and k.endswith("pafta.pdf"))
             self.assertEqual(z.read(key), b"%PDF " + exam.encode())
         self.assertIn("Not bekleniyor", z.read("BENIOKU.txt").decode())
         self.assertTrue(z.read("EK3_Ders_dosyasi.pdf").startswith(b"%PDF"))
@@ -62,7 +64,7 @@ class EvidenceTests(unittest.TestCase):
         m.d.execute("update groups set unit='A+B' where code in ('A','B')")
         m.d.commit()
         sections = self.data()["sections"]["A+B"]
-        self.assertEqual([r["graded"] for r in sections], [0, 0, 0, 4, 4, 0])
+        self.assertEqual([r["graded"] for r in sections], [0, 0, 0, 0, 4, 4, 0, 0])  # v0.8: + süreç dosyası
 
     def test_choice_authorization_and_revert(self):
         m = self.m

@@ -1,4 +1,4 @@
-# MODULUS v0.7 · sunucu kurulumu (Bilgi İşlem için)
+# MODULUS v0.11 · sunucu kurulumu (Bilgi İşlem için)
 
 Sunucuda aşağıdaki hizmeti veya Docker kurulumunu kullanın. Masaüstüne özel `--pilot` seçeneğini sunucu komutuna eklemeyin. Yeni sunucu kurulumu yöneticiyi tek kullanımlık kodla oluşturur.
 
@@ -6,7 +6,7 @@ Bu kurulumdan sonra bütün hocalar tek bir adresten (örneğin `https://juri.mi
 
 ## Gereksinimler
 
-- Linux sunucu ya da sanal makine. 1 çekirdek ve 1 GB bellek yeterlidir. Disk için en az 50 GB önerilir, çünkü paftalar ve süreç dosyaları sunucuda saklanır.
+- Linux sunucu ya da sanal makine. 2 çekirdek ve 2 GB bellek yeterlidir; yüklemeler belleğe alınmadan diske yazılır. Öğrenciler dönemde 4 PDF teslim eder: 100 öğrenci × 4 × 30 MB ≈ 12 GB/dönem. Sekiz stüdyo ve birkaç yıl için **en az 500 GB** ayrı disk ya da NAS önerilir. PDF klasörü `--storage` veya `MODULUS_STORAGE` ile ayrı diske alınabilir; bu durumda klasörü `modulus.service` içindeki `ReadWritePaths` satırına ekleyin.
 - Python 3.10 veya üstü. Ek paket gerekmez; kütüphaneler `vendor/` klasöründedir.
 - Kurum alan adı altında bir alt alan adı ve SSL sertifikası.
 - Veriler tek bir SQLite dosyasında tutulur ve kurum sunucusunda, Türkiye'de kalır (KVKK).
@@ -39,7 +39,9 @@ sudo cat /var/lib/modulus/KURULUM_KODU.txt        # ilk sistem yöneticisi hesab
 
 **nginx:** `deploy/nginx-modulus.conf` dosyasını alan adı ve sertifika yollarına göre düzenleyip etkinleştirin. Uygulama yalnızca `127.0.0.1:8071` adresini dinler; dışarıya yalnızca HTTPS açılır.
 
-**Yedek:** `deploy/yedekle.sh` dosyasını günlük bir cron görevine ekleyin. Betik veritabanını ve yüklenen dosyaları yedekler; yedekler 60 gün saklanır. Sistem yöneticisi ekrandaki "Yedek indir" ile de anlık yedek alabilir.
+**Yedek:** `deploy/yedekle.sh` dosyasını günlük bir cron görevine ekleyin. Betik veritabanını, elle yüklenen dosyaları ve öğrenci PDF teslimlerini (artımlı) yedekler. **Veritabanı yedeği öğrenci projelerini içermez;** PDF'ler ayrı yedeklenir. Sistem yöneticisi ekrandan "Veritabanı yedeği" ve "Dosya yedeği" indirebilir.
+
+**Yükleme sınırı:** nginx `client_max_body_size` değeri yönetici ekranındaki PDF sınırından (varsayılan 100 MB) büyük olmalıdır; örnek yapılandırmada 110 MB'tır.
 
 **Sağlık kontrolü:** `https://<adres>/saglik` adresi `{"durum": "çalışıyor"}` döndürür.
 
@@ -49,9 +51,11 @@ sudo cat /var/lib/modulus/KURULUM_KODU.txt        # ilk sistem yöneticisi hesab
 
 ## Güvenlik notları
 
-- **Parolalar:** PBKDF2-SHA256 ile (600.000 tur) saklanır. Hatalı girişler sınırlanır: aynı IP adresinden 5 dakikada en çok 10 deneme yapılabilir.
+- **Parolalar:** PBKDF2-SHA256 ile (600.000 tur) saklanır. Hatalı girişler sınırlanır: aynı IP adresinden 5 dakikada en çok 10 deneme yapılabilir. Öğrenci girişinde sınır numara başına 15 dakikada 6 denemedir (okul ağındaki ortak IP'ler için IP sınırı 200).
+- **Proje dosyaları:** Diskte rastgele adlarla saklanır, doğrudan web adresi yoktur. Her açılışta öğrenci, grup, görev ve atama yetkisi sunucuda denetlenir; başka öğrencinin dosyası için adres değiştirmek 404 döndürür. Yüklenen dosyanın PDF olduğu sunucuda kontrol edilir.
 - **Oturum ve istek güvenliği:** Formlarda CSRF koruması vardır. Oturum çerezi HttpOnly ve SameSite ayarlıdır; `MODULUS_HTTPS=1` ile yalnızca HTTPS üzerinden gönderilir.
 - **İlk kurulum:** Yalnızca sunucu dosyasındaki tek kullanımlık kodla yapılabilir.
+- **Kamuya açık sergi (v0.9):** `/sergi` ve `/sergi/g/…` adresleri girişsiz açılır; yalnızca yönetici ya da genel koordinatörün yayımladığı dönemlerin önizleme görsellerini ve künyelerini verir (öğrenci numarası, not, jüri bilgisi ve orijinal PDF yok). Kurulumda yayında sergi yoktur. Sergi görselleri 1 gün önbelleğe alınabilir; diğer bütün sayfalar `no-store` ile gönderilir. Uygulama kendi içerik güvenliği başlıklarını gönderir; nginx tarafında ek bir ayar gerekmez. Sergiyi yalnızca kurum içine açmak isterseniz nginx'te `location /sergi` için IP kısıtı ekleyebilirsiniz.
 - **Kayıt:** Her görüş, karar, vize girişi ve ayar değişikliği işlem kaydına yazılır.
 - **Dışarıya veri yok:** Uygulama dış bir servise veri göndermez. Classroom'a yalnızca hocanın tarayıcısındaki bağlantıyla gidilir.
 

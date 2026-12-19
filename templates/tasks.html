@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Görevlerim{% endblock %}
+{% block body %}
+<h1>Görevlerim</h1>
+<p class="lead">Hesabınızdaki her stüdyo ve görev ayrı satırdadır. Bir görevi açtığınızda yalnızca o görevin ekranları ve yetkileri kullanılır; başka göreve geçmek için çıkış yapmanız gerekmez, bu sayfaya üst menüden dönersiniz.</p>
+<div class="tasklist">
+{% for t in tasks %}
+<form method="post" action="{{ url_for('open_task') }}" class="card task{{ ' done' if t.done }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ t.key }}">
+<div><h2>{{ t.title }}</h2>
+{% for label, val in t.lines %}<div class="taskline"><span>{{ label }}</span> <b>{{ val }}</b></div>{% endfor %}</div>
+<button class="{{ 'ghost' if t.done else 'clay' }}">{{ 'Yönet' if t.key == 'karne' else 'Aç' if t.done else 'Devam et' }}</button>
+</form>
+{% else %}<div class="card">Hesabınıza bağlı bir görev yok. Koordinatörünüz sizi bir stüdyoya atadığında burada görünür.</div>{% endfor %}
+</div>
+{% endblock %}

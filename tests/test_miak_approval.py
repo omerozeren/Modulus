@@ -51,7 +51,7 @@ class Approval(unittest.TestCase):
                            {"act": action, "revision": rev, "reason": reason}, follow_redirects=True)
 
     def test_review_return_and_resubmit(self):
-        self.assertIn("miak-editor", self.coord.get(self.studio).text)
+        self.assertIn("miak-editor", self.coord.get(self.studio + "?sekme=miak").text)
         self.assertIn("Taslak", self.send("miak_map").text)
         self.assertEqual(self.committee.get(self.review).status_code, 404)
         self.assertIn("Onay bekliyor", self.send().text)
@@ -62,7 +62,7 @@ class Approval(unittest.TestCase):
         self.assertIn("Karar gerekçesini", self.decide("return", reason="  ").text)
         self.assertEqual(self.last()["action"], "submit")
         self.decide("return", reason="Bağlam kanıtını inceleyin")
-        page = self.coord.get(self.studio).text
+        page = self.coord.get(self.studio + "?sekme=miak").text
         self.assertIn("Bağlam kanıtını inceleyin", page)
         self.assertIn("miak-editor", page)
         self.send(mapping=[["I.1", "I.2"]] * 7)
@@ -72,7 +72,7 @@ class Approval(unittest.TestCase):
         self.assertEqual([h["action"] for h in history], ["save", "submit", "return", "submit", "approve"])
         self.assertEqual(db.criteria(history[1])["miak"], STUDIOS["III"]["miak"])
         self.assertEqual(db.criteria(history[-1])["miak"], [["I.1", "I.2"]] * 7)
-        self.assertIn("Karar 12/7", self.admin.get(self.studio).text)
+        self.assertIn("Karar 12/7", self.admin.get(self.studio + "?sekme=miak").text)
         self.assertIn("Karar 12/7", self.admin.get("/kayitlar").text)
 
     def test_locked_before_scoring_and_after_reopening(self):
@@ -86,7 +86,7 @@ class Approval(unittest.TestCase):
                 self.m.post(self.admin, self.studio + "/islem", {"act": "reopen"})
                 self.assertIn("bekleyen bir başvuru yok", self.send("miak_withdraw").text)
             self.assertEqual(self.last()["action"], status)
-            self.assertNotIn("miak-editor", self.admin.get(self.studio).text)
+            self.assertNotIn("miak-editor", self.admin.get(self.studio + "?sekme=miak").text)
             for action in ("miak_map", "miak_submit", "criteria"):
                 self.assertIn("kilitli", self.send(action, who=self.admin).text)
             with self.assertRaises(sqlite3.IntegrityError):
@@ -218,5 +218,5 @@ class Approval(unittest.TestCase):
                                             actor=m.admin, demo=True)
         m.d.commit()
         self.assertIsNone(miak.current(m.d, next_id))
-        self.assertIn("Eskiz; alternatif", self.admin.get(f"/studyo/{next_id}").text)
+        self.assertIn("Eskiz; alternatif", self.admin.get(f"/studyo/{next_id}?sekme=miak").text)
         self.assertNotIn("Stüdyo III · Mock konut;X", self.admin.get("/miak.csv?donem=2028%20Güz").text)

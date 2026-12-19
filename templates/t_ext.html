@@ -1,21 +1,23 @@
 {% extends "base.html" %}{% block title %}Bağımsız görevlerim · Stüdyo {{ c.studio }}{% endblock %}
-{% from "_score.html" import tnav, chip, listbar, crit_label, pills, studenthead, stepbar with context %}
+{% from "_score.html" import tnav, chip, listbar, crit_label, pills, studenthead, stepbar, filebar with context %}
 {% block body %}
 {{ tnav(c, nav, 'ext') }}
 {% if crit.minimum %}<details class="minimum"><summary>Stüdyo {{ c.studio }} asgari yeterliliği</summary>{{ crit.minimum }}</details>{% endif %}
 {% if not item %}
 <h2>Bağımsız görevlerim</h2>
-<p class="small">Diğer gruplar için size atanan projeler. Yalnızca kendi görüşünüzü girersiniz; fiziksel jüri notunu ve diğer bağımsız değerlendiricinin notunu görmezsiniz.</p>
-{{ listbar('ext_page', c) }}
-<div class="tablebox"><table><thead><tr><th>No</th><th>Proje</th><th>Grup</th><th>Durum</th><th class="num">Görüşünüz</th><th></th></tr></thead><tbody>
-{% for r in shown %}<tr><td>{{ r.number }}</td><td>{{ r.label }}</td><td>{{ r.group_code }}</td><td>{{ chip(r.status) }}</td><td class="num">{{ r.score|r1 if r.locked_at else '–' }}</td>
+<p class="small">Diğer gruplar için size atanan projeler. Projeler kör değerlendirme için yalnızca dönemlik kodla (ör. K-047) gösterilir; öğrencinin adı, numarası, grubu ve yürütücüsü görünmez. Yalnızca kendi görüşünüzü girersiniz; fiziksel jüri notunu ve diğer bağımsız değerlendiricinin notunu görmezsiniz.</p>
+{{ listbar('ext_page', c, true) }}
+<div class="tablebox"><table><thead><tr><th>Proje kodu</th><th>Durum</th><th class="num">Görüşünüz</th><th></th></tr></thead><tbody>
+{% for r in shown %}<tr><td><b>{{ r.blind_code }}</b></td><td>{{ chip(r.status) }}</td><td class="num">{{ r.score|r1 if r.locked_at else '–' }}</td>
 <td><a class="btn ghost small" href="{{ url_for('ext_page', cid=c.id, r=r.rid) }}">Aç</a></td></tr>
-{% else %}<tr><td colspan="6">{% if rows %}Aramaya uyan proje yok.{% else %}Size atanmış bağımsız görev yok.{% endif %}</td></tr>{% endfor %}
+{% else %}<tr><td colspan="4">{% if rows %}Aramaya uyan proje yok.{% else %}Size atanmış bağımsız görev yok.{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% else %}
 <section class="review{{ ' locked' if item.locked_at }}" aria-label="Bağımsız görüş formu">
-{{ studenthead(item, pos, rows|length, remaining, false, 'Grup ' ~ item.group_code) }}
-<p class="row">{% if item.project_url %}<a class="btn ghost small" href="{{ item.project_url }}" target="_blank" rel="noopener noreferrer">Projeyi aç</a>{% elif c.submission_url %}<a class="btn ghost small" href="{{ c.submission_url }}" target="_blank" rel="noopener noreferrer">Classroom'da {{ item.number }} numarayı aç</a>{% endif %}</p>
+<div class="studenthead"><div><h2 style="margin:0">Proje {{ item.blind_code }}</h2><span class="small">Kör değerlendirme</span></div>
+<div class="small" style="text-align:right"><b>{{ pos }}/{{ rows|length }}</b> · kalan {{ remaining }}</div></div>
+{{ filebar(item.eid, 'final', true) }}
+<p class="small no-print">Dosyalar kimlik bilgisi içermeyen adla açılır. Paftada öğrencinin kimliğini görürseniz değerlendirmeyi kör değerlendirme kuralına göre sürdürün.</p>
 {% if reopened %}<div class="flash">Bu görüş düzeltme için yeniden açıldı ({{ reopened.opened_at }}). Gerekçe: {{ reopened.reason }}. Önceki not: {{ reopened.old_score|r1 }}. Yeni görüşünüzü işaretleyip kilitleyin.</div>{% endif %}
 {% if item.locked_at %}
 <div class="tablebox"><table class="scoregrid"><thead><tr><th>Ölçüt</th><th class="num">Görüşünüz</th></tr></thead><tbody>
@@ -26,7 +28,7 @@
 <div class="row">{% if nxt %}<a class="btn clay" href="{{ url_for('ext_page', cid=c.id, r=nxt.rid) }}">Sonraki öğrenci →</a>{% endif %}</div></div>
 {% else %}
 {% set locked = c.closed %}
-<form method="post" action="{{ url_for('score_submit', cid=c.id, rid=item.rid) }}" id="sf" data-score data-kind="ext" data-uid="{{ user.id }}" data-cid="{{ c.id }}" data-rid="{{ item.rid }}" data-draft-url="{{ url_for('draft_api', cid=c.id) }}" data-locked="{{ 1 if locked else 0 }}" data-student="{{ item.label }}" data-number="{{ item.number }}">
+<form method="post" action="{{ url_for('score_submit', cid=c.id, rid=item.rid) }}" id="sf" data-score data-kind="ext" data-uid="{{ user.id }}" data-cid="{{ c.id }}" data-rid="{{ item.rid }}" data-draft-url="{{ url_for('draft_api', cid=c.id) }}" data-locked="{{ 1 if locked else 0 }}" data-student="Proje {{ item.blind_code }}" data-number="">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="tablebox"><table class="scoregrid">
 <thead><tr><th>Ölçüt</th><th class="gcol{{ ' colbad' if 'k' in bad }}">Görüşünüz<br><span class="savestate small" data-state="" data-gid="0" data-ts="{{ own_ts }}">{{ 'Taslak (sizin)' if own_ts else 'Girilmedi' }}</span></th></tr></thead>

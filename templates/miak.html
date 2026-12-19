@@ -18,14 +18,14 @@
 {% if selected %}<div class="tablebox"><table><thead><tr><th>Dönem</th><th>Stüdyo</th><th>Eşleme</th><th>Son işlem</th><th></th></tr></thead><tbody>
 {% for c in selected|reverse %}<tr><td>{{ c.term }}</td><td>Stüdyo {{ c.studio }}</td><td>{{ badge(c.action) }}</td>
 <td>{{ c.actor_name or '–' }}{% if c.at %}<br><span class="small">{{ c.at }} UTC</span>{% endif %}</td>
-<td>{% if can_review_miak and c.action == 'submit' %}<a href="{{ url_for('miak_review',cid=c.id) }}">İncele</a>{% else %}<a href="{{ url_for('course',cid=c.id) }}#miak">Eşlemeyi aç</a>{% endif %}</td></tr>{% endfor %}
+<td>{% if can_review_miak and c.action == 'submit' %}<a href="{{ url_for('miak_review',cid=c.id) }}">İncele</a>{% else %}<a href="{{ url_for('course',cid=c.id,sekme='miak') }}#miak">Eşlemeyi aç</a>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% else %}<p>Henüz stüdyo yok.</p>{% endif %}</section>
 
 <section class="card"><h2>İyileştirme raporu</h2>
 {% if improvements %}<div class="tablebox"><table><thead><tr><th>Stüdyo ve dönem</th><th>Yeterlilik</th><th>2+ oranı</th><th>İyileştirme notu</th></tr></thead><tbody>
-{% for c,code,r,note in improvements %}<tr><td><a href="{{ url_for('course',cid=c.id) }}#miak">Stüdyo {{ c.studio }} · {{ c.term }}</a></td>
+{% for c,code,r,note in improvements %}<tr><td><a href="{{ url_for('course',cid=c.id,sekme='miak') }}#miak">Stüdyo {{ c.studio }} · {{ c.term }}</a></td>
 <td>{{ miak.label(code) }}</td><td>{{ '–' if r.pct is none else '%' ~ r.pct }}</td>
-<td>{% if note %}{{ note.note }}<br>{{ note.owner }} {{ note.due }} {{ note.proof }}<br><span class="small">{{ note.name }} · {{ note.at }} UTC</span>{% else %}<a href="{{ url_for('course',cid=c.id) }}#miak">Not ekle</a>{% endif %}</td></tr>{% endfor %}
+<td>{% if note %}{{ note.note }}<br>{{ note.owner }} {{ note.due }} {{ note.proof }}<br><span class="small">{{ note.name }} · {{ note.at }} UTC</span>{% else %}<a href="{{ url_for('course',cid=c.id,sekme='miak') }}#miak">Not ekle</a>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% else %}<p class="small">Onaylı dönemlerde hedefin altına düşen yeterlilikler ve yazılan iyileştirme notları burada gösterilir.</p>{% endif %}</section>
 
 {% for area, area_name, items in miak.AREAS %}

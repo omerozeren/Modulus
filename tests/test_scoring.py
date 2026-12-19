@@ -234,7 +234,7 @@ class GuestAndFinal(Base):
         # Liste: numara araması ve durum süzgeci
         num = m.enrollments("B")[1]["number"]
         lst = c.get(f"/studyo/{self.cid}/final?q={num}").text
-        self.assertEqual(lst.count("btn ghost small\" href=\"/studyo/"), 1)
+        self.assertEqual(lst.count(f"/studyo/{self.cid}/final?e="), 1)
         lst = c.get(f"/studyo/{self.cid}/final?durum=Tamamlandı").text
         self.assertIn(f"final?e={es[1]}\"", lst)
         self.assertNotIn(f"final?e={es[0]}\"", lst)
@@ -323,13 +323,14 @@ class OneFormAtATime(unittest.TestCase):
         if open_ext["locked_at"]:
             d.execute("update reviews set locked_at=null where id=?", (open_ext["rid"],))
             d.commit()
-        for url in (f"/studyo/{cid}/final?e={open_team['eid']}", f"/studyo/{cid}/bagimsiz?r={open_ext['rid']}"):
+        # ekip=1: bekleyen konuk kaydı olsa da doğrudan yürütücü formu (v0.10'da öntanımlı akış önce konuk formudur)
+        for url in (f"/studyo/{cid}/final?e={open_team['eid']}&ekip=1", f"/studyo/{cid}/bagimsiz?r={open_ext['rid']}"):
             html = c.get(url).text
             self.assertEqual(html.count("data-score "), 1)  # aynı anda tek öğrencinin formu
             self.assertEqual(len(set(re.findall(r'name="k0" value="0"', html))), 1)
         ext = jury.ext_rows(d, cid, uid)
         html = c.get(f"/studyo/{cid}/bagimsiz").text
-        self.assertIn(f"Bağımsız görevlerim · {sum(1 for x in ext if x['locked_at'])}/{len(ext)}", html)
+        self.assertIn(f"Bağımsız jüri · {sum(1 for x in ext if x['locked_at'])}/{len(ext)}", html)
 
 
 # ============================================================================ 6. taslak güvenliği

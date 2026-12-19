@@ -232,7 +232,7 @@ class Web(Base):
         self.m.client(self.kemal, mode="yurutucu")
         self.assertIsNotNone(self.count("select last_login from users where id=?", self.kemal))
         self.assertIsNone(self.count("select last_login from users where id=?", dup))
-        page = self.m.client(self.m.admin).get(f"/studyo/{cid}").text
+        page = self.m.client(self.m.admin).get(f"/studyo/{cid}?sekme=gruplar").text
         self.assertIn("dr.testuser.olcum.ornek", page)
         self.assertIn("giriş yok", page)
 
@@ -240,8 +240,9 @@ class Web(Base):
         self.m.d.execute("insert or replace into studio_coordinators values('IV', ?)", (self.kemal,))
         self.m.d.commit()
         page = self.m.client(self.kemal, mode="coord:IV").get("/yeni").text
-        self.assertIn("data-people=", page)
-        self.assertIn("testuser", page)
+        self.assertNotIn("data-people=", page)
+        self.assertIn("Karne Koordinatörü",page)
+        self.assertIn("data-people=",self.m.client(self.m.admin).get("/yeni").text)
 
 
 if __name__ == "__main__":

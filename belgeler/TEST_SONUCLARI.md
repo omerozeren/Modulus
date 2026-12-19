@@ -1,60 +1,53 @@
-# MODULUS v0.7 · Pilot test sonuçları
+# MODULUS v0.11 · Test sonuçları
 
-18 Aralık 2026 tarihinde Windows 10, Python 3.15.3 ve SQLite 3.53.4 ile **208 testin tamamı geçti**. Testler geçici veritabanlarında çalıştı.
+## Bölüm ölçeğinde dağıtım
 
-## Otomatik testler
+Windows üzerinde 302 otomatik test 122,080 saniyede geçti. Başarısız veya atlanan test yok. Bu sayıya Karne modülüne özel 17 test dahil. Chrome kontrolü ayrıca yapıldı.
 
-Geliştirme klasöründe `python -X utf8 -B -m unittest discover -s tests` komutu çalıştırıldı. Test kodu ve örnek kayıt üreticileri masaüstü paketine dahil edilmedi.
+440 kurgusal öğrenci sekiz stüdyoya yerleşti. Her stüdyoda 45 yeni gelen ve 10 tekrar alan öğrenci vardı. 40 farklı yürütücü 39 grupta görev aldı. Kapasite aşımı, açıkta kalan öğrenci ve geçmiş yürütücüyle yeniden eşleşme görülmedi.
 
-```text
-Ran 208 tests in 50.456s
+| Stüdyo | Grup | Öğrenci sayıları | Tekrar | En düşük | En yüksek | Çakışma |
+| --- | --- | --- | --- | --- | --- | --- |
+| STD I | 5 | 11 + 11 + 11 + 11 + 11 | 10 | 40,00 | 40,50 | 0 |
+| STD II | 5 | 11 + 11 + 11 + 11 + 11 | 10 | 69,82 | 70,00 | 0 |
+| STD III | 4 | 22 + 11 + 11 + 11 | 10 | 69,91 | 69,91 | 0 |
+| STD IV | 5 | 11 + 11 + 11 + 11 + 11 | 10 | 69,91 | 69,91 | 0 |
+| STD V | 5 | 11 + 11 + 11 + 11 + 11 | 10 | 69,64 | 70,09 | 0 |
+| STD VI | 5 | 11 + 11 + 11 + 11 + 11 | 10 | 69,82 | 70,00 | 0 |
+| STD VII | 5 | 11 + 11 + 11 + 11 + 11 | 10 | 69,73 | 70,18 | 0 |
+| STD VIII | 5 | 11 + 11 + 11 + 11 + 11 | 10 | 69,82 | 70,00 | 0 |
 
-OK
-```
+En düşük ve en yüksek değerler, grupların önceki puan ortalamalarıdır. Çakışma, daha önceki bir yürütücüyle tekrar eşleşen öğrenci sayısıdır. STD I’de 45 yeni kaydın geçmişi yoktu. Her grubun ortalaması yalnız puanı bulunan iki tekrar öğrencisinden hesaplandı.
 
-| Kapsam | Test sayısı |
-|---|---:|
-| Pilot kurulumu, giriş, yeniden başlatma ve tarayıcı taslaklarının ayrılması | 5 |
-| Hesap açma, benzer adları ayırt etme ve birleştirme | 19 |
-| Not kuralları ve ilk kurulumdan başlayan kullanım akışı | 13 |
-| MiAK, konuk jüri, koordinatörlük ve giriş türleri | 34 |
-| Akademik onay, komisyon yetkileri, eş zamanlı kararlar, dönem kilidi ve iyileştirme raporu | 9 |
-| Stüdyo işlemleri, yetkiler, CSV ve test verileri | 42 |
-| Vize, devam, konuk jüri, final, taslak ve puan gizliliği | 17 |
-| Excel ve CSV aktarımı, hücre doğrulama ve kayıt | 20 |
-| Hesaplama, dağıtım, hakem akışı ve önceki şemadan geçiş | 32 |
-| Sınav bazlı MiAK kanıtları, EK 3, karne, müfredat ve yükseltme | 11 |
-| Aynı dönemde tek proje, grup aktarımı, geçmiş dönem ve veritabanı denetimi | 6 |
-| **Toplam** | **208** |
+## STD III için harf dağılımı
 
-## v0.7 kontrolleri
+| Grup | Kişi | Ort. | AA | BA | BB | CB | CC | FF | Tekrar |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 22 | 69,91 | 3 | 4 | 4 | 4 | 3 | 4 | 4 |
+| B | 11 | 69,91 | 2 | 1 | 2 | 2 | 2 | 2 | 2 |
+| C | 11 | 69,91 | 2 | 2 | 1 | 2 | 2 | 2 | 2 |
+| D | 11 | 69,91 | 2 | 2 | 2 | 1 | 2 | 2 | 2 |
 
-- Aynı öğrenci için aynı dönem içinde ikinci kayıt engellendi. Farklı dönemde kayıt, eski çakışmaların korunması ve yönetime gösterilmesi doğrulandı.
+A grubunun iki yürütücüsü ve 24 kişilik kapasitesi vardı. Diğer üç grubun her biri en çok 12 kişilikti. Tekrar sütunu aynı öğrencileri ayrıca sayar. Sekiz stüdyonun her birinde grup büyüklüğü, tekrar ve harf dağılımı denetimleri geçti.
 
-- İki vize ve finalin birbirine karışmadığı, ortak yürütülen şubelerin ayrı örnek seçtiği ve önceki dosyaların final olarak korunduğu sınandı.
-- Not değişikliği, sınava katılmama, hiç geçen olmaması, öğretim elemanının seçim yapması ve otomatik seçime dönüş denendi.
-- Dosya erişimi, kapalı dönem, diskten eksilen dosya, aynı adlı iki belge ve ZIP dizini kontrol edildi.
-- Eşleme onayı, kişisel karne, tekil öğrenci ve proje sayısı, ziyaret ekranı ve hatalı Excel dosyasının kısmen kaydedilmemesi sınandı.
-- Deneme verisiyle oluşturulmuş EK 3 PDF’sinde Türkçe metin ve yükleme ekranında 1280 ve 410 piksel genişlikte yerleşim incelendi.
+Dağıtım adımı bu örnekte 0,123 saniye sürdü. Aktarım ve kesinleştirme süreye dahil edilmedi. Eşdeğer seçenekleri aynı sırayla sınamak için örnekte sabit başlangıç değerleri kullanıldı. Puan ortalamaları yerel değişimlerle iyileştirilir. Her veri kümesinde mutlak en iyi ortalama farkı garanti edilmez.
 
-## Akademik onay kontrolleri
+## Kapasite ve yürütücü geçmişi
 
-- Onaya gönderme, düzeltme isteme, geri çekme, yeniden gönderme ve gerekçeli onay denendi. Kararlar ve ilgili eşlemeler geçmişte ve arşivde doğrulandı.
-- Komisyon girişinde öğrenci bilgilerine, puanlara ve stüdyo dosyalarına erişilemedi. Başvuru sahibi başka bir rolde de kendi başvurusuna karar veremedi.
-- İki yetkilinin aynı anda ilettiği farklı kararlardan yalnızca biri kaydedildi. Dönemi kapatıp açmak veya uygulamayı yeniden başlatmak onay kilidini kaldırmadı.
-- Eski şema ile oluşturulan kapalı bir dönem, verileri korunarak taslağa geçti. Onaylı raporlar, dönem filtresi, iyileştirme kayıtları ve hakem kararını bekleyen projelerin oran dışında kalması sınandı.
-- v0.6 kontrolünde Windows'ta Chrome ile iki pencere boyutunda (1360 × 960 ve 430 × 900) ölçüt seçimi, eksik başvurunun engellenmesi, gönderme ve komisyon kararı otomatik olarak denendi.
+**Kısıtlı kadro.** İkinci 440 kişilik denemede her stüdyoda aynı beş yürütücü yıllar boyunca görev aldı. STD V’te 10, STD VI, VII ve VIII’de 55’er öğrenci tüm seçeneklerle daha önce çalışmıştı. Zorunlu tekrar sayısı 175 oldu. Açıkta kalan olmadı.
 
-## Pilot kontrolleri
+**Grup sayıları.** 13 kişi 7 + 6, 25 kişi 9 + 8 + 8, 38 kişi 10 + 10 + 9 + 9 dağıldı. 80 kişi için yedi grup önerildi. Sekiz grup seçildiğinde her biri 10 öğrenci aldı. Üç, iki ve bir yürütücülü gruplarda 66 öğrenci 33 + 22 + 11 yerleşti.
 
-- Yeni kurulumda tek etkin hesap `admin`. Kullanıcı dışındaki tüm tablolar boş. SQLite bütünlük ve yabancı anahtar kontrolleri geçti.
-- Başlangıç parolasıyla açılışta `--lan` seçilse bile uygulama `127.0.0.1` adresini dinledi. Hatalı ve parolasız giriş denemeleri reddedildi.
-- İlk girişte parola değiştirilmeden stüdyo yönetimine ve yedeğe erişilemedi. Parola değişiminden sonra yönetici sayfaları ve boş raporlar açıldı.
-- Geçici klasörde bir stüdyo, bir yürütücü ve bir öğrenci eklendi. Yeniden başlatmada kayıtlar ve yeni parola korundu. Başlangıç parolası artık kabul edilmedi.
-- Mevcut sunucu kurulum kodu korundu. Farklı kurulumlar için tarayıcı taslak anahtarları ayrıldı.
-- v0.6 kontrolünde yerel Waitress sunucusunda HTTP üzerinden sağlık kontrolü, giriş, ilk parola değişimi, boş yönetim ekranları ve oturum kapatma doğrulandı.
-- Yeterlilik CSV'sinin 56 ölçütü ve 280 düzey açıklaması uygulamanın sekiz şablonuyla karşılaştırıldı.
+**Sınırlamalar.** 12 kişilik tek gruba 13 öğrenci verilince biri açıkta kaldı. Kapasiteyi aşan sabitler reddedildi. Ortak ve önceki yürütücüler, birden fazla başarısızlık, sabitleme, takas ve yeniden dağıtım sınandı. 60 öğrencinin 12’si tekrar alırken altı gruba ikişer tekrar öğrencisi yerleşti.
 
-## Sınırlar
+## Kayıtlar, yetkiler ve kullanım
 
-Bu çalıştırma Windows üzerinde yapıldı. macOS, Linux, Docker, nginx, farklı Python sürümleri, gerçek ağda birden fazla cihazla eş zamanlı kullanım ve tarayıcıda elle puanlama bu turda denenmedi.
+**Veri güvenliği.** Zorlanan hata sonrası yarım kayıt kalmadı. Yeniden kesinleştirme kayıt çoğaltmadı. Yeni öğrenci ekleme, taşıma, pasifleştirme, yeniden açma ve grup düzeltme sınandı. Dört teslim alanı ve yüklenen dosya bağlantısı korundu. Notu olan öğrencinin çelişkili taşıması engellendi. 440 öğrenci için 1.320 bağımsız jüri yeri atamasız kaldı.
+
+**Geçiş.** v0.10 deneme veritabanı yeni sürümle iki kez açıldı. Önceki tablolardaki tüm eski değerler, 170 öğrenci ve 250 dönem kaydı korundu. Bütünlük ve yabancı anahtar kontrolleri geçti. Yeniden test için MODULUS_v0.10.zip dosyasını app.py yanına koyun ve python -m unittest discover -s tests komutunu çalıştırın.
+
+**Erişim ve aktarım.** Yeni görev sınırlarına uyarlanan testlerle yetkisiz erişim ve görev iptali kontrol edildi. Jüri, değerlendirme, MİAK, teslim, gelişim, sergi ve bülten testleri geçti. Üç XLSX şablonunda 00231001 korundu. Duyuru Excel’inde yalnızca stüdyo, grup, numara, ad ve yürütücüler vardı.
+
+**Tarayıcı.** Chrome’da 1366 × 800 boyutunda personel girişinden sonra 22 öğrenci Excel biçiminde yapıştırıldı. Önizleme, kayıt, dönem, iki yürütücü, 11 + 11 dağıtım ve kesin liste doğrulandı. JavaScript çalışma hatası görülmedi.
+
+**Kapsam.** Geçici veritabanları kullanıldı. Canlı OBS, kurum sunucusu, gerçek kayıtlar, macOS ve masaüstü Excel uygulaması sınanmadı. Örnek Excel ve PDF raporları Ornekler klasöründedir.

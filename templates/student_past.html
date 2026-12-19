@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}Geçmiş stüdyolarım{% endblock %}
+{% block body %}
+<div class="stu">
+<h1 class="stu-name">{{ st.name or 'Öğrenci' }} <span class="small">— {{ st.number }}</span></h1>
+{% if item %}{% set e = item.e %}
+<p class="small"><a href="{{ url_for('student_past') }}">← Geçmiş stüdyolarım</a></p>
+<section class="card">
+<div class="small">{{ e.term }}</div>
+<h2 style="margin:2px 0 4px">Mimari Tasarım Stüdyosu {{ e.studio }}</h2>
+<p class="small">Grup {{ e.group_code }}{% if item.teachers %} · Yürütücü {{ item.teachers|join(', ') }}{% endif %}{% if e.closed %} · dönem kapandı, dosyalar yalnızca görüntülenebilir{% endif %}</p>
+<div class="stu-list">
+{% for kind, label in TESLIM_KINDS.items() %}{% set sub = item.subs.get(kind) %}
+<div class="stu-row{{ ' done' if sub }}"><div class="stu-main"><b>{{ label }}</b>
+{% if sub %}<span class="stu-state ok">Teslim edildi · {{ show_dt(sub.uploaded_at) }} · {{ hsize(sub.size) }}</span>{% else %}<span class="stu-state off">Teslim yok</span>{% endif %}</div>
+<div class="stu-act">{% if sub %}<a class="btn ghost small" href="{{ teslim_url(e.id, kind) }}" target="_blank" rel="noopener">Görüntüle</a><a class="btn ghost small" href="{{ teslim_url(e.id, kind, true) }}">İndir</a>{% endif %}</div></div>
+{% endfor %}
+</div></section>
+{% else %}
+<h2>Geçmiş stüdyolarım</h2>
+{% if items %}
+<div class="tablebox"><table><thead><tr><th>Dönem</th><th>Stüdyo</th><th>Yürütücü</th><th>Dosyalar</th></tr></thead><tbody>
+{% for it in items %}<tr><td>{{ it.e.term }}</td><td>Stüdyo {{ it.e.studio }}</td><td>{{ it.teachers|join(', ') or '–' }}</td>
+<td><a class="btn ghost small" href="{{ url_for('student_past_detail', eid=it.e.id) }}">Görüntüle</a> <span class="small">{{ it.subs|length }}/4</span></td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">Kapanan dönemlerin dosyaları korunur. Görüntüleyebilir ve indirebilirsiniz; değiştiremez ya da silemezsiniz.</p>
+{% else %}<div class="card">Henüz kapanmış bir stüdyo döneminiz yok.</div>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

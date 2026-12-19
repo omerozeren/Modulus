@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% block title %}Önceki dönemden kopyala{% endblock %}
+{% block body %}
+<h1>Önceki dönemden kopyala</h1>
+<p class="lead">Yetkili olduğunuz stüdyonun bir dönemini kaynak seçin ve yeni dönemi yazın. İşaretli başlıklar kopyalanır; işareti kaldırdığınız başlıklar stüdyo şablonundan ya da boş gelir. Yeni dönemde yapılan değişiklikler eski dönemi etkilemez. <a href="{{ url_for('new_course') }}">Sıfırdan oluştur</a></p>
+{% if not sources %}<div class="card">Kopyalanabilecek bir dönem yok. <a href="{{ url_for('new_course') }}">Sıfırdan oluşturun.</a></div>{% else %}
+<form method="post" class="card"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="grid">
+<div class="field"><label for="source">Kaynak dönem</label><select id="source" name="source" required>{% for x in sources %}<option value="{{ x.id }}" {{ 'selected' if form.get('source') == x.id|string }}>{{ x.term }} · Stüdyo {{ x.studio }}{% if x.closed %} (kapalı){% endif %}</option>{% endfor %}</select></div>
+<div class="field"><label for="term">Hedef dönem</label><input id="term" name="term" type="text" required placeholder="2027–2028 Güz" value="{{ form.get('term', '') }}"></div>
+</div>
+<fieldset class="field"><legend><b>Kopyalanacaklar</b></legend>
+{% for k, label in PARTS.items() if is_sys or k not in ('gruplar','hocalar','birimler') %}<label style="display:block"><input type="checkbox" name="p_{{ k }}" value="1" {{ 'checked' if k in chosen }}> {{ label }}{% if k == 'konu' %} <span class="help">isteğe bağlı</span>{% endif %}</label>{% endfor %}
+</fieldset>
+{% if is_sys %}<div class="field" id="new-groups">
+<label for="group-codes">Grup yapısını kopyalamıyorsanız yeni grup kodlarını girin</label>
+<input type="text" id="group-codes" name="new_groups" placeholder="A, B, C" value="{{ form.get('new_groups', '') }}">
+<p class="small">Yeni gruplara yürütücüleri ve ortak jüri birimlerini kurulumdan sonra atayabilirsiniz.</p>
+</div>
+<script>
+const groups = document.querySelector('[name=p_gruplar]');
+function syncGroups() {
+  document.querySelector('#new-groups').hidden = groups.checked;
+  document.querySelector('#group-codes').required = !groups.checked;
+  for (const item of document.querySelectorAll('[name=p_hocalar], [name=p_birimler]')) {
+    item.disabled = !groups.checked;
+  }
+}
+groups.addEventListener('change', syncGroups);
+syncGroups();
+</script>{% else %}<p class="small">Önceki gruplar ve yürütücüler Karne Koordinatörü tarafından dönem planına alınabilir.</p>{% endif %}
+<p class="small"><b>Hiçbir zaman kopyalanmaz:</b> öğrenci kayıtları, notlar, devam, teslimler, taslak puanlar, proje kodları, teslim tarihleri, konuklar, bağımsız jüri ve hakem atamaları, onaylar, kararlar, MiAK örnekleri, yayın seçimleri ve kapanış durumu. Kişi hesapları değişmez; pasif hesaplar yeniden açılmaz.</p>
+<button class="clay">Kopyala ve yeni dönemi kur</button>
+</form>{% endif %}
+{% endblock %}

@@ -139,10 +139,10 @@ class Web(unittest.TestCase):
         self.assertEqual(c.post("/tablo/cozumle", data={"kind": "students", "text": "1"}).status_code, 400)  # CSRF
         self.assertIn(self.m.app.test_client().post("/tablo/cozumle", data={"csrf": t}).status_code, (302, 400))
 
-    def test_vize_page_shows_table_not_textarea(self):
-        html = self.teacher().get(f"/studyo/{self.m.cid}/vize").text
-        self.assertIn('class="sheet"', html)
-        self.assertIn('data-kind="students"', html)
+    def test_group_page_has_no_roster_editor(self):
+        html = self.teacher().get(f"/studyo/{self.m.cid}/grubum").text  # v0.10: liste Grubum sekmesinde
+        self.assertNotIn('class="sheet"', html)
+        self.assertNotIn('data-kind="students"', html)
         self.assertNotIn('name="roster"', html)
         self.assertIn("sheet.js", html)
 
@@ -175,20 +175,16 @@ class Web(unittest.TestCase):
         existing = service.group_roster_rows(m.d, m.course(), self.gb)
         payload = existing + rows
         # 4) "Kontrol et": hiçbir şey kaydedilmez
-        r = self.roster_post(c, payload, dry=True)
-        res = r.get_json()["results"]
+        self.assertEqual(self.roster_post(c, payload, dry=True).status_code, 403)
+        res = service.apply_group_roster(m.d, m.course(), self.gb, payload, m.admin, True)
         self.assertEqual(len(res), len(payload))
         self.assertEqual(len(m.enrollments("B")), len(before))
         bad = [i for i, x in enumerate(res) if x["status"] == "hata"]
         self.assertEqual(len(bad), 3)  # bozuk numara + mükerrer iki satır
         # 5) mükerrer satır silinip kaydedilir; bozuk numara bilerek bırakılır
         payload.pop()
-        r = self.roster_post(c, payload)
-        self.assertEqual(r.status_code, 422)  # bir satır kaydedilemedi
-        html = r.text
-        self.assertIn("79 öğrenci eklendi", html)
-        self.assertIn("1 satır kaydedilemedi", html)
-        self.assertIn("09 00010", html)  # hatalı satır girildiği hâliyle tabloda duruyor
+        res = service.apply_group_roster(m.d, m.course(), self.gb, payload, m.admin)
+        self.assertEqual(sum(x["status"] == "hata" for x in res), 1)
         after = m.enrollments("B")
         self.assertEqual(len(after), len(before) + 79)
         names = dict(m.d.execute("select number, name from students"))
@@ -202,12 +198,10 @@ class Web(unittest.TestCase):
         new_ids = [e["id"] for e in after if e["id"] not in before]
         self.assertTrue(all(len([k for k in m.reviews(e) if k.startswith("Dış")]) == 2 for e in new_ids[:5]))
         # 6) düzeltilen satır yeniden gönderilir
-        r = self.roster_post(c, service.group_roster_rows(m.d, m.course(), self.gb) +
-                             [{"number": "0900010", "name": "Öğrenci10 Soyad10"}])
-        self.assertEqual(r.status_code, 302)
+        service.apply_group_roster(m.d,m.course(),self.gb,[{"number":"0900010","name":"Öğrenci10 Soyad10"}],m.admin)
         self.assertEqual(len(m.enrollments("B")), len(before) + 80)
         # 7) aynı liste ikinci kez yapıştırılırsa çift kayıt olmaz
-        r = self.roster_post(c, rows[:30])
+        service.apply_group_roster(m.d,m.course(),self.gb,rows[:30],m.admin)
         self.assertEqual(len(m.enrollments("B")), len(before) + 80)
 
     def test_existing_records_are_protected(self):
@@ -223,27 +217,25 @@ class Web(unittest.TestCase):
                 {"id": ex[2]["id"], "number": "999", "name": ex[2]["name"]},  # numara değiştirilemez
                 {"number": other["number"], "name": "X"},  # başka grupta kayıtlı
                 {"id": m.enrollments("C")[1]["id"], "number": "1", "name": "y"}]  # başkasının kaydı
-        res = self.roster_post(c, rows, dry=True).get_json()["results"]
+        res = service.apply_group_roster(m.d,m.course(),self.gb,rows,m.admin,True)
         self.assertEqual([x["status"] for x in res], ["hata", "tamam", "hata", "hata", "hata"])
-        r = self.roster_post(c, rows)
-        self.assertEqual(r.status_code, 422)
+        self.assertEqual(self.roster_post(c, rows).status_code,403)
+        service.apply_group_roster(m.d,m.course(),self.gb,rows,m.admin)
         self.assertEqual(m.d.execute("select name from students where number=?", (ex[1]["number"],)).fetchone()[0],
                          "Tamamlanan Ad")
         self.assertTrue(m.d.execute("select 1 from enrollments where id=?", (first["id"],)).fetchone())
         self.assertEqual(m.d.execute("select group_id from enrollments where id=?", (other["id"],)).fetchone()[0],
                          other["group_id"])
-        # notsuz kayıt silinebilir
-        r = self.roster_post(c, [{"id": ex[3]["id"], "number": ex[3]["number"], "remove": 1}])
-        self.assertEqual(r.status_code, 302)
+        service.apply_group_roster(m.d,m.course(),self.gb,
+                                   [{"id": ex[3]["id"], "number": ex[3]["number"], "remove": 1}],m.admin)
         self.assertFalse(m.d.execute("select 1 from enrollments where id=?", (ex[3]["id"],)).fetchone())
 
     def test_roster_permission(self):
         m = self.m
         other = m.client(m.uid("Deniz Ekin"), mode="yurutucu")  # Grup C
         r = self.roster_post(other, [{"number": "5555", "name": "Z"}])
-        self.assertEqual(r.status_code, 302)
-        self.assertEqual(m.d.execute("select g.code from enrollments e join groups g on g.id=e.group_id join students s "
-                                     "on s.id=e.student_id where s.number='5555'").fetchone()[0], "C")  # kendi grubu
+        self.assertEqual(r.status_code,403)
+        self.assertFalse(m.d.execute("select 1 from students where number='5555'").fetchone())
         hakem = m.client(m.mod)
         self.assertIn(self.roster_post_raw(hakem).status_code, (302, 403))
         self.assertFalse(m.d.execute("select 1 from students where number='6666'").fetchone())
@@ -295,7 +287,7 @@ class Web(unittest.TestCase):
         self.assertIn("Yeni hesaplar", r.text)
         pw = re.findall(r"<td><code>([^<]+)</code></td>", r.text.split("Yeni hesaplar", 1)[1].split("</table>", 1)[0])
         self.assertEqual(len(pw), 2)  # kullanıcı adı + parola
-        self.assertNotIn(pw[1], admin.get(f"/studyo/{m.cid}").text)  # yeniden gösterilmez
+        self.assertNotIn(pw[1], admin.get(f"/studyo/{m.cid}?sekme=gruplar").text)  # yeniden gösterilmez
         r = m.post(admin, "/hesaplar", {"act": "create", "kind": "yurutucu", "rows": json.dumps(
             [{"name": "A Bir", "email": "abir@mock.edu.tr"}, {"name": "B İki", "email": "biki@mock.edu.tr"}])},
             page="/hesaplar")
@@ -314,7 +306,7 @@ class Web(unittest.TestCase):
                                                      (m.cid,))}, {"A+B"})
         r = m.post(admin, url, {"act": "units", f"unit_{ids['C']}": "2"}, page=page, follow_redirects=True)
         self.assertIn("en az iki grup", r.text)
-        self.assertIn('name="unit_', m.client(m.admin).get(page).text)
+        self.assertIn('name="unit_', m.client(m.admin).get(page + "?sekme=gruplar").text)
 
     def test_bulk_accounts(self):
         m = self.m

@@ -1,0 +1,20 @@
+{# Sergi/bülten tek tık seçimi + önizleme durumu + kapak sayfası. Bağlam: eid, s (showcase_states satırı ya da None) #}
+{% macro showcase_cell(eid, s, compact=false) %}
+{% set picked = s and (s.exhibit or s.bulletin) %}
+{% if not s or not s.f_sha %}{% set pstate = 'yok' %}{% elif s.p_sha == s.f_sha %}{% set pstate = s.p_status %}{% else %}{% set pstate = 'gerekli' %}{% endif %}
+<div class="sc" data-eid="{{ eid }}">
+<div class="row sc-buttons">{% for k, v in SHOWCASE_KINDS.items() %}{% set active = s and s[v[0]] %}
+<form method="post" action="{{ url_for('showcase_toggle', eid=eid, kind=k) }}" class="sc-form"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+<button class="small sc-btn {{ 'on' if active else 'ghost' }}" data-off="{{ v[1] }}" data-on="{{ v[2] }}" aria-pressed="{{ 'true' if active else 'false' }}">{{ v[2] if active else v[1] }}</button></form>{% endfor %}</div>
+<div class="sc-preview small" data-state="{{ pstate if picked else 'secilmedi' }}" data-status-url="{{ url_for('preview_status', eid=eid) }}" {% if not picked %}hidden{% endif %}>
+{% if pstate == 'yok' %}Final PDF yüklenmemiş; görsel oluşturulamaz.
+{% elif pstate == 'hazir' %}<span class="sc-ok">Önizleme hazır · {{ s.pages }} sayfa</span>{% if s.p_warning %}<br><span class="sc-warn">{{ s.p_warning }}</span>{% endif %}
+<form method="post" action="{{ url_for('showcase_cover', eid=eid) }}" class="row sc-cover"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+<img src="{{ url_for('preview_image', eid=eid, page=s.cover if s.cover <= s.pages else 1, size='k') }}" alt="Kapak önizlemesi" loading="lazy" class="sc-thumb">
+<label class="small">Kapak <select name="page" class="sc-page">{% for p in range(1, s.pages + 1) %}<option value="{{ p }}" {{ 'selected' if p == s.cover }}>{{ p }}. sayfa</option>{% endfor %}</select></label><noscript><button class="small ghost">Kaydet</button></noscript></form>
+{% if not compact and s.pages > 1 %}<details class="sc-pages"><summary>Sayfalar</summary><div class="sc-strip">{% for p in range(1, s.pages + 1) %}<a href="{{ url_for('preview_image', eid=eid, page=p, size='b') }}" target="_blank" rel="noopener"><img src="{{ url_for('preview_image', eid=eid, page=p, size='k') }}" alt="{{ p }}. sayfa" loading="lazy"></a>{% endfor %}</div></details>{% endif %}
+{% elif pstate == 'hata' %}<span class="sc-warn">Önizleme oluşturulamadı: {{ s.p_error }}</span> <button type="button" class="small ghost sc-retry">Yeniden dene</button>
+{% else %}<span class="sc-wait">Önizleme bu sayfa açıkken otomatik oluşturulur…</span>{% endif %}
+</div>
+</div>
+{% endmacro %}

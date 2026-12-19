@@ -2,28 +2,33 @@
 {% block body %}
 <div class="login card">
 <h1>Jüri sistemine giriş</h1>
-<p class="lead">MODULUS v0.7 · Mimarlık stüdyoları için jüri değerlendirmesi</p>
+<p class="lead">MODULUS v0.11 · Mimarlık stüdyoları için jüri değerlendirmesi ve proje teslimi</p>
 <form method="post">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<div class="field"><label for="mode">Giriş türü</label>
-<select id="mode" name="mode" required><option value="" disabled {{ 'selected' if not chosen }}>Seçin</option>{% for v, l in login_types %}<option value="{{ v }}" {{ 'selected' if chosen == v }}>{{ l }}</option>{% endfor %}</select></div>
+<fieldset class="field logintype"><legend>Giriş</legend>
+<label><input type="radio" name="mode" value="personel" {{ 'checked' if chosen != 'ogrenci' }}> Akademik personel</label>
+{% if has_student %}<label><input type="radio" name="mode" value="ogrenci" {{ 'checked' if chosen == 'ogrenci' }}> Öğrenci</label>{% endif %}
+</fieldset>
 {% if demo %}
-<div class="field"><label for="uid">Kim olarak gireceksiniz?</label>
+<div class="field" data-staff><label for="uid">Kim olarak gireceksiniz?</label>
 <select id="uid" name="uid">{% for u in users %}<option value="{{ u.id }}">{{ u.name }}{% if u.role == 'admin' %} (sistem yöneticisi){% elif genel == u.id %} (genel koordinatör){% elif coord_of.get(u.id) %} (koordinatör: Stüdyo {{ coord_of[u.id]|join(', ') }}){% endif %}</option>{% endfor %}</select></div>
+<div class="field" data-student hidden><label for="username">Öğrenci numarası</label><input id="username" name="username" type="text" inputmode="numeric" autocomplete="username" autocapitalize="none"></div>
 {% else %}
-<div class="field"><label for="username">Kullanıcı adı</label><input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" required></div>
-<div class="field"><label for="password">Parola</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+<div class="field"><label for="username" data-l-staff="Kullanıcı adı" data-l-student="Öğrenci numarası">Kullanıcı adı</label><input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" required></div>
+<div class="field"><label for="password" data-l-staff="Parola" data-l-student="Şifre">Parola</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+<p class="small" data-student hidden>İlk girişte şifreniz, yürütücünüzün ilettiği geçici şifre{% if student_mode == 'ad' %} ya da adınız ve soyadınızdır (ör. Ahmet Yılmaz){% endif %}. Girişten sonra kendi şifrenizi belirlersiniz.</p>
 {% endif %}
 <button class="clay" style="width:100%">Giriş yap</button>
 </form>
-{% if login_types|length > 1 %}
-<p class="small" style="margin:12px 0 0">Koordinatör kendi stüdyosunu yönetmek için koordinatör girişini, jüri görevleri için yürütücü girişini, hakemlik için hakem girişini seçer. Giriş yaptıktan sonra üst menüden giriş türünü değiştirebilirsiniz.</p>
+<p class="small" style="margin:12px 0 0">Akademik personel tek kullanıcı adı ve parolayla girer; rol seçilmez. Birden çok göreviniz varsa (koordinatörlük, grup yürütücülüğü, bağımsız jüri, hakemlik, MİAK komisyonu) girişten sonra Görevlerim sayfası açılır.</p>
 <script>
-// Son seçilen giriş türü hatırlanır.
-const modeKey='modulus_mode_'+document.body.dataset.instance;
-const m=document.getElementById('mode');if(!m.value){const v=localStorage.getItem(modeKey);if(v&&[...m.options].some(o=>o.value===v))m.value=v;}
-m.form.addEventListener('submit',()=>localStorage.setItem(modeKey,m.value));
+// Öğrenci girişinde alan adları değişir: öğrenci numarası ve şifre.
+const radios=[...document.querySelectorAll('input[name=mode]')];
+function sync(){const stu=(radios.find(r=>r.checked)||{}).value==='ogrenci';
+document.querySelectorAll('[data-l-staff]').forEach(l=>l.textContent=stu?l.dataset.lStudent:l.dataset.lStaff);
+document.querySelectorAll('[data-student]').forEach(x=>x.hidden=!stu);document.querySelectorAll('[data-staff]').forEach(x=>x.hidden=stu);
+const u=document.getElementById('username');if(u){u.inputMode=stu?'numeric':'text';}}
+radios.forEach(r=>r.addEventListener('change',sync));sync();
 </script>
-{% endif %}
 </div>
 {% endblock %}

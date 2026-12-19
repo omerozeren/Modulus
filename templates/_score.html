@@ -3,21 +3,22 @@
 <div class="small">{{ c.term }}{% if nav.grp %} · Grup {{ nav.grp.code }}{% endif %}</div>
 <h1>Stüdyo {{ c.studio }}</h1>
 <nav class="tabs no-print" aria-label="Çalışma alanları">
-{% if nav.grp %}<a href="{{ url_for('vize_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'vize' }}>Vize</a>
-<a href="{{ url_for('guest_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'konuk' }}>Konuk jüri{% if nav.n_guests %} · {{ nav.guest_waiting }} bekliyor{% endif %}</a>
-<a href="{{ url_for('final_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'final' }}>Final · {{ nav.team_done }}/{{ nav.team_total }}</a>{% endif %}
-{% if nav.ext_total or not nav.grp %}<a href="{{ url_for('ext_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'ext' }}>Bağımsız görevlerim · {{ nav.ext_done }}/{{ nav.ext_total }}</a>{% endif %}
-{% if nav.grp %}<a href="{{ url_for('results_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'sonuc' }}>Grubumun sonuçları</a>
-<a href="{{ url_for('files_page', cid=c.id) }}">Dosyalar ve MiAK</a>{% endif %}
+{# v0.10: yürütücünün dört sekmesi. Bağımsız jüri ayrı bir görevdir; Görevlerim'den açılır ve grup sekmeleriyle karışmaz. #}
+{% if on == 'ext' or not nav.grp %}<a href="{{ url_for('ext_page', cid=c.id) }}" class="on" aria-current="page">Bağımsız jüri · {{ nav.ext_done }}/{{ nav.ext_total }}</a>
+<a href="{{ url_for('my_tasks') }}">Görevlerim</a>
+{% else %}<a href="{{ url_for('group_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'grup' }}>Grubum</a>
+<a href="{{ url_for('vize_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'vize' }}>Vize</a>
+<a href="{{ url_for('final_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on in ('final', 'konuk') }}>Final · {{ nav.team_done }}/{{ nav.team_total }}</a>
+<a href="{{ url_for('results_page', cid=c.id) }}" {{ 'class=on aria-current=page' if on == 'sonuc' }}>Sonuçlar</a>{% endif %}
 </nav>
 {% if c.closed %}<div class="flash">Bu dönem kapatıldı. Notlar yalnızca görüntülenebilir.</div>{% endif %}
 {%- endmacro %}
 
 {% macro chip(st) %}<span class="chip {{ {'Tamamlandı': 'Tamam', 'Taslak': 'Taslak', 'Bekliyor': 'Eksik'}[st] }}">{{ st }}</span>{% endmacro %}
 
-{% macro listbar(endpoint, c) -%}
+{% macro listbar(endpoint, c, blind=false) -%}
 <form method="get" action="{{ url_for(endpoint, cid=c.id) }}" class="row listbar no-print" role="search">
-<input type="search" name="q" value="{{ request.args.get('q', '') }}" placeholder="Öğrenci numarasıyla ara" aria-label="Öğrenci numarasıyla ara" inputmode="numeric" style="max-width:260px">
+{% set ph = 'Proje koduyla ara (ör. K-047)' if blind else 'Öğrenci numarasıyla ara' %}<input type="search" name="q" value="{{ blind_query if blind else request.args.get('q', '') }}" placeholder="{{ ph }}" aria-label="{{ ph }}" style="max-width:260px">
 {% set cur = request.args.get('durum', '') %}
 {% for st, lab in [('', 'Tümü'), ('Bekliyor', 'Bekliyor'), ('Taslak', 'Taslak'), ('Tamamlandı', 'Tamamlandı')] %}<button name="durum" value="{{ st }}" class="small {{ '' if cur == st else 'ghost' }}" aria-pressed="{{ 'true' if cur == st else 'false' }}">{{ lab }}</button>{% endfor %}
 </form>
@@ -41,9 +42,27 @@
 </div>
 {%- endmacro %}
 
-{% macro stepbar(prev_url, list_url, confirm_label, locked=false, draft=true, extra='') -%}
+{% macro stepbar(prev_url, list_url, confirm_label, locked=false, draft=true, extra='', confirm_act='confirm') -%}
 <div class="stepbar no-print">
 <div class="row">{% if prev_url %}<a class="btn ghost" href="{{ prev_url }}">← Önceki öğrenci</a>{% endif %}<a class="btn ghost" href="{{ list_url }}">Öğrenci listesine dön</a></div>
-<div class="row">{{ extra }}{% if not locked %}{% if draft %}<button class="ghost" name="act" value="draft" formnovalidate>Taslak kaydet</button>{% endif %}<button class="clay" name="act" value="confirm" data-confirm>{{ confirm_label }}</button>{% endif %}</div>
+<div class="row">{{ extra }}{% if not locked %}{% if draft %}<button class="ghost" name="act" value="draft" formnovalidate>Taslak kaydet</button>{% endif %}<button class="clay" name="act" value="{{ confirm_act }}" data-confirm>{{ confirm_label }}</button>{% endif %}</div>
 </div>
+{%- endmacro %}
+
+{# v0.8: öğrenci teslimlerine erişim. primary: bu ekranda öncelikli dosya; blind: kör görev (kimliksiz, yalnızca final ve süreç). #}
+{% macro filebar(eid, primary='final', blind=false) -%}
+{% set items = file_buttons(eid, blind) %}{% set ns = namespace(first='') %}
+{% for k, label, s in items %}{% if s and (k == primary or not ns.first) %}{% set ns.first = teslim_url(eid, k) if k == primary or not ns.first else ns.first %}{% endif %}{% endfor %}
+<div class="filebar no-print" data-filebar data-primary="{{ ns.first }}">
+{% for k, label, s in items %}{% if s %}<a class="btn small {{ 'clay' if k == primary else 'ghost' }}" href="{{ teslim_url(eid, k) }}" target="_blank" rel="noopener" data-pdf title="{{ show_dt(s.uploaded_at) }} · {{ hsize(s.size) }}">{{ label }}</a>{% else %}<span class="btn small ghost off" aria-disabled="true" title="Yüklenmedi">{{ label }}</span>{% endif %}{% endfor %}
+{% if items|selectattr(2)|list %}<button type="button" class="ghost small splitbtn" data-split>Yan yana göster</button>{% endif %}
+</div>
+{%- endmacro %}
+
+
+{% macro independent_task(cid) -%}
+<form class="no-print" style="display:inline" method="post" action="{{ url_for('open_task') }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="ext:{{ cid }}">
+<button class="ghost small">Bağımsız jüri görevlerim</button>
+</form>
 {%- endmacro %}

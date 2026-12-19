@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Yeni dönem kuruldu{% endblock %}
+{% block body %}
+<div class="small">{{ c.term }}</div>
+<h1>Stüdyo {{ c.studio }} kuruldu</h1>
+<section class="card"><h2>Yapılacak işler</h2>
+<ol>{% for x in todo %}<li>{{ x }}</li>{% endfor %}</ol>
+<p class="row"><a class="btn clay" href="{{ url_for('course', cid=c.id, sekme='genel') }}">Stüdyo sayfasına git</a><a class="btn ghost" href="{{ url_for('submissions_page', cid=c.id) }}#tarihler">Teslim tarihleri</a></p>
+</section>
+{% endblock %}

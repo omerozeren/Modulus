@@ -142,7 +142,7 @@
                 (w ? `\nKonuk kaydı bekleniyor: ${w}. Kilitlenemez.\n` : "") +
                 "\nYürütücü ve konuk puanları birlikte kilitlenecek ve değiştirilemeyecek. Onaylıyor musunuz?";
         } else {
-          msg = `${form.dataset.student} (No ${form.dataset.number})\nGörüşünüz: ${own === null ? "eksik" : fmt(own)} puan\n\n` +
+          msg = `${form.dataset.student}${form.dataset.number ? ` (No ${form.dataset.number})` : ""}\nGörüşünüz: ${own === null ? "eksik" : fmt(own)} puan\n\n` +
                 "Görüş kilitlenecek ve değiştirilemeyecek. Onaylıyor musunuz?";
         }
         if (!confirm(msg)) { e.preventDefault(); return; }

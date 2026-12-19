@@ -1,0 +1,48 @@
+<div class="row k-between"><h2>{{ p.term }} · Taslak</h2><form method="post">{{ form('refresh') }}<button class="ghost small">Havuzu yenile</button></form></div>
+<div class="grid k-counts">
+{% for n,cap in [(p.rows|selectattr('active')|list|length,'Aktif öğrenci'),(totals.n,'Dağıtıma dahil'),(teachable|length,'Görevlendirilebilir yürütücü'),(planned,'Planlanan grup'),(jobs|length,'Görevli yürütücü')] %}
+<div class="card kpi"><div class="n">{{ n }}</div><div class="l">{{ cap }}</div></div>{% endfor %}</div>
+<div class="row">
+<details><summary>Görevlendirilmemiş yürütücüler · {{ teachable|length-jobs|length }}</summary>
+{% for uid,u in teachable.items() if uid not in jobs %}{{ u.name }}{{ ', ' if not loop.last }}{% else %}Tümü görevli{% endfor %}</details>
+<a href="{{ link('plan','','review') }}#adaylar">Plan dışı ve inceleme · {{ p.rows|length-totals.n }}</a>
+<a href="{{ link('plan') }}#adaylar">Tüm öğrenciler</a>
+{% if p.ready %}<a href="{{ link('dagitim') }}">Dağılıma dön →</a>{% endif %}</div>
+{% if prior %}<details class="card"><summary>Önceki dönemden grup ve yürütücü önerisi al</summary>
+<form class="row" method="post">{{ form('previous') }}<select name="previous" aria-label="Kaynak dönem">{% for term in prior %}<option>{{ term }}</option>{% endfor %}</select><button class="small">Planı getir</button></form>
+<p class="small">İlgili stüdyolardaki taslak gruplar değişir. Öğrenciler yeniden dağıtılır. Akademik içerik stüdyo koordinatörünün kontrolündedir.</p></details>{% endif %}
+<form method="post" id="planning">{{ form() }}
+<div class="row"><label>Minimum <input type="number" name="low" value="{{ p.limits[0] }}" min="1" required></label>
+<label>Hedef <input type="number" name="target" value="{{ p.limits[1] }}" min="1" required></label>
+<label>Maksimum <input type="number" name="high" value="{{ p.limits[2] }}" min="1" required></label>
+<button class="ghost small" name="act" value="configure">Planı güncelle</button></div>
+<div class="tablebox"><table><thead><tr><th>Stüdyo</th><th>Yeni gelen</th><th>Tekrar alan</th><th>Toplam</th><th>Önerilen grup</th><th>Planlanan grup</th><th>Kapasite açığı</th></tr></thead><tbody>
+{% for s,x in report.items() %}<tr class="k-click" data-href="{{ link('plan',s) }}#adaylar"><td><a href="{{ link('plan',s) }}#adaylar">STD {{ s }}</a></td><td>{{ x.new }}</td><td>{{ x.repeat }}</td><td><b>{{ x.n }}</b></td><td>{{ x.suggested }}</td>
+<td><input name="count_{{ s }}" type="number" min="0" max="500" aria-label="STD {{ s }} planlanan grup" placeholder="{{ x.suggested }}" value="{{ p.planned.get(s,'') }}"></td>
+<td class="{{ 'k-error' if x.deficit }}">{{ x.deficit or '–' }}</td></tr>{% endfor %}</tbody>
+<tfoot><tr><th>Toplam</th><th>{{ totals.new }}</th><th>{{ totals.repeat }}</th><th>{{ totals.n }}</th><th>{{ totals.suggested }}</th><th>{{ planned }}</th><th>{{ totals.deficit }}</th></tr></tfoot></table></div>
+{% if totals.deficit %}<p class="flash">Toplam {{ totals.deficit }} kişilik ek kapasite gerekiyor.</p>{% endif %}
+<h2>Yürütücü planı</h2>
+<p class="small">Boş kapasite alanları yürütücü sayısıyla hesaplanır. Grup sayısını değiştirdikten sonra planı güncelleyin.</p>
+<div id="k-jobs" class="small">{% for uid,items in jobs.items() if items|length>1 %}{{ names[uid] }} · {{ items|join(' / ') }}<br>{% endfor %}</div>
+{% for s,groups in p.groups.items() if groups %}
+<details class="card k-section" {{ 'open' if s==scope or not scope and loop.first }}><summary>STD {{ s }} · {{ report[s].n }} öğrenci · {{ groups|length }} grup <span class="small" data-count></span></summary>
+<div class="tablebox"><table><thead><tr><th>Grup</th><th>Yürütücüler</th><th>Hedef</th><th>Maksimum</th></tr></thead><tbody>
+{% for gr in groups %}{% set base='g_'~s~'_'~loop.index0 %}
+<tr data-group="STD {{ s }} · {{ gr.code }}"><td>{{ gr.code }}{% if gr.unit %} · {{ gr.unit }}{% endif %}<input type="hidden" name="{{ base }}_seen" value="1"></td>
+<td>{{ teacher_list(gr,base) }}</td>
+<td><input type="number" name="{{ base }}_aim" min="1" max="5000" placeholder="{{ gr.target }}" value="{{ gr.target if gr.custom else '' }}" aria-label="{{ gr.code }} hedef"></td>
+<td><input type="number" name="{{ base }}_max" min="1" max="5000" placeholder="{{ gr.max }}" value="{{ gr.max if gr.custom else '' }}" aria-label="{{ gr.code }} maksimum"></td></tr>{% endfor %}</tbody></table></div>
+</details>{% endfor %}
+<div class="row k-bar"><button class="ghost" name="act" value="configure">Planı kaydet</button>
+<button class="clay" name="act" value="distribute">Öğrencileri dengeli dağıt</button></div></form>
+<section class="card" id="adaylar"><div class="row k-between"><h2>{{ 'STD '+scope if scope else 'Plan dışı ve inceleme' if flags=='review' else 'Öğrenci önerileri' }} · {{ rows|length }}</h2>
+<input type="search" placeholder="Öğrenci ara" data-table="k-proposals"></div>
+<div class="tablebox k-scroll"><table id="k-proposals"><thead><tr><th>Öğrenci</th><th>Geçmiş</th><th>Otomatik öneri</th><th>Planlanan stüdyo</th></tr></thead><tbody>
+{% for r in rows %}<tr data-searchtext="{{ r.number }} {{ r.name }}"><td>{{ r.number }} · {{ r.name }}</td><td>{{ history(r) }}</td>
+<td>{{ 'STD '+r.suggested if r.suggested else r.reason }} {{ '· Tekrar' if r.repeat }}</td>
+<td>{% if r.active and r.status not in excluded %}<form method="post" class="row">{{ form('override') }}
+<input type="hidden" name="sid" value="{{ r.sid }}"><select aria-label="Planlanan stüdyo" name="desired"><option value="auto">Öneriyi kullan</option>
+{% for s in studios %}<option value="{{ s }}" {{ 'selected' if r.manual and r.studio==s }}>STD {{ s }}</option>{% endfor %}
+<option value="-" {{ 'selected' if r.manual and not r.studio }}>Dahil etme</option></select><button class="small ghost">Uygula</button></form>{% else %}{{ r.reason }}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></section>

@@ -1,10 +1,23 @@
-"""MiAK 2026. Şube ve sınav bazlı dosya denetimi, seçim ve ders dosyası."""
+"""MiAK 2026. Şube ve sınav bazlı dosya denetimi, seçim ve ders dosyası.
+
+v0.8: Öğrencinin MODULUS'a yüklediği PDF'ler seçilen örneklere kendiliğinden bağlanır. Dosyanın ikinci bir
+fiziksel kopyası oluşturulmaz; MiAK ekranı ve arşivi teslim kaydındaki dosyaya başvurur. Süreç dosyası ayrıca
+seçilmez: finalde seçilen öğrencilerin süreç dosyaları getirilir. Elle yüklenmiş eski MiAK dosyaları korunur ve
+aynı düzeyde birlikte gösterilir.
+"""
 import json
+import zipfile
 from collections import defaultdict
+from pathlib import Path
 
 from . import db, files, miak, service
+from . import storage as stg
+from . import submissions as subm
 
 EXAMS = {"vize1": "1. Vize", "vize2": "2. Vize", "final": "Final"}
+# Dosya yüklenebilen ve arşive giren bütün teslimler (süreç dosyası final seçimini izler, ayrıca seçilmez).
+FILE_EXAMS = {**EXAMS, "surec": "Süreç dosyası"}
+ARCHIVE_DIRS = {"vize1": "1. Vize", "vize2": "2. Vize", "final": "Final", "surec": "Süreç dosyaları"}
 SLOTS = {"high": "İyi", "middle": "Orta", "pass": "Sınırda geçer"}
 FIELDS = {"description": "Ders tanımı ve amaç", "outputs": "Öğrenme çıktıları",
           "hours": "Haftalık, dönemlik ve ders dışı çalışma saatleri", "requires": "Ön koşullar ve devam dersleri",
@@ -21,9 +34,16 @@ def dossier(d, course, crit):
 def candidates(items, exam):
     for it in items:
         e = it["e"]
-        if e["absent"] or (exam != "final" and e[exam + "_absent"]):
+        if e["absent"]:
             continue
-        yield {"e": e, "item": it, "score": it["final"] if exam == "final" else e[exam]}
+        if exam == "final":
+            yield {"e": e, "item": it, "score": it["final"]}
+            continue
+        # Vize: ortalama ve kapanışla aynı geçerli sınav kaydı. Katılmayan, mazeretli ve çelişkili kayıt aday olmaz.
+        ex = it["exams"][0 if exam == "vize1" else 1]
+        if ex["code"] in ("katilmadi", "mazeretli", "celiskili"):
+            continue
+        yield {"e": e, "item": it, "score": ex["value"]}
 
 
 def suggest(rows, threshold):
@@ -39,8 +59,40 @@ def suggest(rows, threshold):
     return picks
 
 
-def inspect(d, root, c, results=None):
+def submission_record(store, c, s, e):
+    """Öğrenci teslimini MiAK dosya listesindeki bir kayıt gibi gösterir (kopya değil, başvuru)."""
+    return {"id": None, "source": "teslim", "eid": s["enrollment_id"], "kind": s["kind"], "exam": s["kind"],
+            "filename": subm.download_name(c["term"], c["studio"], e["group_code"], e["number"], s["kind"]),
+            "title": "Öğrenci teslimi", "size": s["size"], "uploaded_at": s["uploaded_at"],
+            "uploader": e["student_name"] or e["number"], "group_code": e["group_code"], "group_id": e["group_id"],
+            "evidence_code": "", "available": store.exists(s["stored"], s["size"]),
+            "path": store.open_path(s["stored"]), "unit": "", "number": e["number"], "student_name": e["student_name"]}
+
+
+WAITING = {"Geçen yok", "Not bekleniyor"}
+
+
+def required_slots(section):
+    """İsteğe bağlı ortayı çıkar, aynı zorunlu örneği sınav başına bir kez say."""
+    if not section["active"]:
+        return
+    seen = set()
+    for slot in section["slots"]:
+        if slot["key"] == "middle":
+            continue
+        if slot["pick"] and not slot["stale"]:
+            eid = slot["pick"]["e"]["id"]
+            if eid in seen:
+                continue
+            seen.add(eid)
+        yield slot
+
+
+def inspect(d, root, c, results=None, store=None):
     cid = c["id"]
+    store = store or stg.LocalStorage(Path(root) / "teslimler")
+    teslim = {(r["kind"], r["enrollment_id"]): r for r in d.execute("select * from submissions where course_id=?",
+                                                                    (cid,))}
     by_group, resources, samples = defaultdict(list), defaultdict(list), defaultdict(list)
     for it in service.course_results(d, c) if results is None else results:
         by_group[it["e"]["group_id"]].append(it)
@@ -48,7 +100,7 @@ def inspect(d, root, c, results=None):
         "select m.* from miak_choices m join groups g on g.id=m.group_id where g.course_id=?", (cid,))}
     rows = d.execute("select f.*,u.name uploader,gr.code group_code,s.number,s.name student_name,e.label "
                      "from files f left join users u on u.id=f.uploaded_by left join groups gr on gr.id=f.group_id "
-                     "left join enrollments e on e.id=f.enrollment_id left join students s on s.id=e.student_id "
+                     "left join active_enrollments e on e.id=f.enrollment_id left join students s on s.id=e.student_id "
                      "where f.course_id=? order by f.id desc", (cid,))
     for record in rows:
         f = dict(record)
@@ -64,6 +116,21 @@ def inspect(d, root, c, results=None):
 
     sections, missing, selected = defaultdict(list), [], set()
     units = service.units(d, cid)
+
+    def pick_files(exam, pick):
+        key = (exam, pick["e"]["id"])
+        fl = list(samples.get(key, []))
+        if key in teslim:
+            fl.insert(0, submission_record(store, c, teslim[key], pick["e"]))
+        return fl
+
+    def problem_of(fl):
+        if any(f.get("source") == "teslim" and not f["available"] for f in fl):
+            return "Dosya eksik"  # öğrenci teslim etmiş ama fiziksel dosya depoda yok
+        if not any(f["available"] for f in fl):
+            return "Dosya bekleniyor"
+        return "Dosya eksik" if any(not f["available"] for f in fl) else ""
+
     for unit, groups in units.items():
         for cat in ("kaynak", "surec"):
             if not any(f["available"] for f in resources[unit, cat]):
@@ -86,9 +153,8 @@ def inspect(d, root, c, results=None):
                         active = True
                     fl = []
                     if pick:
-                        key = (exam, pick["e"]["id"])
-                        fl = samples.get(key, [])
-                        selected.add(key)
+                        fl = pick_files(exam, pick)
+                        selected.add((exam, pick["e"]["id"]))
                     problem = ""
                     if stale:
                         problem = "Seçimi kontrol edin"
@@ -96,16 +162,28 @@ def inspect(d, root, c, results=None):
                         problem = "Geçen yok" if auto else "Not bekleniyor"
                     elif pick["score"] is None:
                         problem = "Not bekleniyor"
-                    elif not any(f["available"] for f in fl):
-                        problem = "Dosya bekleniyor"
-                    elif any(not f["available"] for f in fl):
-                        problem = "Dosya eksik"
-                    if active and problem and slot != "middle":
-                        missing.append(f"{group['code']} · {title} · {label} · {problem}")
+                    else:
+                        problem = problem_of(fl)
                     slots.append(dict(key=slot, label=label, pick=pick, files=fl, problem=problem,
                                       reason=reason, stale=stale))
                 sections[unit].append(dict(group=group, exam=exam, title=title, students=students, slots=slots,
                                            active=active, graded=sum(x["score"] is not None for x in students)))
+            # Süreç dosyası: finalde seçilen öğrencilerin dosyaları (ayrı seçim yok).
+            fin = sections[unit][-1]
+            slots = []
+            for fs in fin["slots"]:
+                pick = None if fs["stale"] else fs["pick"]
+                fl = []
+                if pick:
+                    fl = pick_files("surec", pick)
+                    selected.add(("surec", pick["e"]["id"]))
+                    problem = problem_of(fl)
+                else:
+                    problem = "Final seçimini kontrol edin" if fs["stale"] else (fs["problem"] or "Not bekleniyor")
+                slots.append(dict(key=fs["key"], label=fs["label"], pick=pick, files=fl, problem=problem,
+                                  reason="", stale=False))
+            sections[unit].append(dict(group=group, exam="surec", title=FILE_EXAMS["surec"], students=[],
+                                       slots=slots, active=fin["active"], graded=fin["graded"], follows="final"))
     extra = defaultdict(list)
     for key, fl in samples.items():
         if key not in selected:
@@ -113,7 +191,14 @@ def inspect(d, root, c, results=None):
                 extra[f["unit"]].append(f)
     if not units:
         missing.append("Şube kaydı yok")
-    return dict(sections=sections, missing=missing, us=units, by=resources, extra=extra)
+    waiting = []
+    for unit_sections in sections.values():
+        for sec in unit_sections:
+            for sl in required_slots(sec):
+                if sl["problem"]:
+                    target = waiting if sl["problem"] in WAITING else missing
+                    target.append(f"{sec['group']['code']} · {sec['title']} · {sl['label']} · {sl['problem']}")
+    return dict(sections=sections, missing=missing, waiting=waiting, us=units, by=resources, extra=extra)
 
 
 def checklist(d, c, crit, evidence, fields):
@@ -128,7 +213,7 @@ def checklist(d, c, crit, evidence, fields):
 def statistics(d, cid):
     return d.execute(
         "select gr.code, count(distinct e.id) students, count(distinct gt.user_id) teachers, "
-        "count(distinct j.id) guests from groups gr left join enrollments e on gr.id=e.group_id "
+        "count(distinct j.id) guests from groups gr left join active_enrollments e on gr.id=e.group_id "
         "left join group_teachers gt on gr.id=gt.group_id left join jury_guests j on gr.id=j.group_id and j.active=1 "
         "where gr.course_id=? group by gr.id order by gr.id", (cid,)).fetchall()
 
@@ -152,18 +237,47 @@ def sample_records(data):
 
 
 def append_archive(z, root, data, crit, gaps):
+    """MiAK arşivi (v0.8 klasör yapısı):
+
+        Grup A/1. Vize/İyi · Orta · Sınırda geçer
+        Grup A/2. Vize/…   Grup A/Final/…   Grup A/Süreç dosyaları/…
+
+    Öğrenci teslimi diskteki tek kopyadan arşive yazılır. Aynı öğrenci bir sınavda birden fazla düzeye denk
+    gelirse dosya ilk düzeyin klasörüne bir kez konur; diğer düzeylerde AYNI_OGRENCI.txt açıklaması bulunur.
+    Örneği ya da dosyası eksik düzeyde EKSIK.txt nedenini yazar."""
     def add(f, directory):
         name = directory + "/" + files.clean_name(f["filename"])
         while name in z.NameToInfo:
-            name = f"{directory}/{f['id']}_{name.rsplit('/', 1)[-1]}"
+            name = f"{directory}/{f['id'] or f.get('kind', '')}_{name.rsplit('/', 1)[-1]}"
         try:
             if f["available"]:
-                z.write(files.path_of(root, f["stored"]), name)
+                path = f.get("path") or files.path_of(root, f["stored"])
+                pdf = name.lower().endswith(".pdf")
+                z.write(path, name, compress_type=zipfile.ZIP_STORED if pdf else zipfile.ZIP_DEFLATED)
                 return name
         except (OSError, ValueError):
             pass
         gaps.append("Dosya bulunamadı · " + name)
         return "Eksik"
+
+    def mkdir(path):
+        if path + "/" not in z.NameToInfo:
+            z.writestr(zipfile.ZipInfo(path + "/"), "")
+
+    def note(path, text):
+        if path not in z.NameToInfo:
+            z.writestr(path, text + "\n")
+
+    def level_dir(sec, slot):
+        return f"Grup {files.clean_name(sec['group']['code'])}/{ARCHIVE_DIRS[sec['exam']]}/{slot['label']}"
+
+    for sections in data["sections"].values():
+        for sec in sections:
+            for slot in sec["slots"]:
+                mkdir(level_dir(sec, slot))
+                if not slot["pick"] or slot["stale"]:
+                    note(level_dir(sec, slot) + "/EKSIK.txt", f"{sec['title']} · {slot['label']}: "
+                         f"{slot['problem'] or 'örnek yok'}" + (" (isteğe bağlı düzey)" if slot["key"] == "middle" else ""))
 
     final = [miak.csv_row("Şube", "Düzey", "Numara", "Ad Soyad", "Vize", "Final", "Dönem notu",
                           *crit["labels"], "Dosya sayısı")]
@@ -179,16 +293,22 @@ def append_archive(z, root, data, crit, gaps):
         if exam == "final":
             final.append(miak.csv_row(group, labels, e["number"], e["student_name"], it["vize"], it["final"],
                                       it["term"], *(round(v, 1) for v in miak.per_criterion_levels(it) or []), len(fl)))
-        # Önceki final klasör adlarını koru.
-        prefix = "" if exam == "final" else exam + "/"
-        level = labels.replace(" / ", "-").replace("İyi", "Yüksek").replace(" ", "_")
-        order = list(SLOTS).index(first["key"]) + 1
-        directory = f"{prefix}Birim_{files.clean_name(group)}/{order}_{level}_{files.clean_name(e['number'])}"
+        directory = level_dir(sec, first)
+        for other in slots[1:]:
+            note(level_dir(sec, other) + "/AYNI_OGRENCI.txt",
+                 f"{sec['title']} · {other['label']} örneği {first['label']} klasöründeki çalışmayla aynıdır "
+                 f"({e['number']}). Dosya yinelenmedi.")
+        if not any(f["available"] for f in fl):
+            note(directory + "/EKSIK.txt", f"{sec['title']} · {labels}: {e['number']} · {first['problem'] or 'Dosya bekleniyor'}")
+        score = "" if exam == "surec" else first["pick"]["score"]
         for f in fl or [None]:
             path = add(f, directory) if f else "Dosya bekleniyor"
             index.append(miak.csv_row(group, sec["title"], labels, e["number"], e["student_name"],
-                                       first["pick"]["score"], reasons, f["evidence_code"] if f else "",
+                                       score, reasons, f["evidence_code"] if f else "",
                                        f["title"] if f else "", path))
+    for unit, rows in data["extra"].items():
+        for f in rows:
+            add(f, f"Seçki dışı dosyalar/{files.clean_name(unit)}/{FILE_EXAMS.get(f['exam'], f['exam'])}")
     for (unit, cat), rows in data["by"].items():
         for f in rows:
             add(f, f"Belgeler/{files.clean_name(unit)}/{cat}")

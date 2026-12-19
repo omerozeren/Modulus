@@ -11,8 +11,9 @@ from statistics import mean
 
 from werkzeug.security import generate_password_hash
 
+from .db import studio_exists
 from . import rules
-from .db import criteria, log, term_key_sql, unit_key
+from .db import assign_blind_codes, criteria, log, term_key, term_key_sql, unit_key
 
 HASH = "pbkdf2:sha256:600000"
 
@@ -49,13 +50,14 @@ def parse_ident(token: str) -> dict:
 
 def find_account(d: sqlite3.Connection, email: str = "", staff_no: str = "") -> sqlite3.Row | None:
     """Hesabı kimliğiyle bulur: kurumsal e-posta ya da personel numarası. Ad soyadla eşleştirme yapılmaz."""
-    if email:
-        row = d.execute("select * from users where lower(email)=lower(?)", (email,)).fetchone()
-        if row:
-            return row
-    if staff_no:
-        return d.execute("select * from users where staff_no=?", (staff_no,)).fetchone()
-    return None
+    mail = d.execute("select * from users where lower(email)=lower(?)", (email,)).fetchone() if email else None
+    staff = d.execute("select * from users where staff_no=?", (staff_no,)).fetchone() if staff_no else None
+    row = mail or staff
+    if row and ((mail and staff and mail["id"] != staff["id"])
+                or (email and row["email"] and email.casefold() != row["email"].casefold())
+                or (staff_no and row["staff_no"] and staff_no != row["staff_no"])):
+        raise ValueError("Çelişkili kimlik bilgileri. E-posta ve personel numarasını kontrol edin. Görev eklenmedi.")
+    return row
 
 
 # ------------------------------------------------------------------ benzer adlı hesaplar
@@ -156,7 +158,7 @@ def merge_accounts(d: sqlite3.Connection, keep: int, drop: int, actor: int, dry:
                        "and g1.id<>g2.id", (keep, drop)):
         conflicts.append(f"{r['term']} Stüdyo {r['studio']}: iki hesap ayrı gruplarda yürütücü ({r['a']}, {r['b']}).")
     for r in d.execute("select s.number, c.term, c.studio from reviews r1 join reviews r2 on r2.enrollment_id="
-                       "r1.enrollment_id join enrollments e on e.id=r1.enrollment_id join students s on "
+                       "r1.enrollment_id join active_enrollments e on e.id=r1.enrollment_id join students s on "
                        "s.id=e.student_id join courses c on c.id=e.course_id where r1.user_id=? and r2.user_id=?",
                        (keep, drop)):
         conflicts.append(f"{r['term']} Stüdyo {r['studio']}, {r['number']}: iki hesabın aynı öğrencide görevi var.")
@@ -202,7 +204,7 @@ def merge_accounts(d: sqlite3.Connection, keep: int, drop: int, actor: int, dry:
         d.execute("update users set email=?, staff_no=? where id=?", (email, staff, keep))
         released = 0
         courses = [r[0] for r in d.execute(
-            "select distinct e.course_id from reviews r join enrollments e on e.id=r.enrollment_id where r.user_id=? "
+            "select distinct e.course_id from reviews r join active_enrollments e on e.id=r.enrollment_id where r.user_id=? "
             "union select g.course_id from group_teachers gt join groups g on g.id=gt.group_id where gt.user_id=?",
             (keep, keep))]
         for cid in courses:
@@ -210,7 +212,7 @@ def merge_accounts(d: sqlite3.Connection, keep: int, drop: int, actor: int, dry:
             unit = d.execute("select case when g.unit<>'' then g.unit else g.code end from group_teachers gt join "
                              "groups g on g.id=gt.group_id where g.course_id=? and gt.user_id=?", (cid, keep)).fetchone()
             if unit:
-                for r in d.execute("select s.number from reviews r join enrollments e on e.id=r.enrollment_id join "
+                for r in d.execute("select s.number from reviews r join active_enrollments e on e.id=r.enrollment_id join "
                                    "groups g on g.id=e.group_id join students s on s.id=e.student_id where "
                                    "e.course_id=? and r.user_id=? and r.role in ('Dış 1','Dış 2') and r.locked_at is "
                                    "not null and (case when g.unit<>'' then g.unit else g.code end)=?",
@@ -220,6 +222,8 @@ def merge_accounts(d: sqlite3.Connection, keep: int, drop: int, actor: int, dry:
         if conflicts:
             raise ValueError("Birleştirme yapılamadı: " + " ".join(conflicts[:6]) +
                              (" …" if len(conflicts) > 6 else "") + " Önce koordinatör bu görevleri düzenlemeli.")
+        from .karne import merge_identity
+        merge_identity(d, keep, drop)
         if dry:
             d.execute("rollback to merge_acc")
         else:
@@ -302,7 +306,7 @@ def create_course(d: sqlite3.Connection, *, term: str, studio: str, crit: dict, 
                   submission_url: str = '', vize_weight: float = 40, final_min: float = 35,
                   demo: bool = False, seed: int | None = None, distribute_now: bool = True,
                   calc: str = rules.CALC_CURRENT, people_rows: list[dict] | None = None,
-                  student_rows: list[dict] | None = None) -> tuple[int, list[tuple[str, str, str]]]:
+                  student_rows: list[dict] | None = None, academic_only: bool = False) -> tuple[int, list[tuple[str, str, str]]]:
     """Yeni dönem-stüdyo oluşturur. Dönüş: (course_id, [(ad, kullanıcı adı, parola), ...]).
 
     Kurulum bağımsız jüri atamasından ayrıdır: dış değerlendirici bulunmasa da stüdyo kurulur. distribute_now ise
@@ -315,7 +319,11 @@ def create_course(d: sqlite3.Connection, *, term: str, studio: str, crit: dict, 
     if diff_threshold < 0 or not 0 <= vize_weight <= 100 or not 0 <= final_min <= 100:
         raise ValueError("Fark eşiği 0 ya da üstü, vize ağırlığı ve final barajı 0–100 olmalı.")
     crit = rules.validate_criteria(crit)
-    if people_rows is not None:
+    if academic_only:
+        if people or students or people_rows or student_rows:
+            raise ValueError("Gruplar ve öğrenci listeleri Karne bölümünden yönetilir.")
+        plan = []
+    elif people_rows is not None:
         # Tablodan gelen satırlar: [{group, name, email}]; aynı gruba birden fazla yürütücü satır satır yazılır.
         plan, where = [], {}
         for n, r in enumerate(people_rows, 1):
@@ -336,7 +344,9 @@ def create_course(d: sqlite3.Connection, *, term: str, studio: str, crit: dict, 
             raise ValueError("En az bir grup ve bir yürütücü yazın.")
     else:
         plan = rules.parse_people(people)
-    if student_rows is not None:
+    if academic_only:
+        roster = []
+    elif student_rows is not None:
         from . import sheet
         codes = {g for g, _ in plan}
         checks = sheet.validate(student_rows, "students_group", codes)
@@ -350,7 +360,7 @@ def create_course(d: sqlite3.Connection, *, term: str, studio: str, crit: dict, 
         roster = rules.parse_students(students, {g for g, _ in plan})
     if not d.in_transaction:
         d.execute("begin immediate")
-    if d.execute("select 1 from courses where term=? and studio=?", (term, studio)).fetchone():
+    if studio_exists(d, studio, term):
         raise ValueError(f"{term} için Stüdyo {studio} zaten var.")
     if roster:
         prior = term_projects(d, term)
@@ -388,6 +398,7 @@ def create_course(d: sqlite3.Connection, *, term: str, studio: str, crit: dict, 
         d.execute("insert into enrollments(course_id,student_id,group_id,label,project_url) values(?,?,?,?,?)",
                   (cid, sid, gid_by_code[code], f"Öğrenci {k}", link))
         _create_review_slots(d, d.execute("select last_insert_rowid()").fetchone()[0])
+    assign_blind_codes(d, cid)
     log(d, actor, "stüdyo kuruldu", f"{term} Stüdyo {studio}: {len(roster)} öğrenci, {len(plan)} grup")
     if distribute_now:
         distribute(d, cid, actor, seed=seed)
@@ -403,6 +414,20 @@ def _student_id(d: sqlite3.Connection, no: str, name: str) -> int:
         return row["id"]
     d.execute("insert into students(number,name) values(?,?)", (no, name))
     return d.execute("select last_insert_rowid()").fetchone()[0]
+
+
+def name_conflicts(d: sqlite3.Connection, pairs) -> list[str]:
+    """Kayıtlı numara farklı bir adla yazılmışsa uyarı metinleri. pairs: [(numara, yazılan ad)].
+    Kayıtlı ad korunur; numara kimliktir, ikinci hesap açılmaz."""
+    from .sheet import norm
+    out = []
+    for no, name in pairs:
+        if not no or not name:
+            continue
+        row = d.execute("select name from students where number=?", (no,)).fetchone()
+        if row and row["name"] and norm(row["name"]) != norm(name):
+            out.append(f"{no}: kayıtlı ad '{row['name']}' korundu (listede '{name}' yazıyor)")
+    return out
 
 
 def _create_review_slots(d: sqlite3.Connection, eid: int) -> None:
@@ -428,7 +453,7 @@ def course_results(d: sqlite3.Connection, course: sqlite3.Row) -> list[dict]:
     panels = panel_for_course(d, course["id"])
     out = []
     rows = d.execute(
-        "select e.*, s.number, s.name as student_name, g.code as group_code from enrollments e "
+        "select e.*, s.number, s.name as student_name, g.code as group_code from active_enrollments e "
         "join students s on s.id=e.student_id join groups g on g.id=e.group_id "
         "where e.course_id=? order by e.id", (course["id"],)).fetchall()
     for e in rows:
@@ -436,7 +461,8 @@ def course_results(d: sqlite3.Connection, course: sqlite3.Row) -> list[dict]:
         dec = d.execute("select d.*, u.name as moderator from decisions d join users u on u.id=d.user_id "
                         "where enrollment_id=?", (e["id"],)).fetchone()
         three = [as_opinion(ops.get(k)) for k in ("Ekip", "Dış 1", "Dış 2")]
-        vz = rules.vize(e["vize1"], e["vize2"], calc)
+        exams = [rules.vize_exam(e["vize1"], e["vize1_absent"]), rules.vize_exam(e["vize2"], e["vize2_absent"])]
+        vz = rules.vize(exams[0]["value"], exams[1]["value"], calc)
         if e["absent"]:
             res = {"status": "Devamsız", "mean": None, "final": None, "flags": [], "done": 0}
         else:
@@ -447,7 +473,7 @@ def course_results(d: sqlite3.Connection, course: sqlite3.Row) -> list[dict]:
         tg = rules.term_grade(vz, res["final"], course["vize_weight"], course["final_min"], calc)
         unassigned = sum(1 for k in ("Dış 1", "Dış 2") if k not in ops or ops[k]["user_id"] is None)
         out.append({"e": e, "ops": ops, "decision": dec, "opinions": three, **res,
-                    "vize": vz, "term": tg["grade"], "below_min": tg["below_min"],
+                    "vize": vz, "exams": exams, "term": tg["grade"], "below_min": tg["below_min"],
                     "success": "–" if e["absent"] else rules.success(res["final"], tg["grade"], tg["below_min"],
                                                                      course["pass_mark"]),
                     "unassigned": 0 if e["absent"] else unassigned,
@@ -460,7 +486,7 @@ def panel_for_course(d: sqlite3.Connection, course_id: int) -> dict[int, list[di
     """Kayıt id → fiziksel jüri dökümü [{"guest_id", "name", "levels", "score"}, ...]; yürütücü ilk sırada."""
     out: dict[int, list[dict]] = {}
     for r in d.execute("select p.*, jg.name, jg.institution from panel_scores p "
-                       "join enrollments e on e.id=p.enrollment_id left join jury_guests jg on jg.id=p.guest_id "
+                       "join active_enrollments e on e.id=p.enrollment_id left join jury_guests jg on jg.id=p.guest_id "
                        "where e.course_id=? order by p.enrollment_id, p.guest_id", (course_id,)):
         out.setdefault(r["enrollment_id"], []).append(
             {"guest_id": r["guest_id"], "name": "Yürütücü" if r["guest_id"] == 0 else r["name"],
@@ -544,7 +570,7 @@ def assign_moderators(d: sqlite3.Connection, course: sqlite3.Row, results: list[
     kilitlenmemiş atamalar kaldırılıp yeniden yapılır. Dönüş: uygun hakem bulunamayan kayıtlar."""
     results = results if results is not None else course_results(d, course)
     load = Counter(r[0] for r in d.execute(
-        "select r.user_id from reviews r join enrollments e on e.id=r.enrollment_id "
+        "select r.user_id from reviews r join active_enrollments e on e.id=r.enrollment_id "
         "where e.course_id=? and r.role='Moderatör'", (course["id"],)))
     none = []
     for it in results:
@@ -613,7 +639,7 @@ def student_history(d: sqlite3.Connection, number: str) -> tuple[sqlite3.Row | N
     if not st:
         return None, []
     hist = []
-    for e in d.execute("select e.*, c.term, c.studio, c.id as cid from enrollments e "
+    for e in d.execute("select e.*, c.term, c.studio, c.id as cid from active_enrollments e "
                        "join courses c on c.id=e.course_id where e.student_id=? "
                        "order by c.created_at, c.id", (st["id"],)):
         course = d.execute("select * from courses where id=?", (e["cid"],)).fetchone()
@@ -649,6 +675,7 @@ def add_student(d: sqlite3.Connection, course: sqlite3.Row, number: str, name: s
               (course["id"], sid, gid_row["id"], f"Öğrenci {k}", link))
     eid = d.execute("select last_insert_rowid()").fetchone()[0]
     _create_review_slots(d, eid)
+    assign_blind_codes(d, course["id"])
     if distribute_now:
         distribute(d, course["id"], actor, only=[eid])
     log(d, actor, "öğrenci eklendi", f"{course['id']}: {no}")
@@ -671,7 +698,7 @@ def import_group_roster(d: sqlite3.Connection, course: sqlite3.Row, group_id: in
     added = updated = 0
     for no, name, _, link in roster:
         st = d.execute("select * from students where number=?", (no,)).fetchone()
-        e = d.execute("select e.* from enrollments e where e.course_id=? and e.student_id=?",
+        e = d.execute("select e.* from active_enrollments e where e.course_id=? and e.student_id=?",
                       (course["id"], st["id"])).fetchone() if st else None
         if e and e["group_id"] != group_id:
             raise ValueError(f"{no} bu stüdyoda başka bir grupta kayıtlı; koordinatöre başvurun.")
@@ -686,17 +713,151 @@ def import_group_roster(d: sqlite3.Connection, course: sqlite3.Row, group_id: in
     return added, updated
 
 
+# ------------------------------------------------------------------ v0.10 önceki dönemden kopyalama
+COPY_PARTS = {
+    "tanim": "Ders tanımı ve ders dosyası bilgileri",
+    "yeterlilik": "Asgari yeterlilik",
+    "olcutler": "Ölçütler, ağırlıklar ve kritik ölçütler",
+    "duzeyler": "0–4 düzey açıklamaları",
+    "kanitlar": "Kanıt tanımları",
+    "kurallar": "Değerlendirme kuralları (geçme sınırı, vize ağırlığı, final barajı, hakem fark eşiği)",
+    "miak": "MiAK eşlemeleri (yeni dönemde taslak olarak)",
+    "gruplar": "Grup yapısı",
+    "birimler": "Ortak jüri birimleri",
+    "hocalar": "Yürütücü hesap bağlantıları",
+    "konu": "Proje konusu",
+}
+COPY_DEFAULT = [k for k in COPY_PARTS if k != "konu"]
+# Hiçbir koşulda kopyalanmayanlar (belgelemek ve test etmek için): öğrenci kayıtları, notlar, devam, teslimler,
+# taslak puanlar, proje kodları, teslim tarihleri, konuklar, bağımsız jüri ve hakem atamaları, onaylar, kararlar,
+# MiAK örnekleri, yayın seçimleri ve kapanış durumu.
+NEVER_COPIED = ("enrollments", "reviews", "decisions", "panel_scores", "guest_entries", "score_drafts", "submissions",
+                "deadlines", "extensions", "jury_guests", "external_raters", "moderators", "miak_history",
+                "miak_choices", "files", "showcase", "exhibition_items", "review_reopens", "improvement_notes")
+
+
+def copy_course(d: sqlite3.Connection, src: sqlite3.Row, term: str, parts, actor: int,
+                base: dict, new_groups: str = "", academic_only: bool = False) -> tuple[int, list[str]]:
+    """Önceki dönemin yapısından yeni stüdyo-dönem kurar. base: stüdyonun şablon ölçütleri (seçilmeyen başlıklar
+    buradan gelir). Öğrenciye ve döneme ait hiçbir kayıt kopyalanmaz; kalıcı kişi hesapları değişmez, pasif hesap
+    yeniden açılmaz. Eski dönem yalnızca okunur. Dönüş: (yeni kimlik, yapılacak işler)."""
+    parts = set(parts) & set(COPY_PARTS)
+    term = " ".join((term or "").split())[:60]
+    if not term:
+        raise ValueError("Hedef dönemi yazın.")
+    if academic_only:
+        groups = []
+        parts.difference_update(("gruplar", "hocalar", "birimler"))
+    elif "gruplar" in parts:
+        groups = d.execute("select * from groups where course_id=? order by id", (src["id"],)).fetchall()
+    else:
+        codes = [x.strip() for x in new_groups.split(",") if x.strip()]
+        if not codes or any(len(x) > 20 or any(ch in x for ch in "+;/\\") for x in codes):
+            raise ValueError("Yeni grup kodlarını virgülle ayırarak yazın. Her kod en fazla 20 karakter olabilir.")
+        if len({x.casefold() for x in codes}) != len(codes):
+            raise ValueError("Yeni grup kodları farklı olmalıdır.")
+        groups = [{"code": x, "unit": ""} for x in codes]
+        parts.difference_update(("hocalar", "birimler"))
+    if not d.in_transaction:
+        d.execute("begin immediate")
+    if studio_exists(d, src["studio"], term):
+        raise ValueError(f"{term} için Stüdyo {src['studio']} zaten var.")
+    old = json.loads(src["criteria"])
+    crit = {k: base.get(k) for k in ("topic", "labels", "weights", "desc", "critical", "minimum", "rubric",
+                                     "evidence", "miak")}
+    crit["topic"] = old.get("topic", "") if "konu" in parts else ""
+    if "olcutler" in parts:
+        crit.update(labels=old["labels"], weights=old["weights"], critical=old.get("critical", []))
+        n = len(old["labels"])
+        crit["desc"] = (old.get("desc") or [""] * n) if "duzeyler" in parts else [""] * n
+        crit["rubric"] = old.get("rubric") if "duzeyler" in parts else None
+        crit["evidence"] = old.get("evidence") if "kanitlar" in parts else [""] * n
+        crit["miak"] = old.get("miak") if "miak" in parts else None
+    else:
+        # Şablon ölçütlerine dönüldüğünde farklı ölçütlerin açıklamalarını ya
+        # da eşlemelerini sıra numarası üzerinden birbirine bağlama.
+        indices = {label: i for i, label in enumerate(old["labels"])}
+        for field, part, empty in (("desc", "duzeyler", ""), ("rubric", "duzeyler", []),
+                                   ("evidence", "kanitlar", ""), ("miak", "miak", [])):
+            previous = old.get(field) or []
+            defaults = base.get(field) or []
+            crit[field] = [
+                previous[indices[label]] if part in parts and indices.get(label, len(previous)) < len(previous)
+                else defaults[i] if field != "miak" and i < len(defaults) else empty
+                for i, label in enumerate(crit["labels"])]
+    crit["minimum"] = old.get("minimum", "") if "yeterlilik" in parts else (base.get("minimum") or "")
+    crit = rules.validate_criteria(crit)
+    rule = ({k: src[k] for k in ("pass_mark", "diff_threshold", "vize_weight", "final_min")} if "kurallar" in parts
+            else {"pass_mark": 50, "diff_threshold": rules.DEFAULT_DIFF, "vize_weight": 40, "final_min": 35})
+    d.execute("insert into courses(term,studio,criteria,pass_mark,diff_threshold,submission_url,vize_weight,"
+              "final_min,calc) values(?,?,?,?,?,'',?,?,?)",
+              (term, src["studio"], json.dumps(crit, ensure_ascii=False), rule["pass_mark"], rule["diff_threshold"],
+               rule["vize_weight"], rule["final_min"], rules.CALC_CURRENT))
+    cid = d.execute("select last_insert_rowid()").fetchone()[0]
+    todo = []
+    for gr in groups:
+        unit = gr["unit"] if "birimler" in parts else ""
+        d.execute("insert into groups(course_id,code,unit) values(?,?,?)", (cid, gr["code"], unit))
+        gid = d.execute("select last_insert_rowid()").fetchone()[0]
+        linked = 0
+        if "hocalar" in parts:
+            for u in d.execute("select u.* from group_teachers gt join users u on u.id=gt.user_id "
+                               "where gt.group_id=? order by u.name", (gr["id"],)).fetchall():
+                if not u["active"] or u["role"] != "teacher":
+                    todo.append(f"{u['name']} hesabı pasif. Grup {gr['code']} için yürütücüleri kontrol edin.")
+                    continue
+                d.execute("insert into group_teachers values(?,?)", (gid, u["id"]))
+                linked += 1
+        if not linked:
+            todo.append(f"Grup {gr['code']} için yürütücü atayın.")
+    if "tanim" in parts:
+        row = d.execute("select fields from miak_dossier where course_id=?", (src["id"],)).fetchone()
+        if row:
+            fields = {k: v for k, v in json.loads(row[0]).items() if k != "feedback"}  # geri bildirim döneme aittir
+            d.execute("insert into miak_dossier(course_id, fields) values(?,?)",
+                      (cid, json.dumps(fields, ensure_ascii=False)))
+    todo += ["Grup ve öğrenci dağıtımını Karne ve Dönem Planlama üzerinden tamamlayın.",
+             "Teslim tarihlerini belirleyin.",
+             "Öğrenciler eklendikten sonra bağımsız jüri dağıtımını onaylayın ve hakemleri seçin."]
+    if crit.get("miak") and any(crit["miak"]):
+        todo.append("MiAK eşlemesi taslak olarak geldi: gözden geçirip onaya gönderin.")
+    else:
+        todo.append("MiAK eşlemesini yapın.")
+    if not crit["topic"]:
+        todo.append("Bu dönemin proje konusunu yazın.")
+    log(d, actor, "stüdyo önceki dönemden kopyalandı",
+        f"{src['term']} → {term} Stüdyo {src['studio']}: {', '.join(sorted(parts))}")
+    return cid, todo
+
+
+def removable_enrollments(d, course, group_id=None):
+    """Satır menüsü, Excel listesi ve silme işlemi için ortak koruma."""
+    if course["closed"]:
+        return set()
+    return {r[0] for r in d.execute(
+        "select e.id from active_enrollments e where e.course_id=? and (? is null or e.group_id=?) "
+        "and e.vize1 is null and e.vize2 is null and e.vize1_absent=0 and e.vize2_absent=0 "
+        "and not exists(select 1 from reviews r where r.enrollment_id=e.id and r.locked_at is not null) "
+        "and not exists(select 1 from score_drafts s join reviews r on r.id=s.review_id where r.enrollment_id=e.id) "
+        "and not exists(select 1 from review_reopens o where o.enrollment_id=e.id) "
+        "and not exists(select 1 from guest_entries ge where ge.enrollment_id=e.id) "
+        "and not exists(select 1 from files f where f.enrollment_id=e.id) "
+        "and not exists(select 1 from submissions s where s.enrollment_id=e.id)",
+        (course["id"], group_id, group_id))}
+
+
 def remove_enrollment(d: sqlite3.Connection, course: sqlite3.Row, eid: int, group_id: int | None, actor: int) -> None:
     """Hiç puanı ve vizesi olmayan kaydı stüdyodan çıkarır (yanlış eklenen öğrenci). Öğrencinin kimliği ve başka
     dönemlerdeki kayıtları etkilenmez."""
-    e = d.execute("select e.*, s.number from enrollments e join students s on s.id=e.student_id "
+    if not d.in_transaction:
+        d.execute("begin immediate")
+    e = d.execute("select e.*, s.number from active_enrollments e join students s on s.id=e.student_id "
                   "where e.id=? and e.course_id=?", (eid, course["id"])).fetchone()
     if not e or (group_id is not None and e["group_id"] != group_id):
         raise ValueError("Kayıt bulunamadı.")
-    if e["vize1"] is not None or e["vize2"] is not None or d.execute(
-            "select 1 from reviews where enrollment_id=? and locked_at is not null", (eid,)).fetchone() or \
-            d.execute("select 1 from files where enrollment_id=?", (eid,)).fetchone():
-        raise ValueError("Notu ya da dosyası olan öğrenci çıkarılamaz; devamsız olarak işaretleyin.")
+    if eid not in removable_enrollments(d, course, group_id):
+        raise ValueError("Notu, taslağı, katılım kaydı, dosyası ya da proje teslimi olan öğrenci çıkarılamaz.")
+    d.execute("delete from extensions where enrollment_id=?", (eid,))
     for t in ("panel_scores", "reviews", "decisions"):
         d.execute(f"delete from {t} where enrollment_id=?", (eid,))
     d.execute("delete from enrollments where id=?", (eid,))
@@ -866,7 +1027,7 @@ def coordinated_studios(d: sqlite3.Connection, user_id: int) -> set[str]:
 
 def pending_own_reviews(d: sqlite3.Connection, course_id: int, user_id: int) -> int:
     """Kullanıcının bu stüdyoda henüz kilitlemediği bağımsız (dış) görüş sayısı."""
-    return d.execute("select count(*) from reviews r join enrollments e on e.id=r.enrollment_id "
+    return d.execute("select count(*) from reviews r join active_enrollments e on e.id=r.enrollment_id "
                      "where e.course_id=? and e.absent=0 and r.user_id=? and r.role in ('Dış 1','Dış 2') "
                      "and r.locked_at is null", (course_id, user_id)).fetchone()[0]
 
@@ -897,8 +1058,21 @@ def create_account(d: sqlite3.Connection, name: str, kind: str, actor: int, demo
         raise ValueError("Personel numarası geçersiz.")
     row = find_account(d, email, staff_no)
     if row:
+        # v0.10: aynı kişiye ikinci hesap açılmaz. Koordinatörlük ve genel koordinatörlük görevi mevcut hesaba
+        # eklenir; parola ve diğer görevler değişmez. Kapalı hesap kendiliğinden yeniden açılmaz.
+        if row["role"] != "teacher" or not row["active"]:
+            raise ValueError(f"Bu kimlikle kapalı ya da hoca olmayan bir hesap var ({row['username']}). "
+                             "Kapalı hesap kendiliğinden açılmaz; yöneticiye başvurun.")
+        if kind == "koordinator":
+            d.execute("insert or replace into studio_coordinators values(?,?)", (studio, row["id"]))
+            log(d, actor, "koordinatör atandı", f"Stüdyo {studio}: {row['id']} (mevcut hesap)")
+            return row["id"], row["username"], None
+        if kind == "genel":
+            set_general_coordinator(d, row["id"], actor)
+            return row["id"], row["username"], None
         raise ValueError(f"Bu e-posta ya da personel numarasıyla zaten bir hesap var: {row['name']} "
-                         f"({row['username']}). Görev atamasını stüdyo sayfasından yapın.")
+                         f"({row['username']}). Yeni hesap açılmadı, parolası değişmedi. Yürütücülük, bağımsız "
+                         f"jüri ve hakemlik görevlerini stüdyo sayfasından bu hesaba atayın.")
     uid, username, pw = _insert_user(d, name, email, staff_no, "hakem" if kind == "hakem" else "yurutucu", actor, demo)
     label = f"Stüdyo {studio} koordinatörü" if kind == "koordinator" else ACCOUNT_TYPES[kind]
     log(d, actor, "hesap açıldı", f"{username}: {label}")
@@ -935,6 +1109,8 @@ def login_modes(d: sqlite3.Connection, user: sqlite3.Row) -> list[str]:
         return []
     uid = user["id"]
     out = ["genel"] if general_coordinator(d) == uid else []
+    if karne_coordinator(d) == uid:
+        out.append("karne")
     out += [f"coord:{s}" for s in sorted(coordinated_studios(d, uid), key=_roman_key)]
     if "miak_member" in user.keys() and user["miak_member"]:
         out.append("miak")
@@ -959,6 +1135,8 @@ def default_mode(d: sqlite3.Connection, user: sqlite3.Row) -> str | None:
 
 
 def mode_label(mode: str | None) -> str:
+    if mode == "karne":
+        return "Karne Koordinatörü"
     if mode == "admin":
         return "Yönetici"
     if mode == "genel":
@@ -992,10 +1170,10 @@ def _distribution_state(d: sqlite3.Connection, course_id: int, only: list[int] |
                                             "on g.id=gt.group_id where g.course_id=?", (course_id,))}
     external = [r["id"] for r in external_pool(d, course_id) if r["active"] and r["id"] not in all_internal]
     load = Counter(r[0] for r in d.execute(
-        "select r.user_id from reviews r join enrollments e on e.id=r.enrollment_id where e.course_id=? "
+        "select r.user_id from reviews r join active_enrollments e on e.id=r.enrollment_id where e.course_id=? "
         "and r.role in ('Dış 1','Dış 2') and r.user_id is not null", (course_id,)))
     students = []
-    for e in d.execute("select e.id, case when g.unit<>'' then g.unit else g.code end as unit from enrollments e "
+    for e in d.execute("select e.id, case when g.unit<>'' then g.unit else g.code end as unit from active_enrollments e "
                        "join groups g on g.id=e.group_id where e.course_id=? and e.absent=0 order by e.id", (course_id,)):
         if only is not None and e["id"] not in only:
             continue
@@ -1016,7 +1194,7 @@ def release_invalid(d: sqlite3.Connection, course_id: int) -> int:
     pool = {r[0] for r in d.execute("select user_id from external_raters where course_id=?", (course_id,))}
     n = 0
     for r in d.execute("select r.id, r.user_id, e.absent, u.active, case when g.unit<>'' then g.unit else g.code end as unit "
-                       "from reviews r join enrollments e on e.id=r.enrollment_id join groups g on g.id=e.group_id "
+                       "from reviews r join active_enrollments e on e.id=r.enrollment_id join groups g on g.id=e.group_id "
                        "join users u on u.id=r.user_id where e.course_id=? and r.role in ('Dış 1','Dış 2') "
                        "and r.locked_at is null", (course_id,)).fetchall():
         uid = r["user_id"]
@@ -1050,7 +1228,7 @@ def distribute(d: sqlite3.Connection, course_id: int, actor: int | None, seed: i
                 d.execute("update reviews set user_id=? where id=?", (uid, slot["id"]))
                 n += 1
         final_load = Counter(r[0] for r in d.execute(
-            "select r.user_id from reviews r join enrollments e on e.id=r.enrollment_id where e.course_id=? "
+            "select r.user_id from reviews r join active_enrollments e on e.id=r.enrollment_id where e.course_id=? "
             "and e.absent=0 and r.role in ('Dış 1','Dış 2') and r.user_id is not null", (course_id,)))
         for t in list(internal) + external:
             final_load.setdefault(t, 0)
@@ -1122,8 +1300,10 @@ def close_issues(d: sqlite3.Connection, course: sqlite3.Row, results: list[dict]
         if e["absent"]:
             continue
         who = f"{e['number']} {e['student_name'] or e['label']} (Grup {e['group_code']})"
-        if course["vize_weight"] > 0 and (e["vize1"] is None or e["vize2"] is None):
-            out.append(f"{who}: vize notu eksik")
+        if course["vize_weight"] > 0:
+            for k, ex in enumerate(it["exams"], 1):
+                if ex["value"] is None:
+                    out.append(f"{who}: {k}. vize notu eksik ({rules.VIZE_CLOSE_REASON[ex['code']]})")
         if it["unassigned"]:
             out.append(f"{who}: {it['unassigned']} bağımsız jüri atanmadı")
         missing = []
@@ -1196,7 +1376,7 @@ def finish_reopen(d: sqlite3.Connection, review_id: int, user_id: int) -> None:
 
 def reopen_history(d: sqlite3.Connection, course_id: int) -> list[sqlite3.Row]:
     return d.execute("select o.*, s.number, a.name as opener, b.name as fixer from review_reopens o "
-                     "join enrollments e on e.id=o.enrollment_id join students s on s.id=e.student_id "
+                     "join active_enrollments e on e.id=o.enrollment_id join students s on s.id=e.student_id "
                      "join users a on a.id=o.opened_by left join users b on b.id=o.relocked_by "
                      "where e.course_id=? order by o.id desc", (course_id,)).fetchall()
 
@@ -1207,6 +1387,12 @@ def open_reopen(d: sqlite3.Connection, review_id: int) -> sqlite3.Row | None:
 
 
 # ------------------------------------------------------------------ genel koordinatör
+def karne_coordinator(d):
+    row = d.execute("select u.id from users u join meta m on m.key='karne_coordinator' "
+                    "and m.value=cast(u.id as text) where u.role='teacher' and u.active=1").fetchone()
+    return row[0] if row else None
+
+
 def general_coordinator(d: sqlite3.Connection) -> int | None:
     r = d.execute("select m.value from meta m join users u on u.id=cast(m.value as integer) "
                   "where m.key='genel_koordinator' and u.active=1").fetchone()
@@ -1231,13 +1417,13 @@ def pending_summary(d: sqlite3.Connection, user_id: int, modes: list[str]) -> li
             out.append((m, "Hakemdeki ya da bağımsız jürisi eksik proje", n))
         elif m == "yurutucu":
             n = d.execute(
-                "select count(*) from reviews r join enrollments e on e.id=r.enrollment_id join courses c on "
+                "select count(*) from reviews r join active_enrollments e on e.id=r.enrollment_id join courses c on "
                 "c.id=e.course_id where c.closed=0 and e.absent=0 and r.locked_at is null and "
                 "((r.role in ('Dış 1','Dış 2') and r.user_id=?) or (r.role='Ekip' and e.group_id in "
                 "(select group_id from group_teachers where user_id=?)))", (user_id, user_id)).fetchone()[0]
             out.append((m, "Kilitlenmemiş görüş", n))
         elif m == "hakem":
-            n = d.execute("select count(*) from reviews r join enrollments e on e.id=r.enrollment_id join courses c "
+            n = d.execute("select count(*) from reviews r join active_enrollments e on e.id=r.enrollment_id join courses c "
                           "on c.id=e.course_id where c.closed=0 and r.role='Moderatör' and r.user_id=? and "
                           "not exists(select 1 from decisions x where x.enrollment_id=e.id)", (user_id,)).fetchone()[0]
             out.append((m, "Karar bekleyen hakem görevi", n))
@@ -1304,12 +1490,11 @@ class _Rows:
 def group_roster_rows(d: sqlite3.Connection, course: sqlite3.Row, group_id: int) -> list[dict]:
     """Yürütücünün tablosunda gösterilen kayıtlı öğrenciler (numara kimliktir, değiştirilemez)."""
     out = []
-    for e in d.execute("select e.id, e.vize1, e.vize2, s.number, s.name from enrollments e join students s "
+    removable = removable_enrollments(d, course, group_id)
+    for e in d.execute("select e.id, s.number, s.name from active_enrollments e join students s "
                        "on s.id=e.student_id where e.course_id=? and e.group_id=? order by e.id",
                        (course["id"], group_id)).fetchall():
-        graded = e["vize1"] is not None or e["vize2"] is not None or bool(d.execute(
-            "select 1 from reviews where enrollment_id=? and locked_at is not null", (e["id"],)).fetchone())
-        out.append({"id": e["id"], "number": e["number"], "name": e["name"], "locked": graded})
+        out.append({"id": e["id"], "number": e["number"], "name": e["name"], "locked": e["id"] not in removable})
     return out
 
 
@@ -1362,7 +1547,7 @@ def apply_group_roster(d: sqlite3.Connection, course: sqlite3.Row, group_id: int
 
             def add(r=r):
                 st = d.execute("select * from students where number=?", (r["number"],)).fetchone()
-                e = d.execute("select e.group_id, g.code from enrollments e join groups g on g.id=e.group_id "
+                e = d.execute("select e.group_id, g.code from active_enrollments e join groups g on g.id=e.group_id "
                               "where e.course_id=? and e.student_id=?", (course["id"], st["id"])).fetchone() if st else None
                 if e and e["group_id"] == group_id:
                     return _row("kayitli", "Zaten listenizde.")
@@ -1470,14 +1655,15 @@ def create_accounts_bulk(d: sqlite3.Connection, rows: list[dict], kind: str, act
             if errs:
                 out.append(_row("hata", "; ".join(errs.values()), errs))
                 continue
-            row = find_account(d, r["email"], r["staff_no"])
-            if row:
-                out.append(_row("kayitli", f"Hesabı zaten var: {row['username']}. Yeni hesap açılmaz."))
-                continue
-
             def add(r=r):
+                row = find_account(d, r["email"], r["staff_no"])
+                if row and kind not in ("koordinator", "genel"):
+                    return _row("kayitli", f"Hesabı zaten var: {row['username']}. Yeni hesap açılmaz.")
                 near = similar_accounts(d, r["name"], r["email"])
                 _, username, pw = create_account(d, r["name"], kind, actor, demo, studio, r["email"], r["staff_no"])
+                if row:
+                    return _row("tamam", f"{username} hesabına görev {'eklenecek' if dry else 'eklendi'}. "
+                                "Parola değişmez.")
                 if pw:
                     creds.append((r["name"], username, pw))
                 if near:  # e-posta/personel no yeni kimlik; benzer ad yalnızca uyarıdır

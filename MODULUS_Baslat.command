@@ -14,7 +14,7 @@ if [ -z "$PY" ]; then
   read -r -p "Kapatmak için Enter'a basın." _
   exit 1
 fi
-echo "MODULUS v0.7 açılıyor..."
+echo "MODULUS v0.11 açılıyor..."
 "$PY" app.py --pilot --lan --open "$@"
 echo
 echo "MODULUS durdu."

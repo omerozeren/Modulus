@@ -6,6 +6,8 @@
 {% if hits %}<div class="card"><h2>Eşleşenler</h2><ul>{% for h in hits %}<li><a href="{{ url_for('student', no=h.number) }}">{{ h.number }} · {{ h.name }}</a></li>{% else %}<li>Kayıt bulunamadı.</li>{% endfor %}</ul></div>{% endif %}
 {% if st %}
 <div class="card"><h2 style="margin:0">{{ st.name or st.number }}</h2><span class="small">No {{ st.number }} · {{ hist|length }} stüdyo</span></div>
+{% if blocked %}<p class="flash">{{ blocked }}</p>{% else %}
+{% set sec = development_section(st.number) %}{% if sec.blocked %}<p class="small">{{ sec.blocked }}</p>{% else %}{% with dv=sec.dv, dv_code=sec.dv_code, dv_chart=sec.dv_chart, BANDS=sec.BANDS, dev_fmt=sec.dev_fmt, threshold=sec.threshold %}{% include "_gelisim.html" %}{% endwith %}{% endif %}{% endif %}
 <section class="card"><h2>MiAK yeterlilik karnesi</h2>
 <p class="small">Onaylı eşlemeler ve kesinleşmiş projeler gösterilir. Bölümün asgari düzeyi {{ miak.THRESHOLD }}/4.</p>
 {% for code in miak.OUTCOMES if code in card %}<p><b>{{ miak.label(code) }}</b></p><div class="row">

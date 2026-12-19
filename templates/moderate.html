@@ -1,19 +1,24 @@
 {% extends "base.html" %}{% block title %}Hakem · Stüdyo {{ c.studio }}{% endblock %}
+{% from "_score.html" import filebar with context %}
 {% block body %}
 <div class="small">{{ c.term }}</div>
 <h1>Stüdyo {{ c.studio }} · hakem görevleri</h1>
 <p class="lead">Size yalnızca atandığınız, biriminizden olmayan ve görüş vermediğiniz projeler gelir. Önce diğer puanları görmeden kendi kör görüşünüzü kilitleyin. Ardından ana görüşler, hakem öncesi jüri notu ve sizin görüşünüz ayrı ayrı gösterilir; nihai notu kendiniz gerekçesiyle yazarsınız. Sistem hiçbir formülle nihai not önermez, otomatik “kaldı” kararı vermez.</p>
 {% if crit.minimum %}<div class="minimum"><b>Stüdyo {{ c.studio }} asgari yeterliliği</b><br>{{ crit.minimum }}</div>{% endif %}
+<form method="get" class="row listbar no-print" role="search">
+<input type="search" name="q" aria-label="Proje koduyla ara" placeholder="Proje koduyla ara (ör. K-047)" value="{{ blind_query }}" style="max-width:260px">
+<button>Ara</button><a href="{{ url_for('moderation', cid=c.id) }}">Tümü</a>
+</form>
 {% for it in items %}
 {% set e = it.e %}
 <article class="review {{ 'locked' if it.decision }}" id="p{{ e.id }}">
 <header>
-<div><h3>{{ e.label }}</h3><span class="small">No {{ e.number }} · Grup {{ e.group_code }}</span></div>
+<div><h3>Proje {{ e.blind_code }}</h3><span class="small">Kör değerlendirme</span></div>
 <div class="row">
-{% if e.project_url %}<a class="btn ghost small" href="{{ e.project_url }}" target="_blank" rel="noopener noreferrer">Projeyi aç</a>{% elif c.submission_url %}<a class="btn ghost small" href="{{ c.submission_url }}" target="_blank" rel="noopener noreferrer">Classroom'da {{ e.number }} numarayı aç</a>{% endif %}
 <span class="chip {{ 'karar' if it.decision else 'Hakemde' }}">{{ 'Karar verildi' if it.decision else 'Karar bekliyor' }}</span>
 </div>
 </header>
+{{ filebar(e.id, 'final', true) }}
 {% if not it.mine %}
 <p class="small">Neden geldi: önce kendi görüşünüzü verin, sonra gösterilecek.</p>
 <form method="post" action="{{ url_for('moderation_submit', cid=c.id, eid=e.id) }}" id="m{{ e.id }}" onsubmit="return confirm('Kör görüşünüz kilitlenecek. Devam edilsin mi?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="blind"></form>
@@ -26,7 +31,7 @@
 <thead><tr><th>Görüş</th>{% for l in crit.labels %}<th class="num">{{ l }}</th>{% endfor %}<th class="num">Puan</th><th>Gerekçe</th></tr></thead>
 <tbody>
 {% for role in ['Ekip','Dış 1','Dış 2','Moderatör'] %}{% set r = it.ops[role] if role != 'Moderatör' else it.mine %}{% set lv = levels(r) %}
-<tr {% if role == 'Moderatör' %}style="background:#FBEDE5"{% endif %}><td>{{ 'Sizin kör görüşünüz' if role == 'Moderatör' else ROLE_LABEL[role] }}{% if role == 'Ekip' and it.panel|length > 1 %}<br><span class="small">{% for m in it.panel %}{{ m.name }} {{ m.score|r1 }}{% if not loop.last %} · {% endif %}{% endfor %}</span>{% endif %}</td>{% for v in lv %}<td class="num">{{ v|lvl }}</td>{% endfor %}<td class="num"><b>{{ r.score|r1 }}</b></td><td class="small">{{ r.note }}</td></tr>
+<tr {% if role == 'Moderatör' %}style="background:#FBEDE5"{% endif %}><td>{{ 'Sizin kör görüşünüz' if role == 'Moderatör' else ROLE_LABEL[role] }}</td>{% for v in lv %}<td class="num">{{ v|lvl }}</td>{% endfor %}<td class="num"><b>{{ r.score|r1 }}</b></td><td class="small">{{ r.note }}</td></tr>
 {% endfor %}
 </tbody></table></div>
 <div class="grid" style="margin:10px 0">
