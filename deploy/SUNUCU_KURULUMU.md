@@ -11,7 +11,22 @@ Bu kurulumdan sonra bütün hocalar tek bir adresten (örneğin `https://juri.mi
 - Kurum alan adı altında bir alt alan adı ve SSL sertifikası.
 - Veriler tek bir SQLite dosyasında tutulur ve kurum sunucusunda, Türkiye'de kalır (KVKK).
 
-## Adımlar
+## Docker'da ilk giriş parolasını değiştirme
+
+Güncellemeden sonra günlükte “İlk giriş yalnızca bu bilgisayardan yapılabilir” uyarısı varsa uygulama yalnızca konteyner içinden erişilebilir. Mevcut veri birimini koruyun. Compose dosyasının bulunduğu dizinde çalıştırın.
+
+```sh
+docker compose up -d --build
+docker compose exec modulus python app.py --data /data --change-admin-password admin
+```
+
+CasaOS'ta güncel imajı kullanıyorsanız konteyner terminalinde doğrudan `python app.py --data /data --change-admin-password admin` çalıştırın. Kullanıcı adınız farklıysa sondaki `admin` değerini değiştirin.
+
+Mevcut parolanızı ve en az 12 karakterlik yeni parolanızı girin. Terminal parolaları göstermez. Yeni parolayı tekrar girip başarı mesajını bekleyin. İşlem ilgili yöneticinin açık oturumlarını kapatır. Birden fazla etkin yönetici için parola değişikliği gerekiyorsa her biri için tekrarlayın.
+
+Ardından CasaOS'tan konteyneri yeniden başlatın veya `docker compose restart modulus` çalıştırın. Compose varsayılan olarak 8071 portunu tüm ağ arayüzlerinde yayımlar. İnternete doğrudan HTTP erişimini kapalı tutun.
+
+## systemd ile kurulum
 
 ```sh
 sudo useradd -r -s /usr/sbin/nologin modulus

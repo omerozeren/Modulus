@@ -39,6 +39,33 @@ class Pilot(unittest.TestCase):
         return client.post("/giris", data={"csrf": csrf(client.get("/giris")), "mode": "admin",
                                           "username": "admin", "password": password}, follow_redirects=True)
 
+    def change_from_terminal(self, *answers):
+        argv = ["app.py", "--data", str(self.root), "--change-admin-password", "admin"]
+        with patch.object(sys, "argv", argv), patch("sys.stdin.isatty", return_value=True), \
+                patch("app.getpass", side_effect=answers), patch("waitress.serve") as serve:
+            app.main()
+            serve.assert_not_called()
+
+    def test_terminal_password_change(self):
+        with self.assertRaises(SystemExit):
+            self.change_from_terminal()
+        self.assertFalse(self.path.exists())
+        web = self.launch("127.0.0.1")
+        client = web.test_client()
+        old = db.LEGACY_ADMIN_PASSWORD
+        new = "test-yeni-yonetici-parolasi"
+        self.login(client, old)
+        for args in [("yanlis",), (old, "kisa"), (old, new, "farkli")]:
+            with self.assertRaises(SystemExit):
+                self.change_from_terminal(*args)
+        self.launch("127.0.0.1")
+        self.change_from_terminal(old, new, new)
+        with self.assertRaises(SystemExit):
+            self.change_from_terminal()
+        self.assertEqual(client.get("/", follow_redirects=True).request.path, "/giris")
+        restarted = self.launch("0.0.0.0")
+        self.assertEqual(self.login(restarted.test_client(), new).request.path, "/")
+
     def test_only_admin_and_no_data(self):
         web = self.launch("127.0.0.1")
         self.assertFalse((self.root / db.SETUP_FILE).exists())

@@ -7,6 +7,8 @@ Kullanım:
 Seçenekler: --port 8080  --data KLASÖR  --open (tarayıcıyı açar)
 """
 import argparse
+from contextlib import closing
+from getpass import getpass
 import os
 import socket
 import sys
@@ -45,10 +47,43 @@ def free_port(start: int) -> int:
     return start
 
 
+def change_admin_password(path: Path, username: str):
+    from werkzeug.security import check_password_hash, generate_password_hash
+    from modulus import db, service
+
+    if not path.is_file():
+        raise SystemExit("Veritabanı bulunamadı. --data klasörünü kontrol edin.")
+    if not sys.stdin.isatty():
+        raise SystemExit("Parola değişikliği için etkileşimli bir terminal açın.")
+    with closing(db.connect(path)) as d:
+        user = d.execute("select id, pw_hash from users where username=? and role='admin' "
+                         "and active=1 and must_change=1", (username,)).fetchone()
+        if not user:
+            raise SystemExit("Bu kullanıcı için bekleyen yönetici parolası değişikliği yok.")
+        if not check_password_hash(user["pw_hash"] or "", getpass("Mevcut parola: ")):
+            raise SystemExit("Mevcut parola hatalı.")
+        new = getpass("Yeni parola: ")
+        if len(new) < 12 or new != getpass("Yeni parola (tekrar): "):
+            raise SystemExit("En az 12 karakterlik yeni parolayı iki kez aynı girin.")
+        if check_password_hash(user["pw_hash"], new):
+            raise SystemExit("Yeni parola eskisiyle aynı olamaz.")
+        hashed = generate_password_hash(new, method=service.HASH)
+        with d:
+            changed = d.execute("update users set pw_hash=?, version=version+1, must_change=0 "
+                                "where id=? and pw_hash=? and role='admin' and active=1 and must_change=1",
+                                (hashed, user["id"], user["pw_hash"]))
+            if not changed.rowcount:
+                raise SystemExit("Hesap değişti. İşlemi yeniden başlatın.")
+            db.log(d, user["id"], "Başlangıç parolası terminalden değiştirildi")
+    print("Parola değişti. MODULUS'u yeniden başlatın.")
+
+
 def main():
     ap = argparse.ArgumentParser(description="MODULUS jüri sistemi")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--pilot", action="store_true", help="yeni masaüstü kurulumunda admin hesabını hazırla")
+    mode.add_argument("--change-admin-password", metavar="KULLANICI",
+                      help="ilk girişte zorunlu yönetici parolası değişikliğini terminalden yap")
     ap.set_defaults(demo=False)
     if (HERE / "modulus" / "demo.py").is_file():
         mode.add_argument("--demo", action="store_true", help="ayrı klasörde yerel deneme kipi")
@@ -68,6 +103,8 @@ def main():
         demo.seed(app.config["DB"], data)
     else:
         data = Path(a.data or os.getenv("MODULUS_DATA") or Path.home() / "Modulus_Veri")
+        if a.change_admin_password is not None:
+            return change_admin_password(data / "modulus.db", a.change_admin_password)
         app = create_app(data, pilot=a.pilot)
     if app.config.get("SETUP_CODE"):
         from modulus import db as dbm
@@ -80,6 +117,7 @@ def main():
         host = "127.0.0.1"
     if app.config.get("INITIAL_PASSWORD"):
         print("İlk giriş yalnızca bu bilgisayardan yapılabilir. Parolayı değiştirin.")
+        print(f'Terminalden değiştirmek için: python app.py --data "{data}" --change-admin-password admin')
         print("Aynı ağdan erişim için ardından MODULUS'u yeniden başlatın.")
     url = f"http://127.0.0.1:{port}"
     print(f"\nMODULUS v0.7 çalışıyor: {url}")
