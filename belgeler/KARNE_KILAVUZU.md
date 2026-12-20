@@ -22,9 +22,9 @@ Yönetici **Ayarlar → Koordinatörler** sayfasından mevcut bir akademik perso
 
 **Öğrenciler** adımında dönem listesinden seçim yapın veya **Yeni dönem oluştur** alanına örneğin 2026–2027 Bahar yazın. Sekiz stüdyo için yeni gelenler, tekrar alanlar, öğrenci toplamı ve grup sayısı hesaplanır. Kaynak bilgiler sonradan değişirse **Havuzu yenile** ile önerileri güncelleyin.
 
-Yeni kayıt STD I’e, geçen öğrenci sonraki stüdyoya, kalan öğrenci aynı stüdyoya önerilir. STD VIII’i geçen öğrenci stüdyo derslerini tamamlamış görünür. Mezuniyet ayrıca kaydedilir. **Plan dışı ve inceleme** listesinden bekleyen sonuçları kontrol edin. Stüdyo satırını seçerek belirli öğrencinin önerisini değiştirebilir veya dağıtımdan çıkarabilirsiniz.
+Yeni kayıt STD I’e, geçen öğrenci sonraki stüdyoya, kalan öğrenci aynı stüdyoya önerilir. STD VIII’i geçen öğrenci stüdyo derslerini tamamlamış görünür. Mezuniyet ayrıca kaydedilir. **Stüdyoya yerleşmeyen ve kontrol gereken** listesinden bekleyen sonuçları kontrol edin. Stüdyo satırını seçerek belirli öğrencinin önerisini değiştirebilir veya dağıtımdan çıkarabilirsiniz.
 
-Her adım sekiz stüdyonun özetiyle açılır. Bir satıra tıklayınca yalnız o stüdyonun ayrıntıları görünür. Üstteki adımlarla veya alttaki düğmelerle ileri ve geri gidebilirsiniz. Karne’ye yeniden girdiğinizde son dönem, adım ve stüdyo açılır.
+Her adım öğrencisi olan stüdyoların özetiyle açılır. Öğrencisi olmayan stüdyolar **Öğrencisi olmayan stüdyoları da göster** düğmesiyle açılır. Bir satıra tıklayınca yalnız o stüdyonun ayrıntıları görünür. Üstteki **Sıradaki adım** kutusu seçili stüdyoda yapılacak tek işi ve ilgili düğmeyi gösterir; tamamlanan adımlar ✓ ile işaretlenir. Stüdyo seçilmemişse kutu bekleyen stüdyoları listeler. Önceki stüdyolarından birinin yürütücüsü kayıtlı olmayan öğrenciler **Önceki hocası bilinmiyor** olarak işaretlenir. Üstteki adımlarla veya alttaki düğmelerle ileri ve geri gidebilirsiniz. Karne’ye yeniden girdiğinizde son dönem, adım ve stüdyo açılır.
 
 ## 2. Yürütücüler
 
@@ -60,4 +60,4 @@ Stüdyolar, gruplar, yürütücüler ve öğrenci bağlantıları birlikte kayde
 
 Kesinleşen bir stüdyonun satırını seçin. **Yeni öğrenci ekle** ile havuzdaki bir öğrenciyi seçin veya yeni numara ve ad girin. Öğrenci satırından grubu değiştirebilir veya dönem kaydını pasifleştirebilirsiniz. Grup satırındaki **Düzenle** ile yürütücüyü ve kapasiteyi güncelleyin. Teslim dosyaları kayıtla birlikte korunur. Not, atama, konuk girişi veya bağlı kanıt varsa ekran etkilenen kayıtları gösterir ve çelişen işlem engellenir.
 
-**Öğrencilere yalnızca Duyuru listeleri veya Sınıf Excel / PDF dosyalarını iletin.** Komisyon Excel’i, denge raporu ve tekrar listeleri akademik bilgi içerir. Görev değişiklikleri ve manuel düzenlemeler işlem geçmişinde izlenebilir.
+Bütün listeler sağ üstteki **İndir** menüsündedir. **Öğrencilere yalnızca menünün öğrencilere duyurulabilir bölümündeki sınıf ve duyuru listelerini iletin.** Komisyon Excel’i, denge raporu ve tekrar listeleri akademik bilgi içerir. Görev değişiklikleri ve manuel düzenlemeler işlem geçmişinde izlenebilir.

@@ -366,3 +366,20 @@ fieldset.logintype{border:0;padding:0;display:flex;gap:18px;flex-wrap:wrap}field
 .karne .k-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:flex;flex-direction:column;gap:6px;min-width:290px;max-height:70vh;overflow:auto;padding:14px 16px;background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .karne .k-menu b{margin-top:8px}.karne .k-menu b:first-child{margin-top:0}
 .karne .k-more td{text-align:center;padding:6px}
+
+/* MİAK dosyası kontrol listesi */
+.miak-steps{list-style:none;padding:0;margin:14px 0 10px;display:grid;gap:8px}
+.miak-steps li{display:flex;gap:14px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.miak-steps li.ok{background:#F3F8F1}
+.miak-steps .mark{flex:0 0 28px;height:28px;display:grid;place-items:center;border-radius:50%;border:1px solid currentColor;font-weight:700}
+.miak-steps li.ok .mark{background:#2E7D4F;color:#fff;border-color:#2E7D4F}
+.miak-steps .body{flex:1;min-width:0}.miak-steps .body .small{margin-top:2px}
+.miak-steps .act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:720px){.miak-steps li{flex-wrap:wrap}.miak-steps .act{width:100%;justify-content:flex-start}}
+
+/* Karne · sıradaki adım */
+.karne .k-next{display:flex;gap:16px;align-items:center;justify-content:space-between;border-left:4px solid var(--clay);margin:12px 0}
+.karne .k-next.ok{border-left-color:#2E7D4F;background:#F3F8F1}
+.karne .k-next b{font-size:17px}
+.k-steps a.done span{background:#2E7D4F;color:#fff;border-color:#2E7D4F}
+@media(max-width:720px){.karne .k-next{flex-direction:column;align-items:flex-start}}

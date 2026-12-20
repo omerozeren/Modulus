@@ -4,6 +4,8 @@
 - Yönetici işlemleri daraltılabilir sol menüde altı başlıkta toplandı.
 - Karne dört adıma ayrıldı. Son adım, dönem, stüdyo ve kaydedilmemiş yürütücü seçimleri kullanıcıya göre saklanır.
 - Yürütücünün ilk ekranı Grubum oldu. Dört teslimin sayıları ve yarım kalan değerlendirmeye dönüş bağlantısı eklendi.
+- Karne sadeleşti: öğrencisi olmayan stüdyolar gizlenir, seçili stüdyo için tek bir **Sıradaki adım** gösterilir, tamamlanan adımlar ✓ alır. Bütün listeler tek **İndir** menüsünde, öğrenciye ve komisyona gidenler ayrı başlıklarda. Uyarı adları sadeleşti (ör. "Önceki hocası bilinmiyor").
+- MİAK sekmesi dört maddelik kontrol listesine dönüştü. Özet ile Dosyalar sayfasının eksik sayımı birleşti; grup kaynakları özete eklendi. Yürütücü kategorisi "Süreç dosyaları" → "Ara jüri ve süreç notları". MiAK raporunda stüdyolarda ölçülmeyen yeterlilikler ayrı bölümde kapalı durur; "2+ oranı" → "Yeterli öğrenci".
 - Ayrı MiAK komisyonu kaldırıldı. MiAK eşlemelerini sistem yöneticisi veya genel koordinatör onaylar; gönderen kendi başvurusuna karar veremez. Eski komisyon üyeleri bu girişi artık görmez, geçmiş kararlar korunur.
 
 [Kılavuz](KARNE_KILAVUZU.pdf) · [Testler](TEST_SONUCLARI.pdf)

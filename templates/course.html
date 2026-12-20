@@ -190,16 +190,25 @@
 
 {% if tab == 'miak' %}
 <section class="card" id="miak-ozet">
-<div class="row" style="justify-content:space-between"><h2 style="margin:0">MİAK özeti</h2>
-<div class="row no-print">{% if manage or is_genel %}<a class="btn ghost small" href="{{ url_for('files_page', cid=c.id) }}">Örnekleri ve dosyaları düzenle</a>{% endif %}
-{% if msum.blocked %}<span class="small">İndirme kapalı</span>{% else %}<a class="btn clay small" href="{{ url_for('miak_zip', cid=c.id) }}">MİAK arşivini indir (ZIP)</a><a class="btn ghost small" href="{{ url_for('course_pdf', cid=c.id) }}">Ders dosyası PDF</a>{% endif %}</div></div>
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">MİAK dosyası{% if not msum.blocked %} · {{ msum.done }}/4 tamam{% endif %}</h2>
+<div class="row no-print">{% if msum.blocked %}<span class="small">İndirme kapalı</span>{% endif %}{% if manage or is_genel %}<a class="btn ghost small" href="{{ url_for('files_page', cid=c.id) }}">Örnekleri ve dosyaları düzenle</a>{% endif %}</div></div>
 {% if msum.blocked %}<div class="flash">{{ msum.blocked }} {{ independent_task(c.id) }}</div>
 {% else %}
+<ol class="miak-steps">{% for s in msum.steps %}
+<li class="{{ 'ok' if s.ok else 'todo' }}"><span class="mark" aria-hidden="true">{{ '✓' if s.ok else loop.index }}</span>
+<div class="body"><b>{{ s.title }}</b><div class="small">{{ s.state }}</div>
+{% if s.gaps or s.wait %}<details class="small"><summary>{{ s.gaps|length }} eksik{% if s.wait %} · {{ s.wait|length }} not bekliyor{% endif %}</summary>
+{% for x, link in s.gaps %}<a href="{{ link }}">{{ x }}</a><br>{% endfor %}{% for x in s.wait %}<span style="color:var(--muted)">{{ x }}</span><br>{% endfor %}</details>{% endif %}</div>
+<div class="act no-print">{% if s.download %}<a class="btn {{ 'clay' if s.ok else 'ghost' }} small" href="{{ url_for('miak_zip', cid=c.id) }}">Arşivi indir (ZIP)</a><a class="btn ghost small" href="{{ url_for('course_pdf', cid=c.id) }}">Ders dosyası PDF</a>
+{% elif s.review and can_review_miak %}<a class="btn clay small" href="{{ url_for('miak_review', cid=c.id) }}">Başvuruyu incele</a>
+{% elif not s.ok and s.link and (manage or s.link.startswith('#')) %}<a class="btn clay small" href="{{ s.link }}">{{ s.button }}</a>{% endif %}</div></li>
+{% endfor %}</ol>
+<details class="small"><summary>Sınav ve grup bazında ayrıntı</summary>
 <div class="tablebox"><table><thead><tr><th>Bölüm</th><th>Durum</th><th>Eksik ya da bekleyen</th></tr></thead><tbody>
 {% for p in msum.parts %}<tr><td><b>{{ p.label }}</b></td><td><span class="chip {{ 'Tamam' if p.ok else ('Taslak' if p.need is defined and not p.need else 'Eksik') }}">{{ p.text }}</span></td>
 <td class="small">{% if p.hint %}<span style="color:var(--muted)">{{ p.hint }}</span><br>{% endif %}{% for x, link in p.gaps or [] %}<a href="{{ link }}">{{ x }}</a><br>{% endfor %}{% if not p.ok and not p.gaps and p.link and p.need is undefined %}<a href="{{ p.link }}">Kayda git</a><br>{% endif %}{% for x in p.wait %}<span style="color:var(--muted)">{{ x }}</span><br>{% endfor %}</td></tr>{% endfor %}
 </tbody></table></div>
-<p class="small">Örnek projeler (İyi, Orta, Sınırda geçer) notlara göre kendiliğinden seçilir ve öğrencinin yüklediği PDF'e bağlanır. Notu henüz girilmemiş alanlar eksik sayılmaz, gri yazılır.</p>
+<p class="small">Örnek projeler (İyi, Orta, Sınırda geçer) notlara göre kendiliğinden seçilir ve öğrencinin yüklediği PDF'e bağlanır. Notu henüz girilmemiş alanlar eksik sayılmaz, gri yazılır.</p></details>
 {% endif %}
 </section>
 <div id="miak-esleme">

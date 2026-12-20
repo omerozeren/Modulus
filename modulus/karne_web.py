@@ -290,6 +290,43 @@ def post():
     return redirect_page(tab,p,studio=back or None,edit=sid if act=="pin" else None)
 
 
+def progress(p, s, x, unsaved):
+    """Bir stüdyonun dört adımdaki durumu ve sıradaki tek işi.
+    Dönüş: {"done": {adım: bool}, "title", "text", "tab", "button", "ok"}"""
+    groups = k.planned_groups(p, s)
+    staffed = bool(groups) and all(gr["teachers"] for gr in groups)
+    placed = s in p["distributed"] and s not in p["pending"] and not x["unplaced"]
+    done = {"ogrenciler": bool(x["n"]), "plan": staffed and s not in unsaved, "dagitim": placed,
+            "kesin": s in p["locked"]}
+    def step(title, text, tab, button, ok=False):
+        return dict(done=done, title=title, text=text, tab=tab, button=button, ok=ok)
+    if s in p["locked"]:
+        return step(f"STD {s} kesinleşti", "Öğrenci listeleri İndir menüsünde. Sonradan gelen öğrenciyi veya grup "
+                    "değişikliğini bu ekrandan yapabilirsiniz.", "", "", True)
+    if not x["n"]:
+        return step("Bu stüdyoda öğrenci yok", "Öğrenciler adımında havuzu ve önerileri kontrol edin.",
+                    "ogrenciler", "Öğrencilere git")
+    if s in unsaved:
+        return step("Kaydedilmemiş yürütücü seçimi var", "Yürütücüler adımında planı kaydedin ya da taslağı geri alın.",
+                    "plan", "Yürütücülere dön")
+    if not groups:
+        return step("Grupları planlayın", "Grup sayısını ve yürütücüleri belirleyin.", "plan", "Yürütücülere git")
+    if s not in p["distributed"]:
+        return step("Öğrencileri gruplara dağıtın", "Yürütücüler henüz belli değilse grupları boş bırakıp şimdi "
+                    "dağıtabilir, yürütücüleri sonra seçebilirsiniz.", "dagitim", "Dağıtıma geç")
+    if s in p["pending"]:
+        return step("Grup planı değişti, yeniden dağıtın", "Mevcut dağılım korunuyor. Yeni plan yeniden dağıtımla "
+                    "uygulanır.", "dagitim", "Dağıtıma geç")
+    if x["unplaced"]:
+        return step(f"{x['unplaced']} öğrenci gruplara sığmadı", "Grup sayısını ya da üst sınırı artırıp yeniden "
+                    "dağıtın.", "plan", "Kapasiteyi düzenle")
+    if not staffed:
+        return step("Yürütücüsüz grup var", "Kesinleştirmeden önce her gruba en az bir yürütücü seçin.", "plan",
+                    "Yürütücüleri seç")
+    return step("Dağılım hazır", "Gruplardaki dengeyi kontrol edin, sonra stüdyoyu kesinleştirin.", "kesin",
+                "Kesinleştirmeye geç")
+
+
 def page(tab,pid,**extra):
     d = g.d
     plans = d.execute("select id,term,final from karne_plans order by id desc").fetchall()
@@ -333,6 +370,12 @@ def page(tab,pid,**extra):
                     ready=bool(studios) and all(s in p["distributed"] and s not in p["pending"] and
                       not report[s]["unplaced"] and s not in pending and
                       all(gr["teachers"] for gr in p["groups"][s]) for s in studios))
+    if scope:
+        ctx["next"] = progress(p,scope,report[scope],pending)
+    else:
+        waiting = [(s,progress(p,s,report[s],pending)) for s in balance.STUDIOS
+                   if report[s]["n"] and s not in p["locked"]]
+        ctx["waiting"] = waiting
     ctx.update(remaining=remaining,whole=counts(remaining),one=counts([scope]) if scope else None,
                locked=scope in p["locked"],drafts=pending,review_n=sum(not r["studio"] for r in p["rows"]),
                config={s:k.planned_groups(p,s) for s in balance.STUDIOS},

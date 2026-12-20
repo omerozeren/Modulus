@@ -550,7 +550,7 @@ class CoordinatorTabs(V10):
         self.assertIn('id="liste"', pages["degerlendirme"])
         self.assertIn("Bağımsız jüri dağıtımı", pages["degerlendirme"])
         self.assertIn("Değerlendirme analizi", pages["degerlendirme"])
-        self.assertIn("MİAK özeti", pages["miak"])
+        self.assertIn("MİAK dosyası", pages["miak"])
         self.assertIn("MİAK arşivini indir", pages["miak"])
         self.assertIn("Dönem kapanışı", pages["ayarlar"])
         self.assertNotIn("Bağımsız jüri dağıtımı", pages["ayarlar"])
@@ -580,7 +580,7 @@ class CoordinatorTabs(V10):
         response = m.post(c, "/gorev", {"key": f"ext:{self.cid}"}, page="/gorevlerim", follow_redirects=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn("Kör değerlendirme", response.text)
-        self.assertNotIn("MİAK arşivini indir (ZIP)</a>", page)
+        self.assertNotIn("Arşivi indir (ZIP)</a>", page)
 
     def test_scale_80_students_8_groups_teacher_with_10_own_and_20_independent(self):
         m = self.m

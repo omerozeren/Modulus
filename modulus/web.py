@@ -1081,7 +1081,40 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
             out["parts"].append({"label": title, "ok": need > 0 and ready == need, "ready": ready, "need": need,
                                  "text": f"{ready}/{need} geçerli örnek hazır" if need else "örnek beklenmiyor",
                                  "gaps": gaps, "wait": wait, "link": files_url + "#miak"})
+        out["steps"] = miak_steps(out["parts"], st, files_url)
+        out["done"] = sum(x["ok"] for x in out["steps"])
         return out
+
+    def miak_steps(parts, st, files_url):
+        """MİAK sekmesinin dört maddelik kontrol listesi: eşleme, ders dosyası, örnekler ve kaynaklar, arşiv."""
+        by = {x["label"]: x for x in parts}
+        samples = [by[t] for t in (*evidence.EXAMS.values(), evidence.FILE_EXAMS["surec"])]
+        ready, need = sum(x.get("ready", 0) for x in samples), sum(x.get("need", 0) for x in samples)
+        res, dossier = by["Grup kaynakları"], by["Ders dosyası"]
+        action = st["action"] if st else "save"
+        mapping = {"save": "Taslak · kontrol edip onaya gönderin", "edit": "Taslak · kontrol edip onaya gönderin",
+                   "withdraw": "Taslak · kontrol edip onaya gönderin",
+                   "submit": "Onay bekliyor · yönetici veya genel koordinatör karar verecek",
+                   "return": "Düzeltme istendi · açıklamayı okuyup yeniden gönderin", "approve": "Onaylandı"}[action]
+        sample_ok = res["ok"] and all(x["ok"] or not x.get("need") for x in samples)
+        steps = [
+            {"title": "Yeterlilik eşlemesi", "ok": action == "approve", "state": mapping,
+             "link": None if action == "submit" else "#miak-esleme", "button": "Eşlemeyi aç",
+             "review": action == "submit", "gaps": [], "wait": []},
+            {"title": "Ders dosyası", "ok": dossier["ok"],
+             "state": "Dolduruldu" if dossier["ok"] else dossier["text"].replace("eksik:", "Eksik alan:"),
+             "link": dossier["link"], "button": "Ders dosyasını doldur", "gaps": [], "wait": []},
+            {"title": "Örnek projeler ve grup kaynakları", "ok": sample_ok,
+             "state": (f"Örnek projeler {ready}/{need} hazır" if need else "Örnek projeler notlar girilince seçilir")
+                      + f" · grup kaynakları {res['text']}",
+             "link": files_url, "button": "Eksikleri tamamla",
+             "gaps": res["gaps"] + [g for x in samples for g in x["gaps"]],
+             "wait": [w for x in samples for w in x["wait"]]}]
+        done = all(x["ok"] for x in steps)
+        steps.append({"title": "MİAK arşivini indir", "ok": done, "download": True, "gaps": [], "wait": [],
+                      "state": "Her şey hazır; son hâlini indirin." if done else
+                               "İstediğiniz an ön izleme olarak indirebilirsiniz; eksikler tamamlanınca son hâlini alın."})
+        return steps
 
     @app.post("/tablo/cozumle")
     @login_required()

@@ -54,7 +54,11 @@
 {% if plans %}<form class="row" method="get"><input type="hidden" name="tab" value="{{ tab }}">
 <select aria-label="Dönem" name="plan" onchange="this.form.requestSubmit()">
 {% for item in plans %}<option value="{{ item.id }}" {{ 'selected' if p and p.id==item.id }}>{{ item.term }} · {{ 'Kesin' if item.final else 'Plan' }}</option>{% endfor %}</select></form>{% endif %}</div>
-<nav class="tabs k-steps" aria-label="Karne">{% for key,label in tabs.items() %}<a href="{{ link(key,scope) }}" {% if tab==key %}class="on" aria-current="step"{% endif %}><span>{{ loop.index }}</span>{{ label }}</a>{% endfor %}</nav>
+<nav class="tabs k-steps" aria-label="Karne">{% for key,label in tabs.items() %}<a href="{{ link(key,scope) }}" class="{{ 'on' if tab==key }} {{ 'done' if next is defined and next.done[key] }}" {% if tab==key %}aria-current="step"{% endif %}><span>{{ '✓' if next is defined and next.done[key] else loop.index }}</span>{{ label }}</a>{% endfor %}</nav>
+{% if review is not defined %}{% if next is defined %}<section class="card k-next {{ 'ok' if next.ok }}"><div><div class="small">STD {{ scope }} · {{ 'durum' if next.ok else 'sıradaki adım' }}</div><b>{{ next.title }}</b><div class="small">{{ next.text }}</div></div>
+{% if next.tab and next.tab != tab %}<a class="btn clay" href="{{ link(next.tab, scope) }}#details">{{ next.button }} →</a>{% elif next.tab %}<span class="small">Bu adımı aşağıda tamamlayın.</span>{% endif %}</section>
+{% elif waiting is defined and waiting %}<section class="card k-next"><div><div class="small">Bekleyen stüdyolar</div>
+{% for s,n in waiting %}<div><a href="{{ link(n.tab or tab, s) }}#details"><b>STD {{ s }}</b></a> · {{ n.title }}</div>{% endfor %}</div></section>{% endif %}{% endif %}
 {% if review is defined %}{% include "_karne_pool.html" %}
 {% else %}
 <div class="tablebox"><table id="k-summary"><thead><tr><th>Stüdyo</th><th>Yeni gelen</th><th>Tekrar</th><th>Toplam</th>
