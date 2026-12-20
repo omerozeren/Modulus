@@ -11,7 +11,7 @@ from pathlib import Path
 
 CATEGORIES = {
     "kaynak": "Stüdyo kaynakları",
-    "surec": "Süreç dosyaları",
+    "surec": "Ara jüri ve süreç notları",
     "miak": "MiAK örnek projesi",
 }
 ALLOWED = {"pdf", "jpg", "jpeg", "png", "webp", "docx", "doc", "pptx", "xlsx", "zip", "dwg", "txt", "mp4"}

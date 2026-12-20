@@ -12,6 +12,11 @@
     input.oninput=filter;
     if(status) status.onchange=filter;
   });
+  all("[data-show-empty]").forEach(b=>b.onclick=()=>{
+    all(".k-empty").forEach(tr=>tr.hidden=false);
+    b.closest("tr").remove();
+  });
+  document.addEventListener("click",e=>all(".k-download[open]").forEach(d=>{if(!d.contains(e.target))d.open=false;}));
   all("[data-href]").forEach(tr=>tr.onclick=e=>{
     if(!e.target.closest("input,a,button")) location.href=tr.dataset.href;
   });

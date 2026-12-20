@@ -25,13 +25,14 @@
 <h1>Stüdyo {{ c.studio }} · dosyalar ve MiAK arşivi</h1>
 {% if report %}<div class="row"><a class="btn ghost" href="{{ url_for('course_pdf', cid=c.id) }}">Ders dosyası (PDF)</a><a class="btn clay" href="{{ url_for('miak_zip', cid=c.id) }}">MiAK arşivini indir (ZIP)</a></div>{% endif %}
 </div>
-<p class="lead">Her şube ve sınav için ayrı seçim yapılır. İyi, en yüksek notu alan çalışmadır. Orta, geçenlerin ortancasıdır. Sınırda geçer, {{ c.pass_mark|r1 }} ve üzerindeki en düşük nottur. Geçen yoksa orta örnek tüm notlardan seçilir. Orta örneği eklemek isteğe bağlıdır.</p>
-<p class="small">Notlar girildikçe öneriler değişir. <b>Öğrencilerin MODULUS'a yüklediği PDF'ler seçilen örneklere kendiliğinden bağlanır</b>; yeniden yüklemeniz gerekmez ve ikinci kopya oluşmaz. Süreç dosyaları finalde seçilen öğrencilerden gelir. Gerekirse ek dosyayı elle yükleyebilirsiniz. Aynı çalışma iki düzeye denk gelirse bir kez yükleyin. En çok {{ max_mb }} MB · {{ allowed|join(', ') }}</p>
+<p class="lead">Her grup ve sınav için üç örnek proje (İyi, Orta, Sınırda geçer) notlara göre kendiliğinden seçilir. Öğrencinin MODULUS'a yüklediği PDF örneğe kendiliğinden bağlanır; sizin bir şey yüklemeniz gerekmez.</p>
+<details class="small" style="margin-bottom:12px"><summary>Seçim kuralları ve elle yükleme</summary>
+<p>İyi, en yüksek notu alan çalışmadır. Orta, geçenlerin ortancasıdır. Sınırda geçer, {{ c.pass_mark|r1 }} ve üzerindeki en düşük nottur. Geçen yoksa orta örnek tüm notlardan seçilir. Orta örneği eklemek isteğe bağlıdır. Notlar girildikçe öneriler değişir. Süreç dosyası finalde seçilen öğrencilerden gelir. Gerekirse ek dosyayı elle yükleyebilirsiniz; aynı çalışma iki düzeye denk gelirse bir kez yükleyin. En çok {{ max_mb }} MB · {{ allowed|join(', ') }}</p></details>
 {% if c.closed %}<div class="flash">Bu dönem kapatıldı. Dosyalar yalnızca görüntülenebilir.</div>{% endif %}
 {% if blind %}<p class="flash">Bağımsız görüşleriniz kilitlenene kadar diğer birimlerin örnekleri gizlidir.</p>{% endif %}
 {% if report %}
 <section class="card">
-<details><summary><b>Kanıt kontrolü · {{ gaps|length }} eksik</b></summary>
+<details {{ 'open' if gaps }}><summary><b>{{ 'Eksikler · ' ~ gaps|length if gaps else 'Eksik yok' }}</b></summary>
 <ul>{% for msg in gaps %}<li>{{ msg }}</li>{% else %}<li>Kontrol listesindeki alanlar dolu. Dosya içeriğini ayrıca inceleyin.</li>{% endfor %}</ul></details>
 <details id="ders-dosyasi" style="margin-top:14px"><summary><b>Ders dosyası · EK 3</b></summary>
 <form method="post" action="{{ url_for('save_dossier',cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}">

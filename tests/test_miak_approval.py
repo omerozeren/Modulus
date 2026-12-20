@@ -26,12 +26,7 @@ class Approval(unittest.TestCase):
         self.admin = m.client(m.admin)
         self.coord = m.client(self.coord_id, mode="coord:III")
         self.genel = m.client(m.outsider, mode="genel")
-        self.set_members([self.member_id])
-        self.committee = m.client(self.member_id, mode="miak")
-
-    def set_members(self, ids):
-        r = self.m.post(self.admin, "/koordinatorler", {"act": "miak_committee", "members": ids})
-        self.assertEqual(r.status_code, 302)
+        self.approver = self.admin  # MiAK eşlemesine yönetici veya genel koordinatör karar verir
 
     def last(self):
         return miak.current(self.m.d, self.m.cid)
@@ -47,15 +42,15 @@ class Approval(unittest.TestCase):
     def decide(self, action="approve", who=None, reason="Karar 12/7", rev=None):
         if rev is None:
             rev = self.last()["id"] if self.last() else 0
-        return self.m.post(who or self.committee, self.review,
+        return self.m.post(who or self.approver, self.review,
                            {"act": action, "revision": rev, "reason": reason}, follow_redirects=True)
 
     def test_review_return_and_resubmit(self):
         self.assertIn("miak-editor", self.coord.get(self.studio + "?sekme=miak").text)
         self.assertIn("Taslak", self.send("miak_map").text)
-        self.assertEqual(self.committee.get(self.review).status_code, 404)
+        self.assertEqual(self.approver.get(self.review).status_code, 404)
         self.assertIn("Onay bekliyor", self.send().text)
-        page = self.committee.get(self.review).text
+        page = self.approver.get(self.review).text
         self.assertIn("Onayla ve kilitle", page)
         self.assertIn("Tasarlama", page)
         self.assertIn(f'name="revision" value="{self.last()["id"]}"', page)
@@ -98,36 +93,46 @@ class Approval(unittest.TestCase):
         self.assertEqual(self.m.d.execute("pragma foreign_key_check").fetchall(), [])
 
     def test_no_self_approval_and_no_unauthorized_changes(self):
-        self.set_members([self.coord_id, self.member_id])
-        self.send()
-        author = self.m.client(self.coord_id, mode="miak")
-        self.assertNotIn("Onayla ve kilitle", author.get(self.review).text)
-        self.assertIn("Kendi gönderdiğiniz", self.decide(who=author).text)
+        self.send(who=self.admin)
+        self.assertEqual(self.last()["actor_id"], self.m.admin)
+        self.assertNotIn("Onayla ve kilitle", self.admin.get(self.review).text)
+        self.assertIn("Başka onaycı gerekli", self.admin.get(self.queue).text)
+        self.assertIn("Kendi gönderdiğiniz", self.decide(who=self.admin).text)
+        self.assertEqual(self.last()["action"], "submit")
         teacher = self.m.client(self.member_id, mode="yurutucu")
-        for client in (self.admin, self.coord, teacher):
+        for client in (self.coord, teacher):
             self.assertEqual(client.get(self.queue).status_code, 403)
             self.assertEqual(self.decide(who=client).status_code, 403)
-        for client in (self.genel, self.committee, teacher):
+        for client in (self.genel, teacher):
             self.assertEqual(self.send("miak_map", who=client).status_code, 403)
+        self.assertIn("kilitlendi", self.decide(who=self.genel).text)
+        self.assertEqual(self.last()["actor_mode"], "genel")
+
+    def test_admin_approves_and_sees_pending(self):
+        self.send()
+        self.assertIn("MiAK onayları", self.admin.get("/").text)
+        self.assertIn("Onay bekleyen MiAK eşlemesi", self.admin.get("/").text)
+        self.assertIn("İncele", self.admin.get(self.queue).text)
+        self.assertIn("kilitlendi", self.decide(who=self.admin).text)
+        self.assertEqual(self.last()["actor_mode"], "admin")
+
+    def test_committee_role_removed(self):
+        self.m.d.execute("update users set miak_member=1 where id=?", (self.member_id,))
+        self.m.d.commit()
+        user = self.m.d.execute("select * from users where id=?", (self.member_id,)).fetchone()
+        self.assertNotIn("miak", service.login_modes(self.m.d, user))
+        self.assertNotIn("komisyon", self.admin.get("/koordinatorler").text.lower())
+        self.send()
+        teacher = self.m.client(self.member_id)
+        self.assertEqual(teacher.get(self.queue).status_code, 403)
+        self.assertEqual(self.decide(who=teacher).status_code, 403)
         self.assertEqual(self.last()["action"], "submit")
 
-    def test_committee_does_not_see_students_or_edit_grades(self):
-        self.send()
-        self.assertEqual(self.committee.get("/").location, self.queue)
-        for path in (self.queue, self.review):
-            response = self.committee.get(path)
-            self.assertEqual(response.status_code, 200)
-            self.assertNotIn("Mock Öğrenci", response.text)
-            self.assertNotIn("Grubumun sonuçları", response.text)
-        for path in (self.studio, self.studio + "/dosyalar", self.studio + "/csv", self.studio + "/miak.zip",
-                     self.studio + "/vize", "/ogrenci", "/miak", "/miak.csv", "/genel", "/hesaplar", "/koordinatorler"):
-            self.assertEqual(self.committee.get(path).status_code, 403, path)
-        self.assertEqual(self.m.post(self.committee, "/koordinatorler", {"act": "miak_committee"}).status_code, 403)
-        self.set_members([])
-        self.assertEqual(self.decide().status_code, 403)
-        self.assertEqual(self.last()["action"], "submit")
-        self.assertEqual(self.m.post(self.admin, "/koordinatorler",
-                                    {"act": "miak_committee", "members": [self.m.admin]}).status_code, 400)
+    def test_admin_alone_is_warned_to_appoint_general_coordinator(self):
+        service.set_general_coordinator(self.m.d, None, self.m.admin)
+        self.m.d.commit()
+        self.send(who=self.admin)
+        self.assertIn("genel koordinatör atayın", self.admin.get(self.studio + "?sekme=miak").text)
 
     def test_stale_forms_and_withdrawal(self):
         self.send()
@@ -150,7 +155,7 @@ class Approval(unittest.TestCase):
             self.send(mapping=mapping)
             self.assertEqual(self.last()["id"], old)
         self.assertEqual(db.criteria(self.m.course())["miak"], [["I.4"]] + [[] for _ in range(6)])
-        self.assertEqual(self.committee.get(self.review).status_code, 404)
+        self.assertEqual(self.approver.get(self.review).status_code, 404)
 
     def test_two_reviewers_cannot_record_conflicting_decisions(self):
         self.send()
@@ -164,7 +169,7 @@ class Approval(unittest.TestCase):
                                                   "reason": "Kurul kararı"}, follow_redirects=True)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            responses = [pool.submit(decide, self.committee, "approve"), pool.submit(decide, self.genel, "return")]
+            responses = [pool.submit(decide, self.approver, "approve"), pool.submit(decide, self.genel, "return")]
             pages = [r.result() for r in responses]
         self.assertTrue(all(r.status_code == 200 for r in pages))
         self.assertEqual(sum("sizden sonra değişti" in r.text for r in pages), 1)

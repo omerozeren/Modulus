@@ -47,7 +47,7 @@ PDF'ler veritabanında değil, veri klasöründeki `teslimler` dizininde saklan�
 
 ## MiAK onayı
 
-**Koordinatörler** sayfasından genel koordinatörü veya MiAK komisyonu üyelerini atayın. Stüdyo koordinatörü eşlemeyi kontrol edip onaya gönderir. Başka bir yetkili **MiAK onayları** ekranında gerekçeli karar verir. Onaylanan eşleme dönem için kilitlenir. Program matrisi ve iyileştirme raporu otomatik güncellenir. [Adım adım kullanım](belgeler/KULLANIM_KILAVUZU.md#miak-eşlemesi-ve-akademik-karar)
+Stüdyo koordinatörü eşlemeyi kontrol edip onaya gönderir. Sistem yöneticisi veya genel koordinatör **MiAK onayları** ekranında gerekçeli karar verir; kimse kendi başvurusunu onaylayamaz. Onaylanan eşleme dönem için kilitlenir. Program matrisi ve iyileştirme raporu otomatik güncellenir. [Adım adım kullanım](belgeler/KULLANIM_KILAVUZU.md#miak-eşlemesi-ve-akademik-karar)
 
 ## Belgeler
 

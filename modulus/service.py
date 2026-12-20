@@ -180,9 +180,6 @@ def merge_accounts(d: sqlite3.Connection, keep: int, drop: int, actor: int, dry:
         d.execute("update studio_coordinators set user_id=? where user_id=?", (keep, drop))
         if general_coordinator(d) == drop:
             d.execute("update meta set value=? where key='genel_koordinator'", (str(keep),))
-        if x["miak_member"]:
-            d.execute("update users set miak_member=1 where id=?", (keep,))
-            d.execute("update users set miak_member=0 where id=?", (drop,))
         # Geçmişteki kararın sahibi korunur. Birleştirilen hesabın bekleyen başvurusu
         # asıl hesapla onaylanmasın diye başvuruyu yeni kimlikle tekrar kaydet.
         for row in d.execute("select * from miak_current where action='submit' and actor_id=?", (drop,)).fetchall():
@@ -1112,8 +1109,6 @@ def login_modes(d: sqlite3.Connection, user: sqlite3.Row) -> list[str]:
     if karne_coordinator(d) == uid:
         out.append("karne")
     out += [f"coord:{s}" for s in sorted(coordinated_studios(d, uid), key=_roman_key)]
-    if "miak_member" in user.keys() and user["miak_member"]:
-        out.append("miak")
     kind = user["kind"] if "kind" in user.keys() else "yurutucu"
     if kind != "hakem" or d.execute("select 1 from group_teachers where user_id=? union select 1 from reviews "
                                     "where user_id=? and role in ('Dış 1','Dış 2') limit 1", (uid, uid)).fetchone():
@@ -1141,8 +1136,6 @@ def mode_label(mode: str | None) -> str:
         return "Yönetici"
     if mode == "genel":
         return "Genel koordinatör"
-    if mode == "miak":
-        return "MiAK komisyonu"
     if mode and mode.startswith("coord:"):
         return f"Stüdyo {mode[6:]} koordinatörü"
     return {"yurutucu": "Yürütücü", "hakem": "Hakem"}.get(mode or "", "")
@@ -1430,7 +1423,7 @@ def pending_summary(d: sqlite3.Connection, user_id: int, modes: list[str]) -> li
         elif m == "genel":
             n = d.execute("select count(*) from courses where closed=0").fetchone()[0]
             out.append((m, "Açık stüdyo-dönem", n))
-        if m in ("genel", "miak"):
+        if m == "genel":
             n = d.execute("select count(*) from miak_current where action='submit' and actor_id<>?",
                           (user_id,)).fetchone()[0]
             out.append((m, "Onay bekleyen MiAK eşlemesi", n))

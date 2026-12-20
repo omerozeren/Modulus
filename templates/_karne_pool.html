@@ -16,8 +16,8 @@
 <td>{% if r.errors %}<b class="k-error">{{ r.errors|join(' ') }}</b>{% else %}{{ 'Güncelle' if r.sid else 'Yeni' }}{% endif %}<div class="small">{{ r.warnings|join(' ') }}</div></td></tr>{% endfor %}</tbody></table></div>
 <div class="row"><a class="btn ghost" href="{{ url_for('karne') }}">Vazgeç</a>{% if errors %}<b class="k-error">Hataları düzeltip yeniden aktarın.</b>{% else %}<button class="clay">Aktarımı kaydet</button>{% endif %}</div></form></section>
 {% else %}
-<div class="row k-between"><div>{{ active_n }} aktif hesap · {{ pool_n }} toplam · {{ missing_n }} eksik geçmiş</div>
-<a href="{{ link('ogrenciler','','review') }}#adaylar">Plan dışı ve inceleme · {{ review_n }}</a>
+<div class="row k-between"><div>{{ active_n }} aktif öğrenci · {{ pool_n }} kayıtlı{% if missing_n %} · <span title="Önceki stüdyolarından en az birinin yürütücüsü kayıtlı değil">{{ missing_n }} öğrencinin önceki hocası bilinmiyor</span>{% endif %}</div>
+<a href="{{ link('ogrenciler','','review') }}#adaylar">Stüdyoya yerleşmeyen ve kontrol gereken · {{ review_n }}</a>
 {% if p and not p.final %}<form method="post">{{ form('refresh') }}<button class="ghost small">Havuzu yenile</button></form>{% endif %}</div>
 {% if stale %}<div class="flash">Havuz değişti. Güncel öneriler için havuzu yenileyin. Kesin listeler korunur.</div>{% endif %}
 <details class="card" {{ 'open' if not pool_n }}><summary>Excel’den aktar</summary>
@@ -32,8 +32,8 @@
 <form method="post" class="row">{{ form("student") }}<input type="hidden" name="active" value="1">
 <input type="text" name="number" placeholder="Öğrenci numarası" required><input type="text" name="name" placeholder="Ad soyad" required>{{ states('new') }}<button class="small">Ekle</button></form></details>
 {% if scope or flags=='review' %}
-<section id="adaylar" class="card"><h2>{{ 'STD '~scope if scope else 'Plan dışı ve inceleme' }} · {{ rows|length }} öğrenci</h2>
-<div class="row"><input type="search" placeholder="Numara veya ad ile ara" data-table="k-students"><select data-status><option value="">Tüm öğrenciler</option><option value="missing">Geçmiş eksik</option><option value="passive">Pasif hesaplar</option>{% for key,label in statuses.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+<section id="adaylar" class="card"><h2>{{ 'STD '~scope if scope else 'Stüdyoya yerleşmeyen ve kontrol gereken' }} · {{ rows|length }} öğrenci</h2>
+<div class="row"><input type="search" placeholder="Numara veya ad ile ara" data-table="k-students"><select data-status><option value="">Tüm öğrenciler</option><option value="missing">Önceki hocası bilinmiyor</option><option value="passive">Pasif hesaplar</option>{% for key,label in statuses.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
 <div class="tablebox k-scroll"><table id="k-students"><thead><tr><th>Öğrenci</th><th>Durum</th><th>Son stüdyo</th><th>Öneri</th><th>Geçmiş</th><th>İşlem</th></tr></thead><tbody>
 {% for r in rows %}<tr data-searchtext="{{ r.number }} {{ r.name }}" data-keys="{{ r.status }} {{ 'missing' if r.missing }} {{ 'passive' if not r.active }}">
 <td><b>{{ r.name }}</b><div class="small">{{ r.number }}</div></td><td>{{ statuses[r.status] if r.active else 'Pasif' }}</td>
@@ -44,7 +44,7 @@
 <select name="desired" aria-label="Planlanan stüdyo"><option value="auto">Otomatik · {{ r.suggested or '–' }}</option>
 {% for s in studios if s not in p.locked %}<option value="{{ s }}" {{ 'selected' if r.manual and r.studio==s }}>STD {{ s }}</option>{% endfor %}
 <option value="-" {{ 'selected' if r.manual and not r.studio }}>Dahil etme</option></select><button class="ghost small">Uygula</button></form></details>{% endif %}</td>
-<td>{% if r.missing %}<span class="k-warn">Eksik geçmiş</span>{% endif %}{{ history(r) }}</td>
+<td>{% if r.missing %}<span class="k-warn">Önceki hocası bilinmiyor</span>{% endif %}{{ history(r) }}</td>
 <td><details><summary>Düzenle</summary><form method="post">{{ form('student') }}<input type="hidden" name="sid" value="{{ r.sid }}">
 <input type="text" name="name" value="{{ r.name }}" aria-label="Öğrenci adı" required>{{ states(r.status) }}
 <label><input type="checkbox" name="active" value="1" {{ 'checked' if r.active }}> Hesap aktif</label>

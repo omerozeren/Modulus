@@ -34,6 +34,7 @@
 {{ side_link('Ana sayfa','M3 10L12 3L21 10V21H15V14H9V21H3Z',url_for('home'),side_ep=='home' and not request.args.get('studios')) }}
 {{ side_link('Stüdyolar',SIDE_STUDIOS,url_for('home',studios='1'),(side_ep=='home' and request.args.get('studios')) or side_ep in ('course','new_course','copy_course','files_page','submissions_page')) }}
 {{ side_link('Karne',SIDE_KARNE,url_for('karne'),side_ep=='karne') }}
+{{ side_link('MiAK onayları',SIDE_CHECK,url_for('miak_queue'),side_ep in ('miak_queue','miak_review')) }}
 <details {{ 'open' if side_ep in side_reports }}><summary class="side-item" title="Raporlar" aria-label="Raporlar">{{ side_icon(SIDE_REPORTS) }}<span>Raporlar</span></summary>
 <a href="{{ url_for('overview') }}">Genel bakış</a><a href="{{ url_for('miak_report') }}">MiAK raporu</a>
 <a href="{{ url_for('student') }}">Öğrenci geçmişi ve gelişimi</a><a href="{{ url_for('analysis_page') }}">Değerlendirme analizi</a></details>
@@ -44,7 +45,7 @@
 <a href="{{ url_for('backup') }}" title="Öğrenci PDF’leri ayrıca yedeklenir">Veritabanı yedeği</a><a href="{{ url_for('audit') }}">İşlem kayıtları</a></details>
 {% elif user %}
 {% if g.task_key != 'choose' %}
-{% if mode not in ('miak', 'karne') and not g.task_key.startswith(('grup:', 'ext:', 'hakem:')) %}{{ side_link('Stüdyolar',SIDE_STUDIOS,url_for('home'),side_ep in ('home','course','files_page','submissions_page')) }}{% endif %}
+{% if mode != 'karne' and not g.task_key.startswith(('grup:', 'ext:', 'hakem:')) %}{{ side_link('Stüdyolar',SIDE_STUDIOS,url_for('home'),side_ep in ('home','course','files_page','submissions_page')) }}{% endif %}
 {% if mode == 'karne' %}{{ side_link('Karne',SIDE_KARNE,url_for('karne'),side_ep=='karne') }}{% endif %}
 {% if can_review_miak %}{{ side_link('MiAK onayları',SIDE_CHECK,url_for('miak_queue'),side_ep in ('miak_queue','miak_review')) }}{% endif %}
 {% if can_reports or is_genel or my_studios %}<details {{ 'open' if side_ep in side_reports }}><summary class="side-item" title="Raporlar" aria-label="Raporlar">{{ side_icon(SIDE_REPORTS) }}<span>Raporlar</span></summary>

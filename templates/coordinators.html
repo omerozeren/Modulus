@@ -6,7 +6,7 @@
 {% for u in teachers %}<option value="{{ u.id }}" {{ 'selected' if karne_id == u.id }}>{{ u.name }} · {{ u.email or u.username }}</option>{% endfor %}</select>
 <button class="small">Kaydet</button><a href="{{ url_for('karne') }}">Karne ve Dönem Planlama</a></form></section>
 <h1>Stüdyo koordinatörleri</h1>
-<p class="lead">Stüdyo koordinatörü kendi stüdyosunun eşlemesini hazırlar. Genel koordinatör veya bir <a href="#komisyon">MiAK komisyonu üyesi</a> başvuruyu inceleyip karar verir.</p>
+<p class="lead">Stüdyo koordinatörü kendi stüdyosunun eşlemesini hazırlar. Sistem yöneticisi veya genel koordinatör <b>MiAK onayları</b> ekranında başvuruyu inceleyip karar verir. Kimse kendi gönderdiği eşlemeye karar veremez.</p>
 <form method="post" class="card"><input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="field" style="max-width:520px"><label for="genel">Genel koordinatör <span class="help">sekiz stüdyoyu izler ve raporlar; yürütücü ve hakem hesabı açabilir, yönetici ya da koordinatör hesabı açamaz</span></label>
 <select id="genel" name="genel" data-search><option value="">— atanmadı —</option>{% for u in teachers %}<option value="{{ u.id }}" {{ 'selected' if genel == u.id }}>{{ u.name }}{% if u.email %} · {{ u.email }}{% endif %}</option>{% endfor %}</select></div>
@@ -18,16 +18,5 @@
 {% endfor %}</tbody></table></div>
 <p class="small">Koordinatörü açılır listede ad ya da e-postayla arayıp seçin. Hesabı yoksa sağdaki iki kutuya ad soyadı ve kurumsal e-postayı yazın (Excel'den hücre hücre yapıştırabilirsiniz); seçim yerine o kullanılır. Bu e-postayla hesap varsa ona bağlanır, ikinci hesap açılmaz; ad soyad tek başına kimlik sayılmaz.{% if not demo %} Yeni hesapların parolaları bir kez gösterilir.{% endif %} Koordinatör, kendi stüdyosunda hakem olamaz; bağımsız (Dış) görüşleri varsa onları kilitleyene kadar o stüdyonun puanlarını göremez.</p>
 <button class="clay">Kaydet</button>
-</form>
-<form method="post" class="card" id="komisyon">
-<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="miak_committee">
-<h2>MiAK komisyonu</h2>
-<p>Üyelere <b>MiAK komisyonu girişi</b> açılır. Bu görev yalnızca eşlemeleri inceleme ve karar verme yetkisi sağlar. Üyeler kendi gönderdikleri eşlemeye karar veremez.</p>
-{% if teachers %}
-<fieldset class="miak-options"><legend>Karar vermeye yetkili hocalar</legend>
-{% for u in teachers %}<label><input type="checkbox" name="members" value="{{ u.id }}" {{ 'checked' if u.miak_member }}> {{ u.name }} <span class="small">· {{ u.username }}</span></label>{% endfor %}
-</fieldset>
-<button class="clay">Komisyonu kaydet</button>
-{% else %}<p>Önce <a href="{{ url_for('accounts') }}">Hesaplar</a> sayfasından hoca hesabı açın.</p>{% endif %}
 </form>
 {% endblock %}

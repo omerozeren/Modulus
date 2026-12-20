@@ -24,18 +24,22 @@
 {{ teacher_list(editgroup,'teacher') }}<div class="row"><label>Hedef <input type="number" name="aim" value="{{ editgroup.target if editgroup.custom else '' }}" placeholder="{{ editgroup.target }}" min="1"></label>
 <label>Maksimum <input type="number" name="maximum" value="{{ editgroup.max if editgroup.custom else '' }}" placeholder="{{ editgroup.max }}" min="1"></label><button>Değişiklikleri kaydet</button></div></form></section>{% endif %}
 {% for s,x in report.items() if scope==s and (x.n or x.groups) %}
-<section class="card"><div class="row k-between"><h2>STD {{ s }} · {{ x.n }} öğrenci</h2><div class="row">{{ reportlink('class','Sınıf Excel',s) }} {{ reportlink('lists','Sınıf PDF',s) }}</div></div>
+<section class="card"><h2>STD {{ s }} · {{ x.n }} öğrenci</h2>
 <div class="row k-health">
-{% for good,label,fl in [(not x.deficit,'Kapasite' if not x.deficit else 'Kapasite açığı '~x.deficit,'unplaced'),(x.size_ok,'Grup sayıları',''),(x.grades_ok,'Harf dağılımı',''),(x.repeats_ok,'Tekrar dağılımı','repeat'),(not x.overlaps,'Yürütücü tekrarı '~x.overlaps,'overlap')] %}
-<a class="{{ 'ok' if good else 'bad' if fl=='unplaced' else 'warn' }}" href="{{ link(tab,s,fl if not good else '') }}#liste">{{ '✓' if good else '!' }} {{ label }}</a>{% endfor %}
-{% if x.missing %}<a class="warn" href="{{ link(tab,s,'missing') }}#liste">Eksik geçmiş {{ x.missing }}</a>{% endif %}
+{% for good,label,fl,tip in [(not x.deficit,'Herkese yer var' if not x.deficit else x.deficit~' öğrenciye yer yok','unplaced','Grupların üst sınırı toplam öğrenci sayısını karşılıyor mu'),
+ (x.size_ok,'Grup büyüklükleri dengeli' if x.size_ok else 'Grup büyüklükleri dengesiz','','Gruplar arasındaki öğrenci sayısı farkı'),
+ (x.grades_ok,'Harf notları dengeli' if x.grades_ok else 'Harf notları gruplara dengesiz dağılmış','','Önceki stüdyo harf notlarının gruplara dağılımı'),
+ (x.repeats_ok,'Tekrar alanlar dengeli' if x.repeats_ok else 'Tekrar alanlar dengesiz','repeat','Dersi tekrar alan öğrencilerin gruplara dağılımı'),
+ (not x.overlaps,'Kimse eski hocasıyla değil' if not x.overlaps else x.overlaps~' öğrenci eski hocasıyla','overlap','Önceki stüdyolarda aynı yürütücüyle çalışmış öğrenciler')] %}
+<a class="{{ 'ok' if good else 'bad' if fl=='unplaced' else 'warn' }}" title="{{ tip }}" href="{{ link(tab,s,fl if not good else '') }}#liste">{{ '✓' if good else '!' }} {{ label }}</a>{% endfor %}
+{% if x.missing %}<a class="warn" title="Önceki stüdyolarından en az birinin yürütücüsü kayıtlı değil; eski hoca kontrolü bu öğrencilerde eksik kalır." href="{{ link(tab,s,'missing') }}#liste">{{ x.missing }} öğrencinin önceki hocası bilinmiyor</a>{% endif %}
 {% if x.unplaced %}<a class="bad" href="{{ link(tab,s,'unplaced') }}#liste">Atanamayan {{ x.unplaced }}</a>{% endif %}</div>
-<div class="tablebox"><table><thead><tr><th>Grup</th><th>Yürütücü</th><th>Öğrenci / Üst sınır</th><th>Önceki ort.</th><th>Tekrar</th><th>Hoca tekrarı</th><th>Liste</th></tr></thead><tbody>
+<div class="tablebox"><table><thead><tr><th>Grup</th><th>Yürütücü</th><th>Öğrenci / Üst sınır</th><th title="Öğrencilerin önceki stüdyo puanlarının ortalaması">Önceki not ort.</th><th>Tekrar alan</th><th title="Önceki stüdyolarda bu yürütücüyle çalışmış öğrenci">Eski hocasıyla</th></tr></thead><tbody>
 {% for gr in x.groups %}<tr><td>{{ gr.code }} {% if locked %}<a href="{{ url_for('karne',tab=tab,plan=p.id,studio=s,group=gr.code) }}#edit">Düzenle</a>{% endif %}</td><td>{% for uid in gr.teachers %}{{ names[uid] }}{{ ', ' if not loop.last }}{% endfor %}</td>
-<td>{{ gr.n }} / {{ gr.max }}</td><td>{{ gr.avg|r1 }}</td><td>{{ gr.repeats }}</td><td>{{ gr.overlaps }}</td><td>{{ reportlink('class','Excel',s,gr.code) }} · {{ reportlink('lists','PDF',s,gr.code) }}</td></tr>{% endfor %}</tbody></table></div>
+<td>{{ gr.n }} / {{ gr.max }}</td><td>{{ gr.avg|r1 }}</td><td>{{ gr.repeats }}</td><td>{{ gr.overlaps }}</td></tr>{% endfor %}</tbody></table></div>
 <details><summary>Harf notu dağılımı</summary><div class="tablebox"><table><thead><tr><th>Grup</th>{% for grade in x.grades %}<th>{{ grade }}</th>{% endfor %}<th>Tekrar</th></tr></thead>
 <tbody>{% for gr in x.groups %}<tr><td>{{ gr.code }}</td>{% for grade in x.grades %}<td>{{ gr.letters.get(grade,0) }}</td>{% endfor %}<td>{{ gr.repeats }}</td></tr>{% endfor %}</tbody></table></div></details></section>{% endfor %}
 <section class="card" id="liste"><div class="row"><h2>Öğrenciler · {{ rows|length }}</h2><input type="search" placeholder="Numara veya ad ara" data-table="k-assigned"><a href="{{ link(tab,scope) }}#liste">Filtreyi kaldır</a><a href="{{ link(tab,scope,'pin') }}#liste">Sabitler</a></div>
 <div class="tablebox k-scroll"><table id="k-assigned"><thead><tr><th>Öğrenci</th><th>Stüdyo</th><th>Grup</th><th>Önceki not</th><th>Kontrol</th><th>İşlem</th></tr></thead>
 <tbody>{% for r in rows %}<tr data-searchtext="{{ r.number }} {{ r.name }}"><td>{{ r.number }} · {{ r.name }}</td><td>{{ r.studio }}</td><td>{{ r.group or 'Atanamadı' }} {{ '· Sabit' if r.pin }} {{ '· Pasif' if r.off }}</td><td>{{ r.grade or '–' }} · {{ r.score|r1 }} {{ '· Tekrar' if r.repeat }}</td>
-<td class="small">{{ 'Eksik geçmiş' if r.missing }} {{ why[r.sid] }}</td><td><a href="{{ link(tab,scope,flags,r.sid) }}#edit">Düzenle / Geçmiş</a></td></tr>{% endfor %}</tbody></table></div></section>
+<td class="small">{{ 'Önceki hocası bilinmiyor' if r.missing }} {{ why[r.sid] }}</td><td><a href="{{ link(tab,scope,flags,r.sid) }}#edit">Düzenle / Geçmiş</a></td></tr>{% endfor %}</tbody></table></div></section>

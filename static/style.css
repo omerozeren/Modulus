@@ -358,3 +358,11 @@ fieldset.logintype{border:0;padding:0;display:flex;gap:18px;flex-wrap:wrap}field
 .k-steps a{padding:6px;font-size:14px}
 }
 @media print{.admin-shell{padding-left:0}.k-steps,.k-action{display:none}}
+
+/* Karne · tek İndir menüsü */
+.karne .k-download{position:relative}
+.karne .k-download>summary{list-style:none;cursor:pointer}
+.karne .k-download>summary::-webkit-details-marker{display:none}
+.karne .k-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:flex;flex-direction:column;gap:6px;min-width:290px;max-height:70vh;overflow:auto;padding:14px 16px;background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.karne .k-menu b{margin-top:8px}.karne .k-menu b:first-child{margin-top:0}
+.karne .k-more td{text-align:center;padding:6px}

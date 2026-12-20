@@ -1,8 +1,8 @@
 <div class="grid k-counts">
-{% for n,cap in [(p.rows|selectattr('active')|list|length,'Aktif öğrenci'),(totals.n,'Dağıtıma dahil'),(teachable|length,'Görevlendirilebilir yürütücü'),(planned,'Planlanan grup'),(jobs|length,'Görevli yürütücü')] %}
+{% for n,cap in [(p.rows|selectattr('active')|list|length,'Aktif öğrenci'),(totals.n,'Dağıtıma dahil'),(teachable|length,'Yürütücü hesabı'),(planned,'Planlanan grup'),(jobs|length,'Gruba atanan yürütücü')] %}
 <div class="card kpi"><div class="n">{{ n }}</div><div class="l">{{ cap }}</div></div>{% endfor %}</div>
 <div class="row">
-<details><summary>Görevlendirilmemiş yürütücüler · {{ teachable|length-jobs|length }}</summary>
+<details><summary>Henüz gruba atanmamış yürütücüler · {{ teachable|length-jobs|length }}</summary>
 {% for uid,u in teachable.items() if uid not in jobs %}{{ u.name }}{{ ', ' if not loop.last }}{% else %}Tümü görevli{% endfor %}</details>
 </div>
 <details class="card" id="hesap" {{ 'open' if staff_preview is defined }}><summary>Yürütücü hesabı ekle</summary>

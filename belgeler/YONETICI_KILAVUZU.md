@@ -24,7 +24,7 @@ Sol üstteki Menü düğmesiyle gezinme alanını daraltıp genişletin. Ana say
 ## Pilotu başlatma
 
 1. **Hesaplar** sayfasında yürütücü ve hakemleri tanımlayın. Hesapları kurumsal e-posta veya personel numarasıyla ayırın. Yeni hesap parolaları bir kez gösterilir.
-2. **Koordinatörler** sayfasından stüdyo koordinatörlerini seçin. MiAK başvurularını incelemek üzere genel koordinatör veya en az bir komisyon üyesi atayın.
+2. **Koordinatörler** sayfasından stüdyo koordinatörlerini seçin. Kendi gönderdiğiniz MiAK başvurularını onaylayacak bir genel koordinatör atayın.
 3. **Koordinatörler** sayfasından Karne Koordinatörünü belirleyin. Stüdyo koordinatörü ders içeriğini yeni bir taslakta hazırlayabilir.
 4. [Karne ve Dönem Planlama](KARNE_KILAVUZU.md) üzerinden öğrencileri aktarın, dönem önerilerini inceleyin ve grup planını kesinleştirin.
 5. Bağımsız jüri havuzunu, görev dağılımını ve hakemleri kontrol edin. Puanlamadan önce ağırlıkları, kritik ölçütleri ve eşikleri bölüm kararlarıyla karşılaştırın.
@@ -34,9 +34,9 @@ Sol üstteki Menü düğmesiyle gezinme alanını daraltıp genişletin. Ana say
 
 ## MiAK onay yetkisi
 
-**Koordinatörler → MiAK komisyonu** bölümünde mevcut hoca hesaplarını işaretleyip **Komisyonu kaydet** düğmesine basın. Bu işlem üstteki koordinatör atamalarından bağımsızdır. Yetkiyi kaldırmak için işareti kaldırıp tekrar kaydedin. Komisyon girişi öğrenci bilgilerine, puanlara ve stüdyo dosyalarına erişim vermez.
+Ayrı bir MiAK komisyonu yoktur. Sistem yöneticisi veya genel koordinatör sol menüdeki **MiAK onayları** ekranında gerekçeli karar verir. Gerekçeye kurul karar numarasını yazın. Ana sayfadaki **Onay bekleyen MiAK eşlemesi** kutusu bekleyen başvuruları gösterir.
 
-Genel koordinatör veya görevlendirilen üyelerden biri gerekçeli karar verir. Başvuruyu gönderen kişi başka bir rolle giriş yapsa bile kendi başvurusunu karara bağlayamaz. Yönetici üyeleri belirler ve süreci izler. Onay veren kişinin hesabı ayrı olmalıdır.
+Başvuruyu gönderen kişi başka bir rolle giriş yapsa bile kendi başvurusunu karara bağlayamaz. Eşlemeyi yönetici gönderdiyse genel koordinatör, stüdyo koordinatörü gönderdiyse yönetici veya genel koordinatör karar verir.
 
 Güncellemede eski dönemlerin eşlemeleri ve öğrenci notları korunur. Kayıtlı akademik kararı bulunmayan dönemler **Taslak** durumundadır. Önceki dönemleri program raporuna almak için her birinin eşlemesini onaya gönderin. Kapanmış dönemin taslağını da gönderebilirsiniz. Dönemi yeniden açmak onay kilidini kaldırmaz.
 

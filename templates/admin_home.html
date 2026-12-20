@@ -3,7 +3,7 @@
 {% if not request.args.get('studios') %}
 <h1>Ana sayfa</h1><p class="lead">Genel durum ve bekleyen işlemler</p>
 <div class="grid">
-{% for value,label,link in [(opened,'Açık stüdyo',url_for('home',studios=1)),(pending.plans,'Açık dönem planı',url_for('karne')),(pending['Eksik'],'Eksik değerlendirme',url_for('overview')),(pending['Hakemde'],'Hakem bekleyen proje',url_for('overview'))] %}
+{% for value,label,link in [(opened,'Açık stüdyo',url_for('home',studios=1)),(pending.plans,'Açık dönem planı',url_for('karne')),(pending['Eksik'],'Eksik değerlendirme',url_for('overview')),(pending['Hakemde'],'Hakem bekleyen proje',url_for('overview')),(pending.miak,'Onay bekleyen MiAK eşlemesi',url_for('miak_queue'))] %}
 <a class="card kpi" style="text-decoration:none" href="{{ link }}"><div class="n">{{ value }}</div><div class="l">{{ label }}</div></a>{% endfor %}</div>
 {% if not cards %}<div class="card"><h2>Henüz stüdyo yok</h2><a href="{{ url_for('new_course') }}">Yeni stüdyo kur</a> · <a href="{{ url_for('karne') }}">Dönem planına başla</a></div>
 {% elif pending['Eksik'] or pending['Hakemde'] %}

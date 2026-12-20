@@ -21,9 +21,8 @@ MODULUS başlık satırını tanır, sütunları eşleştirir (yanlışsa tablon
 
 | Rol | Ne yapar |
 |---|---|
-| Sistem yöneticisi (1 kişi) | Bütün hesap türlerini açar; hesap kapatma, parola sıfırlama, kimlik tamamlama ve yedek yalnızca ondadır. Kapanmış dönemi yeniden açar. |
+| Sistem yöneticisi (1 kişi) | Bütün hesap türlerini açar; hesap kapatma, parola sıfırlama, kimlik tamamlama ve yedek yalnızca ondadır. Kapanmış dönemi yeniden açar. MiAK başvurularını karara bağlar. |
 | Genel koordinatör (1 kişi) | Stüdyoları izler ve raporlar. MiAK başvurularını karara bağlar. Yürütücü ve hakem hesabı açar. Not girmez, stüdyo ayarı değiştirmez, hakem olamaz. |
-| MiAK komisyonu üyesi | Kendisine açılan komisyon girişinde eşlemeleri inceler, onaylar veya gerekçesiyle düzeltme ister. Öğrenci bilgileri ve notlar bu girişte görünmez. |
 | Karne Koordinatörü | Merkezi havuzu yönetir, dönem planını ve grup dağılımını hazırlar, kesinleştirir ve günceller. |
 | Stüdyo koordinatörü | Akademik taslağı, ölçütleri, teslim tarihlerini, bağımsız jüriyi, hakemleri, MİAK ve kapanışı yönetir. |
 | Yürütücü | Kendi grubunu değerlendirir, teslimleri ve devamsızlığı izler, ek süre ve şifre işlemlerini yapar. Bağımsız görevlerini ayrı açar. |
@@ -145,7 +144,7 @@ Her işaretleme kendiliğinden kişisel taslak olarak kaydedilir.
 1. **Stüdyo koordinatörü** olarak stüdyoyu açın. **MİAK** sekmesinden eşlemeyi açın. Şablon ölçütleriyle kurulan dönemde sistem öneri getirir. Özel ölçüt kullandıysanız ilişkileri kontrol edin.
 2. **Eşlemeyi düzenle ve onaya gönder** bölümünde ölçüt adını açın. Stüdyoda ölçülen 1–5 temel yeterliliği seçin. Bazı ölçütler yalnızca jüri puanına katılacaksa ilgili kutuyu işaretleyin. Aynı yeterlilik birden fazla ölçüte bağlanabilir. MODULUS bir dönem için en fazla beş farklı yeterlilikle başvuru alır. Eksik eşlemeyi **Taslağı kaydet** ile saklayabilirsiniz.
 3. İsterseniz akademik açıklama ekleyin. **Onaya gönder** ile o anda görünen seçimler kaydedilir. İnceleme sırasında ölçütler ve eşleme kilitlenir. Karar verilmeden önce **Başvuruyu geri çek** ile tekrar düzenleyebilirsiniz.
-4. **Genel koordinatör** veya **MiAK komisyonu** girişiyle **MiAK onayları → İncele** sayfasını açın. Karar gerekçesini veya kurul karar numarasını yazın. **Düzeltme iste** ile öneriyi açıklamanızla birlikte geri gönderebilirsiniz. Koordinatör düzenledikten sonra yeniden başvurur.
+4. **Sistem yöneticisi** veya **genel koordinatör** olarak **MiAK onayları → İncele** sayfasını açın. Karar gerekçesini veya kurul karar numarasını yazın. **Düzeltme iste** ile öneriyi açıklamanızla birlikte geri gönderebilirsiniz. Koordinatör düzenledikten sonra yeniden başvurur.
 5. **Onayla ve kilitle** işlemi o dönemin ölçütlerini ve eşlemesini kalıcı olarak kilitler. Başvuruyu gönderen kişi kendi başvurusunu onaylayamaz. Yeni dönem kendi taslağıyla başlar.
 
 Jüri üyeleri yalnızca olağan değerlendirmeyi yapar. Eşleme değişiklikleri notları değiştirmez. Stüdyo ekranı onay öncesi sonuçları ön izleme olarak gösterir. Program raporu ve matris yalnızca onaylı dönemleri kapsar. Eksik, devamsız ve hakem kararı bekleyen projeler yeterlilik oranına katılmaz.

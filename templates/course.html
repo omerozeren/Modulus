@@ -8,7 +8,7 @@
 {% block body %}
 <div class="row" style="justify-content:space-between">
 <div><div class="small">{{ c.term }}</div><h1>Stüdyo {{ c.studio }} · {{ crit.topic }}</h1></div>
-<div class="row no-print">{% if manage or is_genel %}<a class="btn clay" href="{{ url_for('submissions_page', cid=c.id) }}">Teslimler ve tarihler</a><a class="btn clay" href="{{ url_for('files_page', cid=c.id) }}">Dosyalar ve MiAK</a>{% endif %}{% if not blind %}<a class="btn ghost" href="{{ url_for('export', cid=c.id) }}">Excel için indir (CSV)</a><a class="btn ghost" href="{{ url_for('miak_zip', cid=c.id) }}">MiAK arşivi</a>{% endif %}<button class="ghost" onclick="window.print()">Yazdır / PDF</button></div>
+<div class="row no-print">{% if manage or is_genel %}<a class="btn clay" href="{{ url_for('submissions_page', cid=c.id) }}">Teslimler ve tarihler</a><a class="btn clay" href="{{ url_for('files_page', cid=c.id) }}">Dosyalar ve MiAK</a>{% endif %}{% if not blind %}<a class="btn ghost" href="{{ url_for('export', cid=c.id) }}">Excel için indir (CSV)</a>{% endif %}<button class="ghost" onclick="window.print()">Yazdır / PDF</button></div>
 </div>
 <p class="small">Koordinatör: <b>{{ coord.name if coord else 'atanmadı' }}</b>{% if is_sys %} · <a href="{{ url_for('coordinators_page') }}">değiştir</a>{% endif %} · <a href="{{ url_for('course', cid=c.id, sekme='miak') }}">MiAK eşlemesi</a> {{ badge(state) }}</p>
 {% if blind %}<div class="flash">Bu stüdyoda size atanmış {{ blind }} bağımsız jüri görevi henüz kilitlenmedi. Kör değerlendirme kuralı gereği, kendi görüşlerinizi kilitleyene kadar puanlar, rapor ve indirmeler gizlidir.{% if manage %} Stüdyo ayarlarını yönetebilirsiniz.{% endif %}</div>{% endif %}
@@ -191,15 +191,15 @@
 {% if tab == 'miak' %}
 <section class="card" id="miak-ozet">
 <div class="row" style="justify-content:space-between"><h2 style="margin:0">MİAK özeti</h2>
-<div class="row no-print">{% if manage or is_genel %}<a class="btn ghost small" href="{{ url_for('files_page', cid=c.id) }}">Dosyalar ve elle seçim</a>{% endif %}
+<div class="row no-print">{% if manage or is_genel %}<a class="btn ghost small" href="{{ url_for('files_page', cid=c.id) }}">Örnekleri ve dosyaları düzenle</a>{% endif %}
 {% if msum.blocked %}<span class="small">İndirme kapalı</span>{% else %}<a class="btn clay small" href="{{ url_for('miak_zip', cid=c.id) }}">MİAK arşivini indir (ZIP)</a><a class="btn ghost small" href="{{ url_for('course_pdf', cid=c.id) }}">Ders dosyası PDF</a>{% endif %}</div></div>
 {% if msum.blocked %}<div class="flash">{{ msum.blocked }} {{ independent_task(c.id) }}</div>
 {% else %}
 <div class="tablebox"><table><thead><tr><th>Bölüm</th><th>Durum</th><th>Eksik ya da bekleyen</th></tr></thead><tbody>
 {% for p in msum.parts %}<tr><td><b>{{ p.label }}</b></td><td><span class="chip {{ 'Tamam' if p.ok else ('Taslak' if p.need is defined and not p.need else 'Eksik') }}">{{ p.text }}</span></td>
-<td class="small">{% for x, link in p.gaps or [] %}<a href="{{ link }}">{{ x }}</a><br>{% endfor %}{% if not p.ok and not p.gaps and p.link and p.need is undefined %}<a href="{{ p.link }}">Kayda git</a><br>{% endif %}{% for x in p.wait %}<span style="color:var(--muted)">{{ x }}</span><br>{% endfor %}</td></tr>{% endfor %}
+<td class="small">{% if p.hint %}<span style="color:var(--muted)">{{ p.hint }}</span><br>{% endif %}{% for x, link in p.gaps or [] %}<a href="{{ link }}">{{ x }}</a><br>{% endfor %}{% if not p.ok and not p.gaps and p.link and p.need is undefined %}<a href="{{ p.link }}">Kayda git</a><br>{% endif %}{% for x in p.wait %}<span style="color:var(--muted)">{{ x }}</span><br>{% endfor %}</td></tr>{% endfor %}
 </tbody></table></div>
-<p class="small">Geçerli örnek sayıları mevcut seçim kurallarından gelir. Notu henüz girilmemiş ya da kurala uyan öğrencisi olmayan örnek alanı eksik sayılmaz; gri satırlarda bilgi olarak gösterilir. Elle seçim, onay, PDF ve ZIP önceki gibi çalışır.</p>
+<p class="small">Örnek projeler (İyi, Orta, Sınırda geçer) notlara göre kendiliğinden seçilir ve öğrencinin yüklediği PDF'e bağlanır. Notu henüz girilmemiş alanlar eksik sayılmaz, gri yazılır.</p>
 {% endif %}
 </section>
 <div id="miak-esleme">
@@ -214,14 +214,14 @@
 {% if can_review_miak %}<a class="btn clay small" href="{{ url_for('miak_review', cid=c.id) }}">Başvuruyu incele</a>{% endif %}
 {% if manage %}<form method="post" action="{{ act_url }}" class="no-print" onsubmit="return confirm('Başvuru geri çekilsin mi?')">{{ tok('miak_withdraw') }}<input type="hidden" name="revision" value="{{ last.id }}"><button class="ghost small">Başvuruyu geri çek</button></form>{% endif %}
 {% elif state == 'return' %}<p class="flash"><b>{{ last.actor_name }} düzeltme istedi</b><br>{{ last.reason }}</p>
-{% else %}<p>Önerilen ilişkileri kontrol edin. Genel koordinatör veya MiAK komisyonu üyelerinden biri başvuruyu inceleyebilir.</p>{% endif %}
+{% else %}<p>Önerilen ilişkileri kontrol edin. Sistem yöneticisi veya genel koordinatör başvuruyu inceleyebilir.</p>{% endif %}
 {% if state != 'approve' %}<p class="small"><b>Ön izleme</b> · Onaylanana kadar bu dönem program raporuna girmez.</p>{% endif %}
-{% if manage and state != 'approve' and not has_reviewer %}<p class="flash">Bu başvuruyu inceleyecek ayrı bir yetkili bulunmuyor. {% if is_sys %}<a href="{{ url_for('coordinators_page') }}">Koordinatörler</a> sayfasından bir genel koordinatör veya MiAK komisyonu üyesi atayın.{% else %}Sistem yöneticisinden genel koordinatör veya MiAK komisyonu üyesi atamasını isteyin.{% endif %}</p>{% endif %}
+{% if manage and state != 'approve' and not has_reviewer %}<p class="flash">Bu başvuruyu inceleyecek ayrı bir yetkili bulunmuyor. {% if is_sys %}Başvuruyu siz gönderdiğiniz için <a href="{{ url_for('coordinators_page') }}">Koordinatörler</a> sayfasından bir genel koordinatör atayın.{% else %}Sistem yöneticisinden genel koordinatör atamasını isteyin.{% endif %}</p>{% endif %}
 <p class="small">MiAK hesabı final notunu değiştirmez. Eşlenen ölçütlerde üç ana görüşün ortalaması alınır. Hedef, öğrencilerin en az %{{ '%g'|format(bench) }}’inin 2 veya üzeri düzeye ulaşmasıdır.</p>
 {% if miak_warn %}<div class="flash">{{ miak_warn }}</div>{% endif %}
 {% if prev_notes %}<div class="minimum small"><b>Önceki dönemden iyileştirme notları</b>{% for code, n in prev_notes.items() %}<br><b>{{ code }}</b> ({{ n.term }}) · {{ n.note }} · {{ n.owner }} {{ n.due }} {{ n.proof }}
-{% if not blind and code in prior and code in miak_rep and prior[code].pct is not none and miak_rep[code].pct is not none %}<b> · 2+ oranı %{{ prior[code].pct }} → %{{ miak_rep[code].pct }}</b>{% endif %}{% endfor %}</div>{% endif %}
-{% if miak_rep and not blind %}<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Ölçütler</th><th class="num">Öğrenci</th><th class="num">Ort.</th><th class="num">2+ oranı</th><th>İyileştirme notu (sonraki döneme)</th></tr></thead><tbody>
+{% if not blind and code in prior and code in miak_rep and prior[code].pct is not none and miak_rep[code].pct is not none %}<b> · yeterli öğrenci %{{ prior[code].pct }} → %{{ miak_rep[code].pct }}</b>{% endif %}{% endfor %}</div>{% endif %}
+{% if miak_rep and not blind %}<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Ölçütler</th><th class="num">Öğrenci</th><th class="num">Ort.</th><th class="num" title="Düzeyi 2 (asgari yeterli) ve üstü olan öğrencilerin oranı">Yeterli öğrenci</th><th>İyileştirme notu (sonraki döneme)</th></tr></thead><tbody>
 {% for code, r in miak_rep.items() %}{% set o = miak.OUTCOMES[code] %}<tr><td><b>{{ code }}</b> {{ o.name }}</td><td class="small">{{ o.level }}</td>
 <td class="small">{% for lab in crit.labels %}{% if code in crit.miak[loop.index0] %}<span style="white-space:nowrap">{{ lab }}</span> {% endif %}{% endfor %}</td>
 <td class="num">{{ r.n }}</td><td class="num">{{ '–' if r.mean is none else r.mean }}</td>

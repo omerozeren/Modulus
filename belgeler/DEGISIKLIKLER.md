@@ -4,6 +4,7 @@
 - Yönetici işlemleri daraltılabilir sol menüde altı başlıkta toplandı.
 - Karne dört adıma ayrıldı. Son adım, dönem, stüdyo ve kaydedilmemiş yürütücü seçimleri kullanıcıya göre saklanır.
 - Yürütücünün ilk ekranı Grubum oldu. Dört teslimin sayıları ve yarım kalan değerlendirmeye dönüş bağlantısı eklendi.
+- Ayrı MiAK komisyonu kaldırıldı. MiAK eşlemelerini sistem yöneticisi veya genel koordinatör onaylar; gönderen kendi başvurusuna karar veremez. Eski komisyon üyeleri bu girişi artık görmez, geçmiş kararlar korunur.
 
 [Kılavuz](KARNE_KILAVUZU.pdf) · [Testler](TEST_SONUCLARI.pdf)
 

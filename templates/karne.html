@@ -21,6 +21,19 @@
 {% for uid in h.teachers %}{{ names.get(uid,'–') }}{{ ', ' if not loop.last }}{% else %}Yürütücü bilgisi yok{% endfor %}
 {% if h.unresolved %} · Eşleşmedi · {{ h.unresolved|join(', ') }}{% endif %}</p>{% else %}<p>Geçmiş kayıt yok.</p>{% endfor %}</details>
 {%- endmacro %}
+{% macro downloads(s) %}{% set one_s = s and s in p.distributed %}
+{% if one_s or p.ready %}<details class="k-download"><summary class="btn ghost small">İndir ▾</summary><div class="k-menu">
+{% if one_s %}<b>STD {{ s }} · öğrencilere duyurulabilir</b>
+{{ reportlink('class','Sınıf listesi · Excel',s) }}{{ reportlink('lists','Sınıf listesi · PDF',s) }}
+{% for gr in report[s].groups %}{{ reportlink('class','Grup '~gr.code~' · Excel',s,gr.code) }}{{ reportlink('lists','Grup '~gr.code~' · PDF',s,gr.code) }}{% endfor %}
+<b>STD {{ s }} · yalnız komisyon için</b><span class="small">Önceki notları ve geçmişi içerir.</span>
+{{ reportlink('excel','Komisyon listesi · Excel',s) }}{{ reportlink('balance','Denge raporu · PDF',s) }}{% endif %}
+{% if p.ready %}<b>Tüm dönem{{ '' if p.final else ' · taslaklar dahil' }}</b>
+{{ reportlink('class','Duyuru listeleri · Excel') }}{{ reportlink('lists','Duyuru listeleri · PDF') }}
+<span class="small">Aşağıdakiler yalnız komisyon içindir.</span>
+{{ reportlink('excel','Komisyon listesi · Excel') }}{{ reportlink('plan','Dönem planı · PDF') }}{{ reportlink('staff','Görevlendirme · PDF') }}{{ reportlink('balance','Denge raporu · PDF') }}{% endif %}
+</div></details>{% endif %}
+{% endmacro %}
 {% macro action(s, stats, label) %}
 {% set publish = tab=='kesin' %}
 {% set again = (s in p.distributed) if s else (remaining|select('in',p.distributed)|list|length) %}
@@ -45,10 +58,13 @@
 {% if review is defined %}{% include "_karne_pool.html" %}
 {% else %}
 <div class="tablebox"><table id="k-summary"><thead><tr><th>Stüdyo</th><th>Yeni gelen</th><th>Tekrar</th><th>Toplam</th>
-{% if tab in ('ogrenciler','plan') %}<th>Önerilen grup</th>{% endif %}<th>Grup</th><th>Yürütücü</th><th>{{ 'Kapasite açığı' if tab=='plan' else 'Yerleşen' }}</th><th>Durum</th></tr></thead><tbody>
+{% if tab in ('ogrenciler','plan') %}<th>Önerilen grup</th>{% endif %}<th>Grup</th><th>Yürütücü</th><th {% if tab=='plan' %}title="Grupların üst sınırına sığmayan öğrenci sayısı"{% endif %}>{{ 'Yer eksiği' if tab=='plan' else 'Yerleşen' }}</th><th>Durum</th></tr></thead><tbody>
+{% set ns = namespace(full=0, empty=0) %}
+{% for s,x in report.items() %}{% set gs=config[s] if p and tab=='plan' else x.groups %}{% if x.n or gs or (p and s in p.locked) or s==scope %}{% set ns.full = ns.full + 1 %}{% endif %}{% endfor %}
 {% for s,x in report.items() %}{% set gs=config[s] if p and tab=='plan' else x.groups %}
+{% set empty = ns.full and not (x.n or gs or (p and s in p.locked) or s==scope) %}{% if empty %}{% set ns.empty = ns.empty + 1 %}{% endif %}
 {% set openurl=link(tab,s)~'#details' %}{% set gap=[0,x.n-(gs|sum(attribute='max'))]|max %}
-<tr class="k-click {{ 'chosen' if s==scope }}" data-href="{{ openurl }}"><td><a href="{{ openurl }}">STD {{ s }}</a></td><td>{{ x.new }}</td><td>{{ x.repeat }}</td><td><b>{{ x.n }}</b></td>
+<tr class="k-click {{ 'chosen' if s==scope }} {{ 'k-empty' if empty }}" data-href="{{ openurl }}" {{ 'hidden' if empty }}><td><a href="{{ openurl }}">STD {{ s }}</a></td><td>{{ x.new }}</td><td>{{ x.repeat }}</td><td><b>{{ x.n }}</b></td>
 {% if tab in ('ogrenciler','plan') %}<td>{{ x.suggested }}</td>{% endif %}<td>{{ gs|length }}</td><td>{{ gs|sum(attribute='teachers',start=[])|length }}</td>
 <td>{{ gap if tab=='plan' else x.n-x.unplaced }}</td>
 <td>{% if p and s in p.locked %}<span class="chip Tamam">Kesinleşti</span>
@@ -58,7 +74,8 @@
 {% elif s not in p.distributed %}Dağıtıma hazır{% if gs|rejectattr('teachers')|list %} <span class="small">· yürütücüsüz</span>{% endif %}
 {% elif x.unplaced %}<span class="k-error">{{ x.unplaced }} atanamadı</span>
 {% elif gs|rejectattr('teachers')|list %}<span class="k-warn">Dağıtıldı · yürütücü bekliyor</span>{% else %}Dağıtıldı{% endif %}</td></tr>
-{% endfor %}</tbody>
+{% endfor %}
+{% if ns.empty %}<tr class="k-more"><td colspan="9"><button type="button" class="ghost small" data-show-empty>Öğrencisi olmayan {{ ns.empty }} stüdyoyu da göster</button></td></tr>{% endif %}</tbody>
 {% if p %}<tfoot><tr><th>Toplam</th><th>{{ totals.new }}</th><th>{{ totals.repeat }}</th><th>{{ totals.n }}</th>{% if tab in ('ogrenciler','plan') %}<th>{{ totals.suggested }}</th>{% endif %}<th>{{ planned }}</th><th>{{ jobs|length }}</th><th>{{ totals.deficit if tab=='plan' else totals.n-totals.unplaced }}</th><th>{{ p.locked|length }} kesin</th></tr></tfoot>{% endif %}</table></div>
 <div id="details"></div>
 {% if tab=='ogrenciler' %}
@@ -73,13 +90,10 @@
 {{ action(scope,one,'STD '~scope~' stüdyosunu kesinleştir' if tab=='kesin' else 'STD '~scope~(' · Yeniden dağıt' if scope in p.distributed else ' · Dengeli dağıt')) }}
 {% elif locked %}<b>STD {{ scope }} · Kesin liste</b>
 {% elif not scope %}<span class="small">Ayrıntılar için bir stüdyo seçin.</span>{% endif %}
-{% if remaining %}{{ action('',whole,'Tüm dönemi kesinleştir' if tab=='kesin' else ('Tüm bölümü yeniden dağıt' if remaining|select('in',p.distributed)|list else 'Tüm bölümü dengeli dağıt')) }}{% endif %}</div>
+<div class="row">{% if remaining %}{{ action('',whole,'Tüm dönemi kesinleştir' if tab=='kesin' else ('Tüm bölümü yeniden dağıt' if remaining|select('in',p.distributed)|list else 'Tüm bölümü dengeli dağıt')) }}{% endif %}{{ downloads(scope) }}</div></div>
 {% if drafts %}<p class="small">Kaydetmeyi bekleyen stüdyolar {% for s in drafts %}<a href="{{ link('plan',s) }}#details">STD {{ s }}</a> {% endfor %}</p>{% endif %}
 {% if scope and scope in p.pending %}<div class="flash">Mevcut dağılım korunuyor. Yeni grup planı yeniden dağıtım onayıyla uygulanır. <a href="{{ link('dagitim',scope) }}">Dağıtıma git</a></div>{% endif %}
 {% if tab=='kesin' and remaining and not whole.ready %}<p class="small">Tüm dönem için eksik yürütücüleri ve dağıtımları tamamlayın. Hazır stüdyoları ayrı ayrı kesinleştirebilirsiniz.</p>{% endif %}
-{% if p.ready %}<details class="card"><summary>{{ 'Dönem çıktıları' if p.final else 'Dönem çıktıları · taslaklar dahil' }}</summary>
-<div class="row"><b>Duyuru listeleri</b>{{ reportlink('class','Excel') }} {{ reportlink('lists','PDF') }}</div>
-<div class="row"><b>Komisyon</b>{{ reportlink('excel','Excel indir') }} {{ reportlink('plan','Dönem planı PDF') }} {{ reportlink('staff','Görevlendirme PDF') }} {{ reportlink('balance','Denge raporu PDF') }}</div></details>{% endif %}
 {% if staffless %}<div class="flash">STD {{ scope }} · {{ staffless|join(', ') }} {{ 'grubu' if staffless|length==1 else 'grupları' }} yürütücüsüz dağıtıldı. Eski hoca kontrolü yürütücü seçilince yapılır. <a href="{{ link('plan',scope) }}#details">Yürütücüleri seçin</a>, sonra burada önerilen eşleşmeyi uygulayın ya da yeniden dağıtın. Kesinleştirmede her grupta yürütücü olmalı.</div>{% endif %}
 {% if suggestion %}<section class="card k-match"><h2>Önerilen yürütücü eşleşmesi</h2>
 <p>Öğrenciler gruplarında kalır, yalnız yürütücüler yer değiştirir. Eski hocasıyla karşılaşan öğrenci <b>{{ suggestion.before }}</b> → <b>{{ suggestion.after }}</b>.</p>
@@ -87,7 +101,6 @@
 <form method="post">{{ form('match') }}<input type="hidden" name="studio" value="{{ scope }}"><button class="clay" {{ 'disabled' if scope in drafts }}>Önerilen eşleşmeyi uygula</button></form>
 <p class="small">Ortak gruplar yalnız aynı sayıda yürütücüsü olan gruplarla yer değiştirir. Daha iyi sonuç için yeniden dağıtım da yapabilirsiniz: yürütücüler artık bilindiği için öğrenciler de eski hocalarına göre dağıtılır.</p></section>{% endif %}
 {% if scope and scope in p.distributed %}
-<div class="row">{{ reportlink('excel','STD '~scope~' · Excel indir',scope) }} {{ reportlink('balance','Denge raporu',scope) }} <a href="#liste">Manuel düzenle</a></div>
 {% include "_karne_result.html" %}
 {% elif scope %}<a href="{{ link('plan',scope) }}#details">STD {{ scope }} yürütücülerini kontrol et</a>{% endif %}
 {% endif %}

@@ -28,14 +28,20 @@
 <td>{% if note %}{{ note.note }}<br>{{ note.owner }} {{ note.due }} {{ note.proof }}<br><span class="small">{{ note.name }} · {{ note.at }} UTC</span>{% else %}<a href="{{ url_for('course',cid=c.id,sekme='miak') }}#miak">Not ekle</a>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% else %}<p class="small">Onaylı dönemlerde hedefin altına düşen yeterlilikler ve yazılan iyileştirme notları burada gösterilir.</p>{% endif %}</section>
 
-{% for area, area_name, items in miak.AREAS %}
-<h2 style="margin-top:22px">{{ area }} · {{ area_name }}</h2>
-<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Stüdyolar</th><th class="num">Proje</th><th class="num">Tekil öğrenci</th><th class="num">Ortalama düzey</th><th class="num">2+ oranı</th></tr></thead><tbody>
-{% for r in rows if r.area == area %}<tr {% if r.n == 0 %}style="opacity:.6"{% endif %}><td><a href="{{ url_for('visit',kod=r.code,donem=term) }}"><b>{{ r.code }}</b> {{ r.name }}</a></td><td class="small">{{ r.level }}</td><td class="small">{{ r.studios|join(', ') or '–' }}</td>
+{% macro outcome_tables(list) %}{% for area, area_name, items in miak.AREAS if list|selectattr('area','equalto',area)|list %}
+<h3 style="margin-top:18px">{{ area }} · {{ area_name }}</h3>
+<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Stüdyolar</th><th class="num">Proje</th><th class="num">Tekil öğrenci</th><th class="num">Ortalama düzey</th><th class="num" title="Düzeyi 2 (asgari yeterli) ve üstü olan öğrencilerin oranı">Yeterli öğrenci</th></tr></thead><tbody>
+{% for r in list if r.area == area %}<tr><td><a href="{{ url_for('visit',kod=r.code,donem=term) }}"><b>{{ r.code }}</b> {{ r.name }}</a></td><td class="small">{{ r.level }}</td><td class="small">{{ r.studios|join(', ') or '–' }}</td>
 <td class="num">{{ r.n or '–' }}</td><td class="num">{{ r.unique or '–' }}</td><td class="num">{{ '–' if r.mean is none else r.mean }}</td>
-<td class="num">{% if r.pct is none %}<span class="small">{{ 'Kesinleşmiş not yok' if r.studios else 'Onaylı stüdyo eşlemesi yok' }}</span>{% else %}<span class="chip {{ 'Tamam' if r.ok else 'Hakemde' }}">%{{ r.pct }}</span>{% endif %}</td></tr>{% endfor %}
-</tbody></table></div>
-{% endfor %}
+<td class="num">{% if r.pct is none %}<span class="small">{{ 'Kesinleşmiş not yok' if r.studios else 'Stüdyoda ölçülmüyor' }}</span>{% else %}<span class="chip {{ 'Tamam' if r.ok else 'Hakemde' }}">%{{ r.pct }}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% endfor %}{% endmacro %}
+{% set measured = rows|selectattr('studios')|list %}{% set unmeasured = rows|rejectattr('studios')|list %}
+<section class="card"><h2>Stüdyolarda ölçülen yeterlilikler · {{ measured|length }}</h2>
+{% if measured %}{{ outcome_tables(measured) }}
+{% else %}<p>Henüz onaylı stüdyo eşlemesi yok. Bir stüdyonun eşlemesi onaylandığında ölçtüğü yeterlilikler burada görünür.</p>{% endif %}</section>
+{% if unmeasured %}<details class="card"><summary>Stüdyolarda ölçülmeyen yeterlilikler · {{ unmeasured|length }}</summary>
+<p class="small">Bu yeterlilikler için kanıt kuramsal ve diğer mesleki derslerin dosyalarından gelir.</p>
+{{ outcome_tables(unmeasured) }}</details>{% endif %}
 <p class="small" style="margin-top:10px">Tarih/kuram, teknoloji ve meslek ortamı yeterliliklerinin çoğu kuramsal derslerde kazandırılır; stüdyolarda ölçülmeyenler için kanıt o derslerin dosyalarından gelir. Kodlar MODULUS'a aittir, adlar ve düzeyler MiAK belgesindendir.</p>
 
 <section class="card" id="dersler"><h2>Diğer mesleki dersler</h2>

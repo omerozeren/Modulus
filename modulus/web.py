@@ -33,6 +33,8 @@ from . import xlsx
 BASE = Path(__file__).resolve().parent.parent
 
 
+# MiAK eşlemesine yönetici veya genel koordinatör karar verir; gönderen kendi başvurusuna karar veremez.
+REVIEW_MODES = ("admin", "genel")
 ROLE_LABEL = service.ROLE_NAMES  # "Dış 1" → "Bağımsız jüri 1" (veritabanındaki rol adları değişmez)
 
 
@@ -182,14 +184,10 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
         if g.task_key.startswith(("ext:", "grup:", "hakem:")) and "cid" in (request.view_args or {}):
             if g.task_key.split(":")[1] != str(request.view_args["cid"]):
                 abort(403)
-        # Aynı kişi başka girişlerde yürütücü veya hakem olabilir. Komisyon ekranını ayrı tut.
+        # Aynı kişi başka girişlerde yürütücü veya hakem olabilir. Karne ekranını ayrı tut.
         if g.mode == "karne" and request.endpoint not in (
                 "home", "karne", "karne_export", "karne_template", "my_tasks", "open_task", "switch_mode",
                 "login", "logout", "change_password", "health", "static", "exhibition", "exhibition_image", None):
-            abort(403)
-        if g.mode == "miak" and request.endpoint not in (
-                "home", "miak_queue", "miak_review", "switch_mode", "change_password", "my_tasks", "open_task",
-                "login", "logout", "health", "static", "exhibition", "exhibition_image", None):
             abort(403)
         if g.user and g.user["must_change"] and not demo and request.endpoint not in ("change_password", "logout",
                                                                                      "static", "health"):
@@ -224,7 +222,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
     def ctx():
         u = g.get("user")
         return {"user": u, "student": g.get("student"), "demo": demo, "csrf": session.get("csrf"), "LEVEL_NAMES": rules.LEVEL_NAMES,
-                "can_review_miak": g.get("mode") in ("genel", "miak"),
+                "can_review_miak": g.get("mode") in REVIEW_MODES,
                 "ROLE_LABEL": ROLE_LABEL, "is_sys": bool(u and u["role"] == "admin"),
                 "my_studios": sorted(my_studios(), key=miak._roman) if u else [],
                 "mode": g.get("mode"), "mode_label": service.mode_label(g.get("mode")),
@@ -674,8 +672,6 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
             return redirect(url_for("karne"))
         if g.task_key.startswith(("ext:", "grup:", "hakem:")):
             return redirect(url_for("my_tasks"))
-        if g.mode == "miak":
-            return redirect(url_for("miak_queue"))
         states = {}
         if my_studios():
             states = {r["course_id"]: miak.STATES[r["action"]] for r in
@@ -690,6 +686,8 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
             current = [summary for course,summary in cards if not course["closed"]]
             pending = {key:sum(x["count"][key] for x in current) for key in ("Eksik","Hakemde")}
             pending["plans"] = g.d.execute("select count(*) from karne_plans where final=0").fetchone()[0]
+            pending["miak"] = g.d.execute("select count(*) from miak_current where action='submit' and actor_id<>?",
+                                          (g.user["id"],)).fetchone()[0]
             return render_template("admin_home.html", cards=cards, coords=service.coordinators(g.d),
                                    miak_states=states, pending=pending, opened=len(current),
                                    keys=sorted(my_studios(), key=miak._roman))
@@ -929,8 +927,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
         crit.setdefault("miak", [[] for _ in crit["labels"]])
         history = miak.history(g.d, cid)
         applicant = history[0]["actor_id"] if history and history[0]["action"] == "submit" else g.user["id"]
-        reviewer = g.d.execute("select 1 from users where active=1 and role='teacher' and id<>? "
-                               "and (miak_member=1 or id=?) limit 1",
+        reviewer = g.d.execute("select 1 from users where active=1 and id<>? and (role='admin' or id=?) limit 1",
                                (applicant, service.general_coordinator(g.d))).fetchone()
         notes, prev_notes = service.improvement_notes(g.d, c)
         prior = {}
@@ -1054,6 +1051,13 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
         miss = [name for key, name in evidence.FIELDS.items() if key != "feedback" and not fields.get(key)]
         out["parts"].append({"label": "Ders dosyası", "ok": not miss, "text": "tamam" if not miss else
                              "eksik: " + ", ".join(miss), "link": files_url + "#ders-dosyasi", "wait": []})
+        res_gaps = [(f"Grup {unit} · {fs.CATEGORIES[cat]}", f"{files_url}#u-{unit}")
+                    for unit in data["us"] for cat in ("kaynak", "surec")
+                    if not any(f["available"] for f in data["by"].get((unit, cat), []))]
+        n_res = 2 * len(data["us"])
+        out["parts"].append({"label": "Grup kaynakları", "ok": not res_gaps,
+                             "text": f"{n_res - len(res_gaps)}/{n_res} yüklendi", "gaps": res_gaps, "wait": [],
+                             "hint": "Yürütücü yükler: stüdyo programı, okuma listesi, ara jüri ve süreç notları"})
         st = miak.current(g.d, c["id"])
         out["parts"].append({"label": "Yeterlilik eşlemesi", "ok": bool(st and st["action"] == "approve"),
                              "text": miak.STATES[st["action"]] if st else "Taslak", "link": "#miak-esleme", "wait": []})
@@ -1562,21 +1566,6 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
                 dbm.log(g.d, g.user["id"], "Karne koordinatörlüğü", uid or "Kaldırıldı")
                 flash("Karne koordinatörü güncellendi.")
                 return redirect(url_for("coordinators_page"))
-            if f.get("act") == "miak_committee":
-                g.d.execute("begin immediate")
-                selected = set(f.getlist("members"))
-                eligible = {str(u["id"]): u for u in g.d.execute(
-                    "select * from users where role='teacher' and active=1")}
-                if not selected <= eligible.keys():
-                    abort(400)
-                for uid, teacher in eligible.items():
-                    member = uid in selected
-                    if member != bool(teacher["miak_member"]):
-                        g.d.execute("update users set miak_member=? where id=?", (member, uid))
-                        dbm.log(g.d, g.user["id"], "MiAK komisyonuna eklendi" if member else
-                                "MiAK komisyonundan çıkarıldı", f"{teacher['name']} (#{uid})")
-                flash("MiAK komisyonu kaydedildi.")
-                return redirect(url_for("coordinators_page") + "#komisyon")
             for s in studios:
                 choice, new_name = f.get(f"u_{s}", ""), " ".join(f.get(f"new_{s}", "").split())
                 nn, ne = " ".join(f.get(f"newname_{s}", "").split()), f.get(f"newemail_{s}", "").strip()
@@ -1663,7 +1652,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
     @app.get("/miak/onay")
     @login_required()
     def miak_queue():
-        if g.mode not in ("genel", "miak"):
+        if g.mode not in REVIEW_MODES:
             abort(403)
         items = g.d.execute("select c.term,c.studio,h.* from miak_current h join courses c on c.id=h.course_id "
                             "where h.action in ('submit','return','approve') "
@@ -1673,11 +1662,11 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
     @app.route("/miak/onay/<int:cid>", methods=["GET", "POST"])
     @login_required()
     def miak_review(cid):
-        if g.mode not in ("genel", "miak"):
+        if g.mode not in REVIEW_MODES:
             abort(403)
         if request.method == "POST":
             g.d.execute("begin immediate")
-            # Oturum açıkken komisyon veya genel koordinatör yetkisi alınmış olabilir.
+            # Oturum açıkken genel koordinatörlük kaldırılmış olabilir.
             actor = g.d.execute("select * from users where id=? and active=1", (g.user["id"],)).fetchone()
             if not actor or g.mode not in service.login_modes(g.d, actor):
                 abort(403)
@@ -1698,7 +1687,6 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
         history = miak.history(g.d, cid)
         if not history or history[0]["action"] not in ("submit", "approve", "return"):
             abort(404)
-        # Komisyonun öğrenci listesi, puanlar veya ders dosyaları için yetkisi yoktur.
         return render_template("miak_review.html", c=c, crit=dbm.criteria(history[0]), last=history[0],
                                history=history, miak=miak)
 
@@ -1915,7 +1903,7 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
                             "lines": [("Bağımsız jüri", f"{done}/{len(rows)}")],
                             "url": url_for("ext_page", cid=c["id"], r=nxt["rid"]) if nxt
                             else url_for("ext_page", cid=c["id"]), "done": nxt is None})
-            if not out and "hakem" not in modes and "miak" not in modes:
+            if not out and "hakem" not in modes:
                 out.append({"key": "yurutucu", "mode": "yurutucu", "title": "Jüri görevlerim",
                             "lines": [("Açık görev", "yok")], "url": url_for("home"), "done": True})
         if "hakem" in modes:
@@ -1928,14 +1916,9 @@ def create_app(data_dir: Path, demo: bool = False, *, pilot: bool = False, stora
                             "title": f"Stüdyo {c['studio']} · hakemlik · {c['term']}",
                             "lines": [("Hakem kararı", f"{len(items) - wait}/{len(items)}")],
                             "url": url_for("moderation", cid=c["id"]), "done": not wait})
-            if not hc and not out and "miak" not in modes:
+            if not hc and not out:
                 out.append({"key": "hakem", "mode": "hakem", "title": "Hakemlik",
                             "lines": [("Atanan stüdyo", "yok")], "url": url_for("home"), "done": True})
-        if "miak" in modes:
-            n = g.d.execute("select count(*) from miak_current where action='submit' and actor_id<>?",
-                            (uid,)).fetchone()[0]
-            out.append({"key": "miak", "mode": "miak", "title": "MİAK komisyonu",
-                        "lines": [("Onay bekleyen eşleme", f"{n}")], "url": url_for("miak_queue"), "done": not n})
         return out
 
     def member_values(src: dict | None) -> dict:
