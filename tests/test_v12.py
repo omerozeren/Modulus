@@ -189,7 +189,13 @@ class Landing(V10):
         self.assertIn('id="admin-menu"',home)
         for name in ("Ana sayfa","Stüdyolar","Karne","Raporlar","Yayınlar","Ayarlar"):
             self.assertIn(f'title="{name}"',home)
-        self.assertNotIn('id="admin-menu"',self.staff(self.m.uid("Cem Doğan"),"yurutucu").get("/gorevlerim").text)
+        tasks=self.staff(self.m.uid("Cem Doğan"),"yurutucu").get("/gorevlerim").text
+        self.assertNotIn('id="admin-menu"',tasks)
+        self.assertIn('id="side-menu"',tasks)
+        for name in ("Stüdyolar","Görevlerim","Parola"):
+            self.assertIn(f'title="{name}"',tasks)
+        for name in ("Ayarlar","Yayınlar","Hesaplar","Raporlar","Karne"):
+            self.assertNotIn(f'title="{name}"',tasks)
 
     def test_resume_and_counts(self):
         uid=self.m.uid("Cem Doğan")

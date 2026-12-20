@@ -10,30 +10,61 @@
 <script src="{{ url_for('static', filename='teslim.js') }}" defer></script>
 <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
 </head>
-<body data-instance="{{ instance_id }}" {{ 'class=admin-shell' if is_sys }}>
-{% if is_sys %}
-{% macro icon(path) %}<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="{{ path }}"/></svg>{% endmacro %}
-{% macro item(label,path,url,active) %}<a class="side-item" title="{{ label }}" aria-label="{{ label }}" href="{{ url }}" {% if active %}aria-current="page"{% endif %}>{{ icon(path) }}<span>{{ label }}</span></a>{% endmacro %}
-{% set ep=request.endpoint %}
+{% set side_user = user or student %}
+<body data-instance="{{ instance_id }}" {{ 'class=admin-shell' if side_user }}>
+{% if side_user %}
+{% macro side_icon(path) %}<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="{{ path }}"/></svg>{% endmacro %}
+{% macro side_link(label,path,url,active) %}<a class="side-item" title="{{ label }}" aria-label="{{ label }}" href="{{ url }}" {% if active %}aria-current="page"{% endif %}>{{ side_icon(path) }}<span>{{ label }}</span></a>{% endmacro %}
+{% set side_ep=request.endpoint %}
+{% set SIDE_STUDIOS='M3 4H10V11H3ZM14 4H21V11H14ZM3 15H10V21H3ZM14 15H21V21H14Z' %}
+{% set SIDE_KARNE='M5 4H19V21H5ZM9 2V6M15 2V6M8 11H16M8 15H13' %}
+{% set SIDE_REPORTS='M3 3V21H22M8 16V11M13 16V5M18 16V8' %}
+{% set SIDE_BOOK='M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20' %}
+{% set SIDE_CHECK='M9 12L11 14L15 10M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18' %}
+{% set SIDE_PEOPLE='M9 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M3 21V20a6 6 0 0 1 12 0V21M16 3.5a4 4 0 0 1 0 7.5M21 21V20a6 6 0 0 0-4-5.6' %}
+{% set SIDE_TASKS='M9 6H20M9 12H20M9 18H20M4 6H4.01M4 12H4.01M4 18H4.01' %}
+{% set SIDE_LOCK='M5 11H19V21H5ZM8 11V7a4 4 0 0 1 8 0V11' %}
+{% set SIDE_UPLOAD='M12 15V3M7 8L12 3L17 8M4 15V21H20V15' %}
+{% set SIDE_CLOCK='M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7V12L15 15' %}
+{% set side_reports=('overview','student','analysis_page','miak_report') %}
 <aside class="admin-side no-print">
-<button class="side-toggle" type="button" aria-expanded="true" aria-controls="admin-menu" title="Menüyü daralt" aria-label="Menüyü daralt">{{ icon('M3 5h18M3 12h18M3 19h18') }}<span>Menü</span></button>
-<nav id="admin-menu" aria-label="Yönetici menüsü">
-{{ item('Ana sayfa','M3 10L12 3L21 10V21H15V14H9V21H3Z',url_for('home'),ep=='home' and not request.args.get('studios')) }}
-{{ item('Stüdyolar','M3 4H10V11H3ZM14 4H21V11H14ZM3 15H10V21H3ZM14 15H21V21H14Z',url_for('home',studios='1'),(ep=='home' and request.args.get('studios')) or ep in ('course','new_course','copy_course','files_page','submissions_page')) }}
-{{ item('Karne','M5 4H19V21H5ZM9 2V6M15 2V6M8 11H16M8 15H13',url_for('karne'),ep=='karne') }}
-<details {{ 'open' if ep in ('overview','student','analysis_page','miak_report') }}><summary class="side-item" title="Raporlar" aria-label="Raporlar">{{ icon('M3 3V21H22M8 16V11M13 16V5M18 16V8') }}<span>Raporlar</span></summary>
+<button class="side-toggle" type="button" aria-expanded="true" aria-controls="{{ 'admin-menu' if is_sys else 'side-menu' }}" title="Menüyü daralt" aria-label="Menüyü daralt">{{ side_icon('M3 5h18M3 12h18M3 19h18') }}<span>Menü</span></button>
+<nav id="{{ 'admin-menu' if is_sys else 'side-menu' }}" aria-label="{{ 'Yönetici menüsü' if is_sys else 'Öğrenci menüsü' if not user else 'Menü' }}">
+{% if is_sys %}
+{{ side_link('Ana sayfa','M3 10L12 3L21 10V21H15V14H9V21H3Z',url_for('home'),side_ep=='home' and not request.args.get('studios')) }}
+{{ side_link('Stüdyolar',SIDE_STUDIOS,url_for('home',studios='1'),(side_ep=='home' and request.args.get('studios')) or side_ep in ('course','new_course','copy_course','files_page','submissions_page')) }}
+{{ side_link('Karne',SIDE_KARNE,url_for('karne'),side_ep=='karne') }}
+<details {{ 'open' if side_ep in side_reports }}><summary class="side-item" title="Raporlar" aria-label="Raporlar">{{ side_icon(SIDE_REPORTS) }}<span>Raporlar</span></summary>
 <a href="{{ url_for('overview') }}">Genel bakış</a><a href="{{ url_for('miak_report') }}">MiAK raporu</a>
 <a href="{{ url_for('student') }}">Öğrenci geçmişi ve gelişimi</a><a href="{{ url_for('analysis_page') }}">Değerlendirme analizi</a></details>
-{{ item('Yayınlar','M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',url_for('showcase_admin'),ep=='showcase_admin') }}
-<details {{ 'open' if ep in ('accounts','student_accounts','coordinators_page','audit') }}><summary class="side-item" title="Ayarlar" aria-label="Ayarlar">{{ icon('M3 7H8M12 7H21M3 17H13M17 17H21M8 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M13 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0') }}<span>Ayarlar</span></summary>
+{{ side_link('Yayınlar',SIDE_BOOK,url_for('showcase_admin'),side_ep=='showcase_admin') }}
+<details {{ 'open' if side_ep in ('accounts','student_accounts','coordinators_page','audit') }}><summary class="side-item" title="Ayarlar" aria-label="Ayarlar">{{ side_icon('M3 7H8M12 7H21M3 17H13M17 17H21M8 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M13 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0') }}<span>Ayarlar</span></summary>
 <a href="{{ url_for('accounts') }}">Hesaplar</a><a href="{{ url_for('coordinators_page') }}">Koordinatörler</a>
 <a href="{{ url_for('student_accounts') }}">Öğrenciler ve depolama</a>
 <a href="{{ url_for('backup') }}" title="Öğrenci PDF’leri ayrıca yedeklenir">Veritabanı yedeği</a><a href="{{ url_for('audit') }}">İşlem kayıtları</a></details>
+{% elif user %}
+{% if g.task_key != 'choose' %}
+{% if mode not in ('miak', 'karne') and not g.task_key.startswith(('grup:', 'ext:', 'hakem:')) %}{{ side_link('Stüdyolar',SIDE_STUDIOS,url_for('home'),side_ep in ('home','course','files_page','submissions_page')) }}{% endif %}
+{% if mode == 'karne' %}{{ side_link('Karne',SIDE_KARNE,url_for('karne'),side_ep=='karne') }}{% endif %}
+{% if can_review_miak %}{{ side_link('MiAK onayları',SIDE_CHECK,url_for('miak_queue'),side_ep in ('miak_queue','miak_review')) }}{% endif %}
+{% if can_reports or is_genel or my_studios %}<details {{ 'open' if side_ep in side_reports }}><summary class="side-item" title="Raporlar" aria-label="Raporlar">{{ side_icon(SIDE_REPORTS) }}<span>Raporlar</span></summary>
+{% if can_reports %}<a href="{{ url_for('overview') }}">Genel bakış</a><a href="{{ url_for('miak_report') }}">MiAK raporu</a>{% endif %}
+{% if is_genel or my_studios %}<a href="{{ url_for('student') }}">Öğrenci geçmişi</a><a href="{{ url_for('analysis_page') }}">Değerlendirme analizi</a>{% endif %}</details>{% endif %}
+{% if is_genel or my_studios %}{{ side_link('Sergi ve bülten',SIDE_BOOK,url_for('showcase_admin'),side_ep=='showcase_admin') }}{% endif %}
+{% if can_accounts %}{{ side_link('Hesaplar',SIDE_PEOPLE,url_for('accounts'),side_ep=='accounts') }}{% endif %}
+{% endif %}
+{{ side_link('Görevlerim',SIDE_TASKS,url_for('my_tasks'),side_ep in ('my_tasks','open_task')) }}
+{{ side_link('Parola',SIDE_LOCK,url_for('change_password'),side_ep=='change_password') }}
+{% else %}
+{{ side_link('Teslimlerim',SIDE_UPLOAD,url_for('student_home'),side_ep=='student_home') }}
+{{ side_link('Geçmiş stüdyolarım',SIDE_CLOCK,url_for('student_past'),side_ep in ('student_past','student_past_detail')) }}
+{{ side_link('Şifre değiştir',SIDE_LOCK,url_for('change_password'),side_ep=='change_password') }}
+{% endif %}
 </nav></aside>
 <script>
 (() => {
   const body=document.body, toggle=document.querySelector(".side-toggle"), narrow=matchMedia("(max-width:760px)");
-  const key="modulus-side-{{ user.id }}";
+  const key="modulus-side-{{ ('u'~user.id) if user else ('s'~student.id) }}";
   function set(open) {
     body.classList.toggle("side-small",!open);
     toggle.setAttribute("aria-expanded",open);
@@ -57,23 +88,11 @@
 {% if demo %}<div class="demo">Deneme kipi · örnek veriler · parola sorulmaz. Gerçek öğrenci bilgisi girmeyin.</div>{% endif %}
 <header class="top"><div class="in">
 <a class="brand" href="{{ url_for('home') }}"><svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true"><circle cx="6" cy="15" r="4" fill="none" stroke="#F4F2EC" stroke-width="2"/><circle cx="15" cy="15" r="5" fill="#E8865A"/><circle cx="24" cy="15" r="4" fill="none" stroke="#F4F2EC" stroke-width="2"/></svg>MODULUS</a>
-{% if student and not user %}<nav aria-label="Öğrenci menüsü">
-<a href="{{ url_for('student_home') }}">Teslimlerim</a>
-<a href="{{ url_for('student_past') }}">Geçmiş stüdyolarım</a>
-<a href="{{ url_for('change_password') }}">Şifre değiştir</a>
+{% if student and not user %}<nav aria-label="Oturum">
+<span class="small">{{ student.name or student.number }}</span>
 <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost small">Çıkış</button></form>
 </nav>{% endif %}
-{% if user %}<nav aria-label="Ana menü">
-{% if not is_sys and g.task_key != 'choose' %}
-{% if mode not in ('miak', 'karne') and not g.task_key.startswith(('grup:', 'ext:', 'hakem:')) %}<a href="{{ url_for('home') }}">Stüdyolar</a>{% endif %}
-{% if mode == 'karne' %}<a href="{{ url_for('karne') }}">Karne ve Dönem Planlama</a>{% endif %}
-{% if can_review_miak %}<a href="{{ url_for('miak_queue') }}">MiAK onayları</a>{% endif %}
-{% if can_reports %}<a href="{{ url_for('overview') }}">Genel bakış</a>{% endif %}
-{% if is_genel or my_studios %}<a href="{{ url_for('student') }}">Öğrenci geçmişi</a><a href="{{ url_for('analysis_page') }}">Değerlendirme analizi</a><a href="{{ url_for('showcase_admin') }}">Sergi ve bülten</a>{% endif %}
-{% if can_reports %}<a href="{{ url_for('miak_report') }}">MiAK raporu</a>{% endif %}
-{% if can_accounts %}<a href="{{ url_for('accounts') }}">Hesaplar</a>{% endif %}
-{% endif %}
-{% if not is_sys %}<a href="{{ url_for('my_tasks') }}">Görevlerim</a>{% endif %}
+{% if user %}<nav aria-label="Oturum">
 {% if request.endpoint != 'my_tasks' and mode!='karne' and (task_title or mode_label) %}<span class="small" title="Açık görev">{{ task_title or mode_label }}</span>{% endif %}
 <a href="{{ url_for('change_password') }}">{{ user.name }}</a>
 <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost small">Çıkış</button></form>

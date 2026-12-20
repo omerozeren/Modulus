@@ -32,6 +32,10 @@ Stüdyo satırını seçin. Varsayılan minimum 10, hedef 11 ve maksimum 12 öğ
 
 Her grupta **Yürütücü seç** ile bir veya daha fazla hocayı işaretleyin. Ortak grubun kapasitesi kişi sayısıyla artar. Gerekirse hedefi ve üst sınırı değiştirin. Aynı stüdyo içinde bir yürütücü tek gruba bağlanır. Diğer stüdyolardaki görevleri ekranda görünür. Önceki grubun kadrosunu getirmek için **Önceki dönemden grup ve yürütücü önerisi al** seçeneğini kullanın.
 
+Yürütücüler henüz belli değilse grupları boş bırakıp dağıtıma geçebilirsiniz. Boş gruplar kapasiteye, harf notuna ve tekrar dengesine göre dolar. Eski hoca kontrolü yürütücüler seçildiğinde yapılır. Kesinleştirmede her grupta en az bir yürütücü olmalıdır.
+
+Hesabı olmayan hocaları **Yürütücü hesabı ekle** ile açın. Excel'den ad soyad ile kurumsal e-posta veya personel numarasını yapıştırın. Önce **Önizle** ile kontrol edin, sonra **Hesapları aç** düğmesine basın. Hesabı olan kişiye yeni hesap açılmaz. Yeni parolalar bir kez görüntülenir.
+
 Seçimleriniz kişisel taslakta otomatik saklanır. **Planı kaydet** ile seçili stüdyoya uygulayın. **Taslağı geri al** son kaydedilen planı geri getirir. Grup kaldırıldığında veya kapasite mevcut öğrenci sayısının altına indiğinde eski dağılım korunur. Yeni planın uygulanması için sonraki adımda yeniden dağıtımı onaylayın.
 
 Stüdyo koordinatörü ders bilgilerini, ölçütleri ve MİAK eşlemesini önceki dönemden akademik taslağa kopyalayabilir. Aynı dönemin boş taslağı kesinleştirmede kullanılır. Taslak yoksa mevcut stüdyo şablonu kullanılır. Öğrencisi bulunan veya kapalı stüdyonun üzerine yeni dağılım yazılmaz.
@@ -45,6 +49,8 @@ Seçtiğiniz stüdyoda **Dengeli dağıt** ile ilk dağılımı oluşturun. **Ye
 Öncelik doğru stüdyo, tek kayıt, üst kapasite ve sabitlerdedir. Sistem daha sonra yürütücü tekrarlarını, grup büyüklüklerini, tekrar alan öğrencileri ve harf dağılımını dengeler. Uygun öğrenci değişimleriyle ortalama farkını azaltır. Tüm hedeflerin aynı anda sağlanması her zaman mümkün olmayabilir.
 
 **Düzenle / Geçmiş** ile bir öğrenciyi taşıyın, başka bir öğrenciyle yer değiştirin veya sabitleyin. **Yeniden dağıt** sabitleri korur. Kontenjan yetmiyorsa kapasiteyi veya grup sayısını düzenleyin. Atanamayan öğrenci varken kesinleştirme yapılamaz.
+
+Yürütücüleri dağıtımdan sonra seçtiyseniz stüdyo ekranında **Önerilen yürütücü eşleşmesi** görünür. Sistem, öğrencilerin eski hocalarıyla en az karşılaşacağı yerleşimi önerir. **Önerilen eşleşmeyi uygula** yalnız yürütücülerin yerini değiştirir. Öğrenciler gruplarında kalır. Ortak gruplar yalnız aynı sayıda yürütücüsü olan gruplarla yer değiştirir. Öğrencileri de eski hocalarına göre yerleştirmek için **Yeniden dağıt** kullanılabilir.
 
 ## 4. Kesinleştirme
 

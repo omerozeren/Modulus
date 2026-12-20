@@ -5,6 +5,14 @@
 <details><summary>Görevlendirilmemiş yürütücüler · {{ teachable|length-jobs|length }}</summary>
 {% for uid,u in teachable.items() if uid not in jobs %}{{ u.name }}{{ ', ' if not loop.last }}{% else %}Tümü görevli{% endfor %}</details>
 </div>
+<details class="card" id="hesap" {{ 'open' if staff_preview is defined }}><summary>Yürütücü hesabı ekle</summary>
+<p class="small">Hesabı olmayan yürütücüleri buradan açın. Excel'den yapıştırın: ad soyad ve kurumsal e-posta ya da personel no. Hesabı olan kişiye yeni hesap açılmaz. Yeni parolalar bir kez gösterilir.</p>
+<form method="post" action="{{ url_for('karne',tab='plan',plan=p.id,studio=scope or None) }}">{{ form('accounts') }}
+<textarea name="people" rows="5" aria-label="Yürütücü listesi" placeholder="Ad soyad&#9;Kurumsal e-posta&#9;Personel no" required>{{ people|default('') }}</textarea>
+{% if staff_preview is defined %}<div class="tablebox"><table><thead><tr><th>Ad soyad</th><th>E-posta</th><th>Personel no</th><th>Sonuç</th></tr></thead><tbody>
+{% for row,res in staff_preview %}<tr><td>{{ row.name }}</td><td>{{ row.email }}</td><td>{{ row.staff_no }}</td><td class="{{ 'k-error' if res.status=='hata' else 'k-warn' if res.status=='uyari' else '' }}">{{ res.msg }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<div class="row"><button class="ghost" name="step" value="preview">Önizle</button>
+{% if staff_preview is defined and not staff_failed %}<button class="clay" name="step" value="create">Hesapları aç</button>{% elif staff_preview is defined %}<span class="k-error">Hatalı satırları düzeltip yeniden önizleyin.</span>{% endif %}</div></form></details>
 {% if scope and not locked %}<section class="card">
 <h2>STD {{ scope }} · {{ report[scope].n }} öğrenci</h2>
 {% if prior %}<details class="card"><summary>Önceki dönemden grup ve yürütücü önerisi al</summary>
@@ -22,7 +30,8 @@
 <label>Maksimum <input type="number" name="high" value="{{ limits[2] }}" min="1" required></label>
 </div>
 <h2>Yürütücü planı</h2>
-<p class="small">Boş kapasite alanları yürütücü sayısıyla hesaplanır. Grup sayısını değiştirdikten sonra planı güncelleyin.</p>
+<p class="small">Boş kapasite alanları yürütücü sayısıyla hesaplanır. Grup sayısını değiştirdikten sonra planı güncelleyin.
+Yürütücüler henüz belli değilse grupları boş bırakıp dağıtabilirsiniz. Yürütücüleri sonra seçin, Dağıtım adımında önerilen eşleşmeyi uygulayın. Kesinleştirmede her grupta en az bir yürütücü olmalı.</p>
 <div id="k-jobs" class="small">{% for uid,items in jobs.items() if items|length>1 %}{{ names[uid] }} · {{ items|join(' / ') }}<br>{% endfor %}</div>
 {% for s,groups in config.items() if s==scope and groups %}
 <details class="card k-section" {{ 'open' if s==scope or not scope and loop.first }}><summary>STD {{ s }} · {{ report[s].n }} öğrenci · {{ groups|length }} grup <span class="small" data-count></span></summary>

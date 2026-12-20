@@ -236,7 +236,8 @@ def validate_staff(d, p, required=True, selected=None, planned=False):
         assigned = set()
         for g in groups:
             if required and not g["teachers"]:
-                raise ValueError(f"STD {s} · Grup {g['code']} için bir yürütücü seçin.")
+                raise ValueError(f"STD {s} · Grup {g['code']} için bir yürütücü seçin. "
+                                 "Yürütücüsüz grup kesinleştirilemez.")
             for uid in g["teachers"]:
                 if uid not in available:
                     raise ValueError(f"STD {s} · Grup {g['code']} için aktif hesap seçin.")
@@ -254,7 +255,9 @@ def run(d, p, scope=""):
     selected = targets(p,scope)
     if not selected:
         raise ValueError("Dağıtılacak stüdyo yok.")
-    validate_staff(d, p, selected=selected, planned=True)
+    # Yürütücü dağıtım için zorunlu değil: boş gruplar kapasite, harf ve tekrar dengesine göre dolar.
+    # Seçilmiş yürütücüler hesaba katılır. Kesinleştirmede her grupta yürütücü aranır.
+    validate_staff(d, p, required=False, selected=selected, planned=True)
     check_source(d, p)
     for s in selected:
         if s in p["pending"]:
@@ -267,6 +270,39 @@ def run(d, p, scope=""):
         if s not in p["distributed"]:
             p["distributed"].append(s)
     p["ready"] = True
+
+
+def staffless(p, s):
+    return [g["code"] for g in p["groups"][s] if not g["teachers"]]
+
+
+def matchable(p, s):
+    return (not p["final"] and s not in p["locked"] and s in p["distributed"] and s not in p["pending"]
+            and len([g for g in p["groups"][s] if g["teachers"]]) > 1)
+
+
+def suggest_staff(p, s):
+    """Yürütücü takımlarının önerilen yerleşimi; planı değiştirmez. Dönüş: (taşımalar, önceki ve sonraki
+    hoca tekrarı sayısı)."""
+    if not matchable(p, s):
+        return [], 0, 0
+    groups = [dict(g, teachers=list(g["teachers"])) for g in p["groups"][s]]
+    rows = active(p, s)
+    def overlaps(gs):
+        by = {g["code"]: g for g in gs}
+        return sum(bool(balance.overlap(r, by[r["group"]])) for r in rows if r["group"])
+    before = overlaps(groups)
+    moves = balance.match_teachers(rows, groups)
+    return moves, before, overlaps(groups)
+
+
+def match_staff(d, p, s):
+    scope_of(p, s)
+    if not matchable(p, s):
+        raise ValueError("Önce dağıtımı yapın ve en az iki gruba yürütücü seçin.")
+    validate_staff(d, p, required=False, selected=[s])
+    moves = balance.match_teachers(active(p, s), p["groups"][s])
+    return moves
 
 
 def active(p, s):

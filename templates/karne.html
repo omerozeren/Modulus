@@ -55,8 +55,9 @@
 {% elif s in drafts|default({}) %}<span class="k-warn">Kaydedilmemiş taslak</span>
 {% elif p and s in p.pending %}<span class="k-warn">Yeniden dağıtım gerekli</span>
 {% elif not x.n and not gs %}–{% elif not p %}Öneri{% elif gap %}<span class="k-error">Kapasite eksik</span>
-{% elif gs|rejectattr('teachers')|list %}Yürütücü bekliyor{% elif s not in p.distributed %}Dağıtıma hazır
-{% elif x.unplaced %}<span class="k-error">{{ x.unplaced }} atanamadı</span>{% else %}Dağıtıldı{% endif %}</td></tr>
+{% elif s not in p.distributed %}Dağıtıma hazır{% if gs|rejectattr('teachers')|list %} <span class="small">· yürütücüsüz</span>{% endif %}
+{% elif x.unplaced %}<span class="k-error">{{ x.unplaced }} atanamadı</span>
+{% elif gs|rejectattr('teachers')|list %}<span class="k-warn">Dağıtıldı · yürütücü bekliyor</span>{% else %}Dağıtıldı{% endif %}</td></tr>
 {% endfor %}</tbody>
 {% if p %}<tfoot><tr><th>Toplam</th><th>{{ totals.new }}</th><th>{{ totals.repeat }}</th><th>{{ totals.n }}</th>{% if tab in ('ogrenciler','plan') %}<th>{{ totals.suggested }}</th>{% endif %}<th>{{ planned }}</th><th>{{ jobs|length }}</th><th>{{ totals.deficit if tab=='plan' else totals.n-totals.unplaced }}</th><th>{{ p.locked|length }} kesin</th></tr></tfoot>{% endif %}</table></div>
 <div id="details"></div>
@@ -79,6 +80,12 @@
 {% if p.ready %}<details class="card"><summary>{{ 'Dönem çıktıları' if p.final else 'Dönem çıktıları · taslaklar dahil' }}</summary>
 <div class="row"><b>Duyuru listeleri</b>{{ reportlink('class','Excel') }} {{ reportlink('lists','PDF') }}</div>
 <div class="row"><b>Komisyon</b>{{ reportlink('excel','Excel indir') }} {{ reportlink('plan','Dönem planı PDF') }} {{ reportlink('staff','Görevlendirme PDF') }} {{ reportlink('balance','Denge raporu PDF') }}</div></details>{% endif %}
+{% if staffless %}<div class="flash">STD {{ scope }} · {{ staffless|join(', ') }} {{ 'grubu' if staffless|length==1 else 'grupları' }} yürütücüsüz dağıtıldı. Eski hoca kontrolü yürütücü seçilince yapılır. <a href="{{ link('plan',scope) }}#details">Yürütücüleri seçin</a>, sonra burada önerilen eşleşmeyi uygulayın ya da yeniden dağıtın. Kesinleştirmede her grupta yürütücü olmalı.</div>{% endif %}
+{% if suggestion %}<section class="card k-match"><h2>Önerilen yürütücü eşleşmesi</h2>
+<p>Öğrenciler gruplarında kalır, yalnız yürütücüler yer değiştirir. Eski hocasıyla karşılaşan öğrenci <b>{{ suggestion.before }}</b> → <b>{{ suggestion.after }}</b>.</p>
+<ul class="small">{% for code,old,new in suggestion.moves %}<li>Grup {{ code }}: {% for u in old %}{{ names.get(u,u) }}{{ ', ' if not loop.last }}{% endfor %} → <b>{% for u in new %}{{ names.get(u,u) }}{{ ', ' if not loop.last }}{% endfor %}</b></li>{% endfor %}</ul>
+<form method="post">{{ form('match') }}<input type="hidden" name="studio" value="{{ scope }}"><button class="clay" {{ 'disabled' if scope in drafts }}>Önerilen eşleşmeyi uygula</button></form>
+<p class="small">Ortak gruplar yalnız aynı sayıda yürütücüsü olan gruplarla yer değiştirir. Daha iyi sonuç için yeniden dağıtım da yapabilirsiniz: yürütücüler artık bilindiği için öğrenciler de eski hocalarına göre dağıtılır.</p></section>{% endif %}
 {% if scope and scope in p.distributed %}
 <div class="row">{{ reportlink('excel','STD '~scope~' · Excel indir',scope) }} {{ reportlink('balance','Denge raporu',scope) }} <a href="#liste">Manuel düzenle</a></div>
 {% include "_karne_result.html" %}

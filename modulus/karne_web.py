@@ -3,7 +3,7 @@ from collections import defaultdict
 import json
 import sqlite3
 
-from flask import abort, flash, g, redirect, render_template, request, send_file, session, url_for
+from flask import abort, current_app, flash, g, redirect, render_template, request, send_file, session, url_for
 from io import BytesIO
 
 from . import balance, db, karne as k, karne_pool as pool, karne_reports as reports, service, sheet, submissions, xlsx
@@ -124,6 +124,39 @@ def import_rows(f, actor):
     return redirect(url_for("karne"))
 
 
+def staff_accounts(f, actor):
+    """Karne girişinden yürütücü hesabı açma. Önce önizleme; hatasız liste onaylanınca hesaplar açılır.
+    Kayıtlı kişi için yeni hesap açılmaz (kimlik e-posta ya da personel numarasıdır)."""
+    text = f.get("people","")
+    if len(text) > 200000:
+        abort(413)
+    grid = sheet.strip_empty(sheet.parse_text(text))
+    guessed = sheet.guess(grid,"accounts") if grid else {"roles":[],"header":False}
+    rows = sheet.apply(grid,guessed["roles"],guessed["header"],"accounts") if grid else []
+    if not rows:
+        raise ValueError("Yürütücü listesini yapıştırın: ad soyad ve kurumsal e-posta ya da personel no.")
+    if len(rows) > sheet.MAX_ROWS:
+        abort(413)
+    demo = current_app.config.get("DEMO",False)
+    pid = f.get("pid",type=int)
+    review,_ = service.create_accounts_bulk(g.d,rows,"yurutucu",actor,demo,dry=True)
+    failed = any(r["status"]=="hata" for r in review)
+    if f.get("step") != "create" or failed:
+        return page("plan",pid,staff_preview=list(zip(rows,review)),people=text,staff_failed=failed),\
+            (422 if failed and f.get("step")=="create" else 200)
+    results,creds = service.create_accounts_bulk(g.d,rows,"yurutucu",actor,demo)
+    opened = sum(r["status"] in ("yeni","uyari") for r in results)
+    known = sum(r["status"]=="kayitli" for r in results)
+    text = f"{opened} yürütücü hesabı açıldı" + (f", {known} kişinin hesabı zaten vardı" if known else "") + "."
+    back = url_for("karne",tab="plan",plan=pid,studio=f.get("back_s") or None)
+    if creds:
+        return render_template("credentials.html",creds=creds,back=back,title="Yürütücü hesapları açıldı",
+                               intro=text+" Parolalar yalnızca bir kez gösterilir. Yürütücüleri şimdi gruplara "
+                                          "seçebilirsiniz.")
+    flash(text)
+    return redirect(back)
+
+
 def redirect_page(tab,p=None,**query):
     return redirect(url_for("karne",tab=tab,plan=p and p["id"],**query))
 
@@ -133,6 +166,8 @@ def post():
     act = f.get("act","")
     if act in ("preview","import"):
         return import_rows(f,actor)
+    if act == "accounts":
+        return staff_accounts(f,actor)
     if act == "student":
         pool.set_student(d,f.get("sid",type=int),sheet.clean(f.get("number")),sheet.clean(f.get("name")),
                          f.get("status"),bool(f.get("active")),actor)
@@ -166,6 +201,10 @@ def post():
     if act in ("previous","configure","discard") and (
             (back and back!=s) or request.args.get("studio") not in (None,"",s)):
         raise ValueError("Önce stüdyoyu seçin.")
+    if act == "match" and (not s or (back and back!=s) or request.args.get("studio") not in (None,"",s)):
+        raise ValueError("Önce stüdyoyu seçin.")
+    if act == "match" and s in drafts(p):
+        raise ValueError("Önce Yürütücüler adımındaki taslak değişiklikleri kaydedin veya geri alın.")
     if act == "discard" and s:
         d.execute("delete from meta where key=?",(draft_key(p,s),))
         return redirect_page("plan",p,studio=s)
@@ -230,9 +269,16 @@ def post():
     elif act == "publish":
         credentials = k.publish(d,p,actor,s)
         details,tab = "Dağılım kesinleşti","kesin"
+    elif act == "match":
+        moves = k.match_staff(d,p,s)
+        names = {uid:u["name"] for uid,u in pool.teachers(d).items()}
+        tab = "dagitim"
+        details = ("Önerilen yürütücü eşleşmesi uygulandı · " +
+                   "; ".join(f"{code}: {', '.join(names.get(u,str(u)) for u in new)}" for code,_,new in moves)
+                   if moves else "Yürütücü eşleşmesi zaten en uygun durumda")
     else:
         abort(400)
-    if act in ("configure","previous","again","distribute","publish"):
+    if act in ("configure","previous","again","distribute","publish","match"):
         details = ("STD "+s if s else "Tüm açık stüdyolar") + " · " + details
     if act in ("configure","previous") and any(x in p["pending"] for x in k.scope_of(p,s)):
         flash("Mevcut dağılım korundu. Yeni planı uygulamak için Dağıtım adımında yeniden dağıtımı onaylayın.")
@@ -265,7 +311,7 @@ def page(tab,pid,**extra):
     ctx = dict(staff=staff,available=available,names=names,tab=tab,tabs=TABS,plans=plans,p=p,scope=scope,
                studios=balance.STUDIOS,statuses=pool.STATUSES,outcomes=pool.RESULTS,headers=pool.HEADERS,
                excluded=pool.EXCLUDE,**extra)
-    if extra:
+    if "review" in extra:
         return render_template("karne.html",**ctx)
     live = pool.population(d,p["term"] if p else "") if tab=="ogrenciler" or not p else []
     flags = request.args.get("filter","")
@@ -314,6 +360,11 @@ def page(tab,pid,**extra):
                 enrolled.add(row["sid"])
                 row["name"] = people[row["sid"]]["name"]
         ctx.update(candidates=[v for uid,v in people.items() if v["active"] and uid not in enrolled])
+    if scope and tab=="dagitim":
+        moves,before,after = k.suggest_staff(p,scope)
+        ctx.update(suggestion=dict(moves=moves,before=before,after=after) if moves else None)
+    if scope and scope in p["distributed"] and scope not in p["locked"]:
+        ctx["staffless"] = k.staffless(p,scope)
     why = {r["sid"]:k.explain(p,r,names) for r in p["rows"]}
     selected = request.args.get("edit",type=int)
     row = next((r for r in p["rows"] if r["sid"] == selected and r["studio"]==scope),None)

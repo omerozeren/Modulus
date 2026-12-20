@@ -146,6 +146,61 @@ def distribute(rows, groups, seed):
     improve(rows, by)
 
 
+def team_cost(rows, teachers):
+    """Bir yürütücü takımının bir gruptaki öğrencilerle karşılaşma maliyeti: risk() bileşenlerinin toplamı."""
+    total = [0, 0, 0]
+    for r in rows:
+        for i, x in enumerate(risk(r, {"teachers": teachers})):
+            total[i] += x
+    return tuple(total)
+
+
+def match_teachers(rows, groups):
+    """Dağıtılmış gruplardaki yürütücü takımlarını, öğrencilerin eski hocalarıyla en az karşılaşacağı gruplara taşır.
+    Öğrenciler, grup kodları ve kapasiteler yerinde kalır. Yalnız aynı sayıda yürütücüsü olan takımlar yer
+    değiştirir; böylece ortak grubun kapasitesi tek yürütücülü bir gruba geçmez. Maliyet eşitse mevcut yer korunur.
+    Dönüş: [(grup kodu, eski takım, yeni takım)]."""
+    members = defaultdict(list)
+    for r in rows:
+        if r["group"]:
+            members[r["group"]].append(r)
+    classes = defaultdict(list)
+    for g in groups:
+        if g["teachers"]:
+            classes[len(g["teachers"])].append(g)
+    moves = []
+    for same in classes.values():
+        if len(same) < 2:
+            continue
+        teams = [list(g["teachers"]) for g in same]
+        costs = [[team_cost(members[g["code"]], t) for t in teams] for g in same]
+        base = 1 + max(max(c) for line in costs for c in line) * len(same)
+        n = len(same)
+        net = Network()
+        src, sink = net.node(), net.node()
+        team_nodes = [net.node() for _ in teams]
+        group_nodes = [net.node() for _ in same]
+        links = []
+        for j, node in enumerate(team_nodes):
+            net.edge(src, node, 0)
+        for i, node in enumerate(group_nodes):
+            net.edge(node, sink, 0)
+            for j, team in enumerate(teams):
+                a, b, f = costs[i][j]
+                # Sözlük sırası: önce karşılaşan öğrenci, sonra başarısız/son dönem, sonra tekrar sayısı.
+                cost = ((a * base + b) * base + f) * (n + 1) + (i != j)
+                links.append((i, j, net.edge(team_nodes[j], node, cost)))
+        net.flow(src, sink, n)
+        chosen = {i: j for i, j, e in links if not e[2]}
+        for i, g in enumerate(same):
+            team = teams[chosen[i]]
+            if team != g["teachers"]:
+                moves.append((g["code"], list(g["teachers"]), team))
+        for i, g in enumerate(same):
+            g["teachers"] = teams[chosen[i]]
+    return moves
+
+
 def improve(rows, by):
     """Boyutları ve yürütücü maliyetini koruyarak tekrar, harf ve puan dağılımını iyileştir."""
     free = [r for r in rows if not r.get("pin") and r["group"]]
