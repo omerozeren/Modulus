@@ -3,7 +3,10 @@
 # Değerleri django/.env dosyasına da yazabilirsiniz (.env depoya eklenmez).
 services:
   db:
-    image: postgres:16-alpine
+    # Hazır imaj yerel adla etiketlenir (docker images: modulus:db, modulus:web, modulus:nginx).
+    image: modulus:db
+    build:
+      dockerfile_inline: "FROM postgres:16-alpine"
     environment:
       POSTGRES_DB: modulus
       POSTGRES_USER: modulus
@@ -18,7 +21,8 @@ services:
       retries: 10
 
   web:
-    container_name: modulus-django  
+    container_name: modulus-django
+    image: modulus:web
     build:
       context: ..
       dockerfile: django/Dockerfile
@@ -45,7 +49,9 @@ services:
     restart: unless-stopped
 
   nginx:
-    image: nginx:stable-alpine
+    image: modulus:nginx
+    build:
+      dockerfile_inline: "FROM nginx:stable-alpine"
     depends_on:
       - web
     ports:
