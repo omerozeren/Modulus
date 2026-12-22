@@ -1,0 +1,25 @@
+{% extends "studios/base.html" %}
+{% block title %}Stüdyo yönetimi{% endblock %}
+{% block content %}
+<h1>Stüdyo yönetimi</h1>
+<form method="post" class="card">{% csrf_token %}
+<h2>Yeni stüdyo</h2>
+<label>Dönem<input name="term" required maxlength="60" placeholder="2026 Güz"></label>
+<label>Stüdyo<select name="studio" required>{% for s in codes %}<option value="{{ s }}">Stüdyo {{ s }}</option>{% endfor %}</select></label>
+<label>Koordinatör<select name="coordinator"><option value="">Sonra atanacak</option>{% for u in staff %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label>
+<label>Önceki dönemden kopyala<select name="source"><option value="">Kopyalama</option>{% for c in courses %}<option value="{{ c.pk }}">{{ c }}</option>{% endfor %}</select></label>
+<p class="small">Kopyada değerlendirme kuralları, ölçütler ve düzey açıklamaları (aynı stüdyodan), gruplar, kapasiteler ve yürütücüler gelir; öğrenciler ve döneme ait kayıtlar gelmez. Öğrenciler Karne ekranından yerleştirilir.</p>
+<button name="act" value="create">Stüdyoyu aç</button>
+</form>
+<form method="post" class="card">{% csrf_token %}<h2>Genel koordinatör</h2>
+<p class="small">MiAK eşlemelerini sistem yöneticisiyle birlikte onaylar ve program raporunu görür. Kendi gönderdiği başvuruya karar veremez.</p>
+<label>Genel koordinatör<select name="coordinator"><option value="">Atanmadı</option>{% for u in staff %}<option value="{{ u.pk }}" {% if u.pk == general %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label>
+<button name="act" value="general">Kaydet</button></form>
+<section class="card"><h2>Stüdyolar</h2>
+{% for c in courses %}<form method="post" class="assignment">{% csrf_token %}<input type="hidden" name="cid" value="{{ c.pk }}">
+<div><b>{{ c }}</b><br><small>{% if c.closed %}Kapalı{% elif c.published_at %}Kesinleşti{% else %}Taslak{% endif %}</small></div>
+<label>Koordinatör<select name="coordinator"><option value="">Atanmadı</option>{% for u in staff %}<option value="{{ u.pk }}" {% if u.pk == c.coordinator_id %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label>
+<label>Durum<select name="closed"><option value="0">Açık</option><option value="1" {% if c.closed %}selected{% endif %}>Kapalı (arşiv)</option></select></label>
+<button>Kaydet</button>
+</form>{% empty %}<p>Henüz stüdyo yok.</p>{% endfor %}</section>
+{% endblock %}

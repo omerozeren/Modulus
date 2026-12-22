@@ -1,0 +1,22 @@
+{% extends "studios/base.html" %}
+{% block title %}Karne{% endblock %}
+{% block content %}
+<h1>Karne ve dönem planlama</h1>
+<p>Açık stüdyolardan birini seçin. <a href="{% url 'pool' %}">Öğrenci havuzu ve başarı geçmişi</a></p>
+<form class="card" method="get" action="{% url 'suggest' %}">
+<h2>Dönem önerisi</h2>
+<p>Havuzdaki öğrencileri başarı geçmişine göre önerilen stüdyolara yerleştirir.{% for term in terms %} <a href="{% url 'suggest' %}?donem={{ term|urlencode }}">{{ term }}</a>{% endfor %}</p>
+<label>Dönem<input name="donem" required placeholder="2026 Güz veya 2026–2027 Bahar"></label>
+<button>Öneriyi aç</button></form>
+<div class="grid">
+{% for course in courses %}
+<a class="card studio" href="{% url 'plan' course.pk %}">
+<small>{{ course.term }} · {% if course.published_at %}Kesinleşti{% else %}Taslak{% endif %}</small>
+<h2>Stüdyo {{ course.studio }} <span aria-hidden="true">→</span></h2>
+{{ course.total }} öğrenci
+<p class="small">{% if course.next.4 %}✓{% else %}Sıradaki adım:{% endif %} <b>{{ course.next.0 }}</b></p>
+</a>
+{% empty %}<p>Açık stüdyo bulunamadı.</p>{% endfor %}
+</div>
+{% if user.is_superuser %}<a href="{% url 'studios_admin' %}">Yeni stüdyo ekle</a>{% endif %}
+{% endblock %}

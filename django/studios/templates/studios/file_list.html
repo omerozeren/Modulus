@@ -1,0 +1,8 @@
+{% if items %}<ul style="list-style:none;padding:0;margin:0">
+{% for f in items %}<li class="row" style="justify-content:space-between;border-top:1px solid #EEEBE3;padding:8px 0">
+<div style="min-width:0">{% if f.source == 'teslim' %}<span class="chip Tamam">Öğrenci teslimi</span> {% if f.can %}<a href="{% url 'download' f.eid f.kind %}" target="_blank" rel="noopener">{{ f.filename }}</a>{% else %}{{ f.filename }}{% endif %}{% else %}<a href="{% url 'file_get' f.id %}" target="_blank" rel="noopener">{{ f.title|default:f.filename }}</a>{% if f.title %}<span class="small"> · {{ f.filename }}</span>{% endif %}{% endif %}<br>
+<span class="small">{% if not f.available %}Dosya eksik · {% endif %}{{ f.evidence_code }} {{ f.human }} · {{ f.uploader|default:"–" }}{% if f.group_code %} (Grup {{ f.group_code }}){% endif %} · {{ f.uploaded_at|date:"d.m.Y H:i" }}</span></div>
+<div class="row">{% if f.source == 'teslim' %}{% if f.can %}<a class="btn ghost small" href="{% url 'download' f.eid f.kind %}">İndir</a>{% endif %}{% else %}<a class="btn ghost small" href="{% url 'file_get' f.id %}?indir=1">İndir</a>
+{% if f.editable and not course.closed %}<form method="post" action="{% url 'file_delete' f.id %}" onsubmit="return confirm('Dosya silinsin mi?')">{% csrf_token %}<button class="ghost small">Sil</button></form>{% endif %}{% endif %}</div>
+</li>{% endfor %}</ul>
+{% else %}<p class="small" style="margin:0">Henüz dosya yok.</p>{% endif %}

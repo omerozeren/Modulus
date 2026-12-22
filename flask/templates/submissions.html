@@ -1,0 +1,76 @@
+{% extends "base.html" %}{% block title %}{{ 'Grubum' if own else 'Teslimler' }} · Stüdyo {{ c.studio }}{% endblock %}
+{% set act_url = url_for('submissions_page', cid=c.id, tur=kind, eksik=1 if only_missing else None, **({'grup': grp.id} if grp and not own else {})) %}
+{% macro tok(act) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="act" value="{{ act }}">{% endmacro %}
+{% block body %}
+{% if own %}
+{% from "_score.html" import tnav with context %}
+{{ tnav(c, nav, 'grup') }}
+<div class="tablebox"><table id="group-overview"><thead><tr><th>Öğrenci</th>{% for k,label in KINDS.items() %}<th>{{ label }}{{ ' teslimi' if k!='surec' }}</th>{% endfor %}</tr></thead>
+<tbody><tr><td>{{ total }}</td>{% for k in KINDS %}<td>{{ counts[k] }}/{{ total }}</td>{% endfor %}</tr></tbody></table></div>
+{% if resume %}<a class="btn clay" href="{{ resume }}">Değerlendirmeye devam et</a>{% endif %}
+{% if total!=rows|length and not only_missing %}<small>Dönem devamsızları özete dahil edilmez.</small>{% endif %}
+<p class="small no-print">Grup listesi ve dört teslimin durumu tek tabloda. Dolu işarete tıklayınca PDF açılır. Satır menüsünden ek süre, geçici şifre ve dönem devamsızlığı işlemlerine ulaşabilirsiniz. {% if teachers %} Grubun yürütücüleri: {{ teachers|join(', ') }}.{% endif %} İstisnai dosya işlemleri: <a href="{{ url_for('files_page', cid=c.id) }}">Dosyalar ve MiAK</a>.</p>
+{% else %}
+<div class="small">{{ c.term }}</div>
+<div class="row" style="justify-content:space-between"><h1>Stüdyo {{ c.studio }} · teslimler</h1>
+<div class="row no-print"><a class="btn ghost" href="{{ url_for('course', cid=c.id) }}">Stüdyo sayfası</a><a class="btn ghost" href="{{ url_for('files_page', cid=c.id) }}">Dosyalar ve MiAK</a>{% if blind %}{% from "_score.html" import independent_task with context %}<span class="small">MİAK indirmesi bağımsız görüşlerinizi kilitledikten sonra açılır.</span> {{ independent_task(c.id) }}{% else %}<a class="btn clay" href="{{ url_for('miak_zip', cid=c.id) }}">MiAK arşivini indir</a>{% endif %}</div></div>
+{% endif %}
+{% if c.closed %}<div class="flash">Bu dönem kapandı. Bütün teslim alanları kilitli; dosyalar korunur ve görüntülenebilir.</div>{% endif %}
+
+{% if own %}<details class="card"><summary>Teslim tarihleri ve dosya işlemleri · {{ KINDS[kind] }}</summary>{% endif %}
+<section class="card" id="tarihler">
+<h2>Teslim tarihleri</h2>
+{% if manage and not c.closed %}
+<p class="small">Bütün gruplar için geçerlidir. Türkiye saati. Son teslim zamanı gelince alan kendiliğinden kapanır; süreyi uzatmak için tarihi ileri alıp kaydedin. Değişiklikler kayıtlara geçer. Teslim yapılmaması devamsızlık ya da not oluşturmaz.</p>
+<form method="post" action="{{ act_url }}">{{ tok('deadlines') }}
+<div class="tablebox"><table><thead><tr><th>Teslim</th><th>Açılış tarihi</th><th>Son teslim tarihi ve saati</th><th>Durum</th></tr></thead><tbody>
+{% for k, label in KINDS.items() %}{% set dl = dls.get(k) %}<tr><td><b>{{ label }}</b></td>
+<td><input type="date" name="open_{{ k }}" value="{{ dl.opens_at if dl else '' }}" aria-label="{{ label }} açılış tarihi"></td>
+<td><input type="datetime-local" name="due_{{ k }}" value="{{ dl.due_at if dl else '' }}" aria-label="{{ label }} son teslim"></td>
+<td class="small">{{ windows[k].text }}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="row" style="margin-top:10px"><button class="clay">Tarihleri kaydet</button></p></form>
+{% else %}
+<div class="tablebox"><table><thead><tr><th>Teslim</th><th>Açılış</th><th>Son teslim</th><th>Durum</th></tr></thead><tbody>
+{% for k, label in KINDS.items() %}{% set dl = dls.get(k) %}<tr><td>{{ label }}</td><td>{{ show_dt(dl.opens_at) if dl and dl.opens_at else '–' }}</td><td>{{ show_dt(dl.due_at) if dl and dl.due_at else 'belirlenmedi' }}</td><td class="small">{{ windows[k].text }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if not dls %}<p class="small">Tarihleri stüdyo koordinatörü belirler. Tarih belirlenene kadar öğrenciler yükleme yapamaz.</p>{% endif %}
+{% endif %}
+</section>
+
+{% if groups %}<form method="get" class="row no-print" style="margin-bottom:10px"><label for="grup">Grup</label><select id="grup" name="grup" onchange="this.form.submit()" style="max-width:200px"><option value="">Bütün gruplar</option>{% for gr in groups %}<option value="{{ gr.id }}" {{ 'selected' if grp and grp.id == gr.id }}>Grup {{ gr.code }}</option>{% endfor %}</select><input type="hidden" name="tur" value="{{ kind }}">{% if only_missing %}<input type="hidden" name="eksik" value="1">{% endif %}<noscript><button class="small">Göster</button></noscript></form>{% endif %}
+
+<div class="row no-print submission-tabs" style="gap:6px;margin-bottom:10px">{% for k, label in KINDS.items() %}<a {% if k == kind %}aria-current="page"{% endif %} class="btn small {{ '' if k == kind else 'ghost' }}" href="{{ url_for('submissions_page', cid=c.id, tur=k, eksik=1 if only_missing else None, **({'grup': grp.id} if grp and not own else {})) }}">{{ label }}</a>{% endfor %}</div>
+<div class="grid" style="margin-bottom:14px">
+<div class="card kpi"><div class="l">Toplam öğrenci</div><div class="n">{{ total }}</div><div class="small">dönem devamsızları hariç</div></div>
+<div class="card kpi"><div class="l">Teslim eden · {{ KINDS[kind] }}</div><div class="n">{{ done_n }}</div></div>
+<div class="card kpi" style="border-color:var(--clay)"><div class="l">Teslim etmeyen · {{ KINDS[kind] }}</div><div class="n" style="color:var(--clay-ink)">{{ total - done_n }}</div>
+<a class="small" href="{{ url_for('submissions_page', cid=c.id, tur=kind, eksik=0 if only_missing else 1, **({'grup': grp.id} if grp and not own else {})) }}">{{ 'Herkesi göster' if only_missing else 'Yalnızca teslim etmeyenleri göster' }}</a></div>
+</div>
+
+<div class="row no-print" style="margin-bottom:10px">
+<a class="btn ghost small" href="{{ url_for('submissions_zip', cid=c.id, **({'grup': grp.id} if grp and not own else {})) }}">{{ 'Grubun' if grp else 'Bütün grupların' }} dosyalarını indir (ZIP)</a>
+<a class="btn ghost small" href="{{ url_for('submissions_zip', cid=c.id, tur=kind, **({'grup': grp.id} if grp and not own else {})) }}">Yalnızca {{ KINDS[kind] }} (ZIP)</a>
+{% if own or manage %}<form method="post" action="{{ act_url }}" onsubmit="return confirm('Henüz kendi şifresini belirlememiş öğrenciler için yeni geçici şifre üretilecek ve bir kez gösterilecek. Önceki geçici şifreleri geçersiz olur. Devam edilsin mi?')">{{ tok('temp_list') }}<button class="ghost small">İlk girişi bekleyenler için geçici şifre listesi</button></form>{% endif %}
+</div>
+<p class="small">Öğrenci hesapları listeye eklenince kendiliğinden açılır. İlk giriş: {% if pw_mode == 'ad' %}öğrenci numarası ve <b>adı soyadı</b> (Türkçe karakterli ya da karaktersiz){% else %}öğrenci numarası ve <b>geçici şifre</b>{% endif %}; ilk girişte öğrenci kendi şifresini belirler.</p>
+
+{% if own %}</details>{% endif %}
+<div class="tablebox" role="region" tabindex="0" aria-label="Öğrenci teslimleri"><table class="subtable"><thead><tr><th>Öğrenci</th><th>No</th>{% if not grp %}<th>Grup</th>{% endif %}{% for k, label in KINDS.items() %}<th class="num">{{ label|replace('Süreç dosyası', 'Süreç') }}</th>{% endfor %}<th>Hesap</th>{% if (own or manage) and not c.closed %}<th class="no-print"></th>{% endif %}</tr></thead><tbody>
+{% for x in rows %}{% set r = x.r %}<tr id="e{{ r.id }}" {% if r.absent %}class="absent-row"{% endif %}>
+<td>{{ r.student_name or r.label }}{% if r.absent %} <span class="chip Devamsız">devamsız</span>{% endif %}</td><td>{{ r.number }}</td>{% if not grp %}<td>{{ r.group_code }}</td>{% endif %}
+{% for k in KINDS %}{% set s = x.subs.get(k) %}<td class="num">{% if s %}<a href="{{ teslim_url(r.id, k) }}" target="_blank" rel="noopener" title="{{ show_dt(s.uploaded_at) }} · {{ hsize(s.size) }}" class="tick">✓</a>{% if s.late %}<span class="small" title="ek sürede"> *</span>{% endif %}{% else %}<span class="dash">—</span>{% endif %}{% if x.ext.get(k) %}<br><span class="small" title="{{ x.ext[k].reason }} · {{ x.ext[k].by_name }}">ek süre {{ show_dt(x.ext[k].due_at) }}</span>{% endif %}</td>{% endfor %}
+<td class="small">{% if not r.st_active %}Pasif{% elif not r.must_change %}Giriş yaptı{% else %}İlk giriş bekleniyor{% endif %}</td>
+{% if (own or manage) and not c.closed %}<td class="no-print"><details><summary class="small">İşlemler</summary>
+<form method="post" action="{{ act_url }}" class="exform">{{ tok('extension') }}<input type="hidden" name="eid" value="{{ r.id }}"><input type="hidden" name="back" value="e{{ r.id }}">
+<select name="kind" aria-label="Teslim">{% for k, label in KINDS.items() %}<option value="{{ k }}" {{ 'selected' if k == kind }}>{{ label }}</option>{% endfor %}</select>
+<input type="datetime-local" name="due" aria-label="Yeni son teslim (boş bırakılırsa ek süre kaldırılır)">
+<input type="text" name="reason" maxlength="300" placeholder="Gerekçe (zorunlu)" aria-label="Gerekçe">
+<button class="small">Ek süreyi kaydet</button></form>
+<form method="post" action="{{ act_url }}" onsubmit="return confirm('{{ r.number }} için yeni geçici şifre üretilecek. Öğrencinin mevcut şifresi geçersiz olur. Devam edilsin mi?')">{{ tok('temp_one') }}<input type="hidden" name="eid" value="{{ r.id }}"><button class="ghost small">Geçici şifre oluştur</button></form>
+<form method="post" action="{{ act_url }}" onsubmit="return confirm('{% if r.absent %}{{ r.number }} yeniden değerlendirmeye alınacak; önceki notları geri gelir.{% else %}{{ r.number }} dönem devamsızı işaretlenecek: puanlama ve bekleyen görevler dışında kalır, girilmiş notlar silinmez.{% endif %} Devam edilsin mi?')">{{ tok('absent') }}<input type="hidden" name="eid" value="{{ r.id }}"><input type="hidden" name="val" value="{{ 0 if r.absent else 1 }}"><button class="ghost small">{{ 'Devamsızlığı kaldır' if r.absent else 'Dönem devamsızı işaretle' }}</button></form>
+</details></td>{% endif %}
+</tr>{% else %}<tr><td colspan="9">{% if only_missing %}Teslim etmeyen öğrenci yok.{% else %}Öğrenci yok.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">✓ işaretine tıklayınca PDF yeni sekmede açılır. * ek sürede teslim edildi. Bireysel ek süre stüdyonun son teslim zamanından sonra olmalı ve gerekçe içermelidir; boş tarihle kaydedilirse kaldırılır.</p>
+{% endblock %}

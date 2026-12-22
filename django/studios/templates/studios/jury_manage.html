@@ -1,0 +1,69 @@
+{% extends "studios/base.html" %}
+{% load course_tabs %}
+{% block title %}Jüri dağıtımı · {{ course }}{% endblock %}
+{% block content %}
+<a href="{% url 'course' course.pk %}">← {{ course }}</a>
+<h1>Jüri ve hakem dağıtımı</h1>
+{% course_tabs course %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if blind %}<p role="alert">Bu stüdyoda size atanmış {{ blind }} bağımsız jüri görevi henüz kilitlenmedi. Kör değerlendirme kuralı gereği, kendi görüşlerinizi kilitleyene kadar puanlar ve görevliler gizlidir.</p>{% endif %}
+
+<section class="card">
+<h2>Değerlendirme durumu</h2>
+<div class="tablebox"><table><thead><tr><th>Kod</th><th>Öğrenci</th><th>Grup</th>{% for label in roles %}<th>{{ label }}</th>{% endfor %}<th>Durum</th></tr></thead>
+<tbody>{% for row in rows %}{% with p=row.panel %}
+<tr><td>K-{{ p.entry_id|stringformat:"03d" }}</td><td>{{ p.entry.student }}</td><td>{{ p.entry.group.code }}</td>
+{% if blind %}<td colspan="4">gizli</td>{% else %}{% for key, r in row.cells %}<td>{% if r and r.reviewer %}{{ r.reviewer.get_full_name|default:r.reviewer.username }}{% elif key == "team" %}Grup yürütücüleri{% elif key == "referee" or p.entry.absent %}–{% else %}<strong>atanmadı</strong>{% endif %}{% if r.locked %} ✓{% if key == "team" and p.panel|length > 1 %} · {{ p.panel|length }} üye{% endif %}{% elif r.version %} · taslak{% endif %}</td>{% endfor %}{% endif %}
+<td>{{ row.outcome.status }}{% if blind %}{% elif row.outcome.final != None %} · {{ row.outcome.final }}{% elif row.outcome.mean != None %} · jüri {{ row.outcome.mean }}{% endif %}{% if not blind %}{% for flag in row.outcome.flags %}<br><small>{{ flag }}</small>{% endfor %}{% if p.reason %}<br><small>Hakem gerekçesi · {{ p.reason }}</small>{% endif %}{% endif %}
+{% if row.outcome.status == "Tamam" and not p.manual_flag and not course.closed %}<details><summary>Hakeme gönder</summary><form method="post">{% csrf_token %}<input type="hidden" name="entry" value="{{ p.entry_id }}"><label>Gerekçe<input name="reason" required minlength="5" maxlength="400"></label><button name="action" value="flag">Gönder</button></form></details>{% endif %}
+{% if row.reopenable and not blind and not course.closed %}<details><summary>Düzeltmeye aç</summary><form method="post" onsubmit="return confirm('Görüş, değerlendiricinin düzeltmesi için yeniden açılacak. Eski değer saklanır. Devam edilsin mi?')">{% csrf_token %}
+<label>Görüş<select name="review">{% for r in row.reopenable %}<option value="{{ r.pk }}">{{ r.get_role_display }}</option>{% endfor %}</select></label>
+<label>Gerekçe<input name="reason" required minlength="5" maxlength="600"></label><button name="action" value="reopen">Düzeltmeye aç</button></form></details>{% endif %}</td></tr>
+{% endwith %}{% empty %}<tr><td colspan="8">Kesinleşmiş öğrenci yok.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+<section class="card" id="konuk"><h2>Konuk jüri</h2>
+<p>Grup yürütücüleri davet ettikleri konuk jüri üyelerini ekler ve notlarını öğrenci başına ayrı ayrı girer; konuklara hesap açılmaz. Fiziksel jüri notu = yürütücü ekip puanı ile puan veren her konuğun puanının eşit ortalaması.</p>
+{% if guest_rows %}<div class="tablebox"><table><thead><tr><th>Konuk jüri üyesi</th><th>Grup</th><th>Proje</th><th>Fark (konuk − yürütücü)</th></tr></thead><tbody>
+{% for row in guest_rows %}<tr><td>{{ row.guest.name }}{% if row.guest.institution %}<br><small>{{ row.guest.institution }}</small>{% endif %}</td><td>{{ row.guest.group.code }}</td><td>{{ row.n }}</td><td>{% if row.diff == None %}–{% else %}{% if row.diff > 0 %}+{% endif %}{{ row.diff }}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>Henüz konuk jüri eklenmedi.</p>{% endif %}
+</section>
+{% if reopens %}<section class="card" id="duzeltme"><h2>Düzeltme kayıtları</h2>
+<div class="tablebox"><table><thead><tr><th>Öğrenci</th><th>Görüş</th><th>Eski</th><th>Yeni</th><th>Gerekçe</th><th>Açan</th><th>Düzelten</th></tr></thead><tbody>
+{% for o in reopens %}<tr><td>{{ o.review.jury.entry.student.number }}</td><td>{{ o.get_role_display }}</td><td>{{ o.old_score|floatformat:1 }}</td><td>{% if o.relocked_at %}{{ o.new_score|floatformat:1 }}{% else %}bekliyor{% endif %}</td><td>{{ o.reason }}</td>
+<td>{{ o.opened_by.get_full_name|default:o.opened_by.username }} · {{ o.opened_at|date:"d.m.Y H:i" }}</td><td>{% if o.relocked_at %}{{ o.relocked_by.get_full_name|default:o.relocked_by.username }} · {{ o.relocked_at|date:"d.m.Y H:i" }}{% else %}–{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% if not course.closed %}
+<section class="card" id="dagitim">
+<h2>Bağımsız jüri dağıtımı</h2>
+<details><summary>Dağıtım nasıl yapılır?</summary><p>Her öğrenciye kendi biriminin (ortak yürütülen gruplar tek birimdir) dışından iki farklı bağımsız jüri atanır. Öncelik: iki farklı dış gruptan birer yürütücü; olmazsa diğer gruptan iki yürütücü; yetmezse aşağıdaki havuzdan başka stüdyo hocaları. Kilitli görevler yeniden dağıtılmaz; kapalı hesaplar dağıtım dışındadır. Eksik görüş sıfır sayılmaz: iki bağımsız jüri tamamlanmadan final kesinleşmez.</p></details>
+{% if preview.missing %}<p role="alert">{{ preview.missing|length }} öğrencide görev atanamıyor. {% for why in preview.missing.values %}{% if forloop.first %}{{ why.1 }}{% endif %}{% endfor %}</p>{% endif %}
+<div class="tablebox"><table><thead><tr><th>Hoca</th><th>Kaynak</th><th>Yük (dağıtım sonrası)</th></tr></thead><tbody>
+{% for name, unit, n in load %}<tr><td>{{ name }}</td><td>{% if unit %}Grup/birim {{ unit }}{% else %}Başka stüdyo (havuz){% endif %}</td><td>{{ n }}</td></tr>
+{% empty %}<tr><td colspan="3">Uygun hoca yok.</td></tr>{% endfor %}</tbody></table></div>
+<form method="post">{% csrf_token %}<button name="action" value="distribute" {% if not preview.assigned %}disabled{% endif %}>{{ preview.assigned }} görevi bu ön izlemeye göre dağıt</button></form>
+<details {% if preview.missing %}open{% endif %}><summary>Başka stüdyolardan bağımsız jüri havuzu ({{ pool|length }})</summary>
+<p>Tek gruplu ya da bütünüyle ortak yürütülen stüdyoda en az iki farklı hoca seçin. Havuzdaki hoca yalnızca kendisine atanan projeleri görür.</p>
+<ul>{% for u in pool %}<li>{{ u.get_full_name|default:u.username }}{% if not u.is_active %} (kapalı){% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="user" value="{{ u.pk }}"><button name="action" value="ext_remove">Çıkar</button></form></li>{% empty %}<li>Havuz boş.</li>{% endfor %}</ul>
+<form method="post">{% csrf_token %}<label>Bağımsız jüri<select name="user">{% for u in people %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label><button name="action" value="ext_add">Havuza ekle</button></form>
+</details>
+</section>
+
+<section class="card" id="hakem">
+<h2>Hakemler</h2>
+<p>Hakemde bekleyen her proje, uygun hakemler arasında yük dengelenerek tek bir hakeme atanır. Hakem, öğrencinin biriminden olmayan, projeye görüş vermemiş ve puanları göremeyen kişidir. Stüdyo koordinatörü hakem olamaz.</p>
+<ul>{% for u in mods %}<li>{{ u.get_full_name|default:u.username }}
+<form method="post">{% csrf_token %}<input type="hidden" name="user" value="{{ u.pk }}"><button name="action" value="mod_remove">Çıkar</button></form></li>{% empty %}<li>Henüz hakem yok.</li>{% endfor %}</ul>
+<form method="post">{% csrf_token %}<label>Hakem<select name="user">{% for u in people %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label><button name="action" value="mod_add">Ekle</button></form>
+</section>
+
+{% if choices %}<section class="card" id="birim">
+<details><summary>Ortak yürüyen gruplar (ortak jüri birimi)</summary>
+<p>Birlikte yürüyen grupların her birine aynı ortak birimi seçin (bir birimde en az iki grup olur). Bu gruplar bağımsız jüri dağıtımında ve hakem seçiminde tek birim sayılır.</p>
+<form method="post">{% csrf_token %}<div class="grid">{% for g in groups %}<label>Grup {{ g.code }}<select name="unit_{{ g.pk }}"><option value="">Ayrı yürür</option>
+{% for k in choices %}<option value="{{ k }}" {% if g.choice == k %}selected{% endif %}>Ortak birim {{ k }}</option>{% endfor %}</select></label>{% endfor %}</div>
+<button name="action" value="units">Kaydet</button></form></details>
+</section>{% endif %}
+{% endif %}
+{% endblock %}

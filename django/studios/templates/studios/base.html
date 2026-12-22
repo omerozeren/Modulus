@@ -1,0 +1,70 @@
+{% load static %}<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16181D">
+<title>{% block title %}MODULUS{% endblock %} · MODULUS</title>
+<link rel="icon" href="{% static 'icon.svg' %}">
+<link rel="stylesheet" href="{% static 'style.css' %}">
+<link rel="stylesheet" href="{% static 'studios/site.css' %}">
+{% block head %}{% endblock %}
+</head>
+{% with page=request.resolver_match.url_name %}
+<body data-instance="dj" {% if user.is_authenticated %}class="admin-shell"{% endif %}>
+{% if user.is_authenticated %}
+<aside class="admin-side no-print">
+<button class="side-toggle" type="button" aria-expanded="true" aria-controls="side-menu" title="Menüyü daralt" aria-label="Menüyü daralt"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg><span>Menü</span></button>
+<nav id="side-menu" aria-label="Menü">
+{% if user.student %}
+{% include "studios/side_link.html" with label="Teslimlerim" url="home" icon="M12 15V3M7 8L12 3L17 8M4 15V21H20V15" on="home delivery" %}
+{% include "studios/side_link.html" with label="Geçmiş stüdyolarım" url="student_past" icon="M12 8V12L15 14M3 12a9 9 0 1 0 3-6.7L3 8M3 3V8H8" on="student_past student_past_detail" %}
+{% include "studios/side_link.html" with label="Şifre değiştir" url="password" icon="M5 11H19V21H5ZM8 11V7a4 4 0 0 1 8 0V11" on="password" %}
+{% else %}
+{% include "studios/side_link.html" with label="Stüdyolar" url="home" icon="M3 4H10V11H3ZM14 4H21V11H14ZM3 15H10V21H3ZM14 15H21V21H14Z" on="home course roster vize guests guest_form jury_manage" %}
+{% if perms.studios.manage_karne %}{% include "studios/side_link.html" with label="Karne" url="plans" icon="M5 4H19V21H5ZM9 2V6M15 2V6M8 11H16M8 15H13" on="plans plan pool suggest" %}{% endif %}
+{% include "studios/side_link.html" with label="Görevlerim" url="jury_tasks" icon="M9 6H20M9 12H20M9 18H20M4 6H4.01M4 12H4.01M4 18H4.01" on="jury_tasks jury_vote" %}
+{% if user.is_superuser %}{% include "studios/side_link.html" with label="Stüdyo yönetimi" url="studios_admin" icon="M4 20H20M6 20V9L12 4L18 9V20M10 20V14H14V20" on="studios_admin" %}{% include "studios/side_link.html" with label="Personel hesapları" url="staff_accounts" icon="M12 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21V20a8 8 0 0 1 16 0V21" on="staff_accounts" %}{% include "studios/side_link.html" with label="İşlem kayıtları" url="audit" icon="M4 4H20V20H4ZM8 9H16M8 13H16M8 17H12" on="audit" %}{% endif %}
+{% if miak_reviewer %}{% include "studios/side_link.html" with label="Genel bakış" url="overview" icon="M3 12H7L10 4L14 20L17 12H21" on="overview" %}{% endif %}
+{% if miak_reviewer %}{% include "studios/side_link.html" with label="MiAK onayları" url="miak_queue" icon="M5 12L10 17L19 7" on="miak_queue miak_review" %}{% include "studios/side_link.html" with label="MiAK raporu" url="miak_report" icon="M4 20V10M10 20V4M16 20V13M22 20H2" on="miak_report" %}{% endif %}
+{% if analysis_reader %}{% include "studios/side_link.html" with label="Öğrenci geçmişi" url="student_history" icon="M12 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21V20a8 8 0 0 1 16 0V21" on="student_history development" %}{% include "studios/side_link.html" with label="Değerlendirme analizi" url="analysis" icon="M4 20V14M10 20V8M16 20V11M22 20H2" on="analysis" %}{% endif %}
+{% if sergi_manager %}{% include "studios/side_link.html" with label="Sergi ve bülten" url="showcase_admin" icon="M4 5H20V19H4ZM4 15L9 10L13 14L16 11L20 15" on="showcase_admin" %}{% endif %}
+{% if user.is_superuser %}{% include "studios/side_link.html" with label="Öğrenci hesapları" url="student_accounts" icon="M9 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M3 21V20a6 6 0 0 1 12 0V21M16 3.5a4 4 0 0 1 0 7.5M21 21V20a6 6 0 0 0-4-5.6" on="student_accounts" %}{% endif %}
+{% include "studios/side_link.html" with label="Parola" url="password" icon="M5 11H19V21H5ZM8 11V7a4 4 0 0 1 8 0V11" on="password" %}
+{% endif %}
+</nav></aside>
+<script>
+(() => {
+  const body=document.body, toggle=document.querySelector(".side-toggle"), narrow=matchMedia("(max-width:760px)");
+  const key="modulus-side-{{ user.pk }}";
+  function set(open) {
+    body.classList.toggle("side-small",!open);
+    toggle.setAttribute("aria-expanded",open);
+    toggle.title=open?"Menüyü daralt":"Menüyü genişlet";
+    toggle.setAttribute("aria-label",toggle.title);
+  }
+  function init(){ set(!narrow.matches); try{if(!narrow.matches)set(localStorage.getItem(key)!=="small")}catch{} }
+  init();
+  narrow.addEventListener("change",init);
+  toggle.onclick=()=>{
+    const open=body.classList.contains("side-small");
+    set(open);
+    try{if(!narrow.matches)localStorage.setItem(key,open?"wide":"small")}catch{}
+  };
+})();
+</script>
+{% endif %}
+<header class="top"><div class="in">
+<a class="brand" href="{% url 'home' %}"><svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true"><circle cx="6" cy="15" r="4" fill="none" stroke="#F4F2EC" stroke-width="2"/><circle cx="15" cy="15" r="5" fill="#E8865A"/><circle cx="24" cy="15" r="4" fill="none" stroke="#F4F2EC" stroke-width="2"/></svg>MODULUS</a>
+{% if user.is_authenticated %}<nav aria-label="Oturum">
+<a href="{% url 'password' %}">{{ user.student.name|default:user.get_full_name|default:user.username }}</a>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="ghost small">Çıkış</button></form>
+</nav>{% endif %}
+</div></header>
+<main>
+{% for message in messages %}<div class="flash" role="status">{{ message }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+</body>
+{% endwith %}
+</html>

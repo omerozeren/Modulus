@@ -1,0 +1,56 @@
+{% load static %}<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="{% if draft %}noindex, nofollow{% else %}index, follow{% endif %}">
+<title>Dijital Sergi{% if term %} · {{ term.term }}{% endif %}</title>
+<link rel="stylesheet" href="{% static 'sergi.css' %}">
+</head>
+<body>
+{% if draft %}<div class="sx-draft">Taslak önizleme · yalnızca yetkili kullanıcılar görür, kamuya açık değildir.</div>{% endif %}
+<header class="sx-head">
+<div class="sx-title"><p class="sx-kicker">Mimarlık Bölümü · Mimari Tasarım Stüdyoları</p>
+<h1>Dijital Sergi</h1>{% if term %}<p class="sx-term">{{ term.year }} {{ term.season }}</p>{% endif %}</div>
+{% if published|length > 1 and not draft %}<nav class="sx-archive" aria-label="Dönemler">{% for t in published %}<a href="{% url 'exhibition' %}?donem={{ t.key|urlencode }}" {% if t.key == key %}class="on"{% endif %}>{{ t.term }}</a>{% endfor %}</nav>{% endif %}
+</header>
+{% if projects %}
+<nav class="sx-filter" aria-label="Stüdyo filtresi">
+<button type="button" class="on" data-studio="">Tümü</button>{% for s in studios %}<button type="button" data-studio="{{ s }}">STD {{ s }}</button>{% endfor %}
+</nav>
+<main class="sx-grid" id="sx-grid">
+{% for p in projects %}<article class="sx-card" data-studio="{{ p.studio }}" data-index="{{ forloop.counter0 }}">
+<a class="sx-img" href="{{ p.cover_large }}" data-index="{{ forloop.counter0 }}" aria-label="{{ p.topic|default:'Proje' }} – {{ p.name }}: büyük görüntüle">
+<img src="{{ p.thumb }}" alt="{{ p.topic|default:'Proje' }} – {{ p.name }}" loading="lazy" decoding="async"></a>
+<div class="sx-meta"><p class="sx-topic">{{ p.topic|default:'Stüdyo projesi' }}</p>
+<p class="sx-name">{{ p.name }}</p>
+<p class="sx-sub">STD {{ p.studio }} · {{ p.group }}</p>
+<p class="sx-sub">{{ p.teachers|join:", " }}</p></div>
+</article>{% endfor %}
+</main>
+{% else %}
+<main class="sx-empty"><p>{% if draft %}Bu dönemde önizlemesi hazır sergi projesi yok.{% else %}Şu anda yayımlanmış sergi bulunmuyor.{% endif %}</p></main>
+{% endif %}
+<footer class="sx-foot"><p>Projeler öğrencilerin final paftalarından hazırlanmıştır. Görseller izinsiz çoğaltılamaz.</p></footer>
+
+<div class="sx-lb" id="sx-lb" hidden role="dialog" aria-modal="true" aria-label="Proje görüntüleme">
+<div class="sx-lb-bar">
+<span class="sx-lb-count" id="sx-count"></span>
+<span class="sx-lb-tools">
+<button type="button" data-act="prev-page" aria-label="Önceki sayfa">‹ Sayfa</button>
+<button type="button" data-act="next-page" aria-label="Sonraki sayfa">Sayfa ›</button>
+<button type="button" data-act="zoom" aria-label="Yakınlaştır">Yakınlaştır</button>
+<button type="button" data-act="full" aria-label="Tam ekran">Tam ekran</button>
+<button type="button" data-act="info" aria-label="Künye">Künye</button>
+<button type="button" data-act="close" aria-label="Kapat">Kapat ✕</button></span>
+</div>
+<button type="button" class="sx-lb-nav prev" data-act="prev" aria-label="Önceki proje">‹</button>
+<div class="sx-lb-stage" id="sx-stage"><img id="sx-big" alt=""></div>
+<button type="button" class="sx-lb-nav next" data-act="next" aria-label="Sonraki proje">›</button>
+<aside class="sx-lb-info" id="sx-info"></aside>
+<div class="sx-lb-thumbs" id="sx-thumbs"></div>
+</div>
+<script type="application/json" id="sergi-data">{{ data }}</script>
+<script src="{% static 'sergi.js' %}" defer></script>
+</body>
+</html>

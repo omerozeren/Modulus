@@ -1,0 +1,4 @@
+<div class="tablebox"><table><thead><tr><th>Ölçüt</th><th>MiAK yeterliliği</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><b>{{ r.label }}</b> · %{{ r.weight }}{% if r.desc %}<div class="small">{{ r.desc }}</div>{% endif %}{% if r.evidence %}<div class="small">Kanıt · {{ r.evidence }}</div>{% endif %}</td>
+<td>{% for code, name in r.codes %}<div><b>{{ code }}</b> {{ name }}</div>{% empty %}Eşlenmedi{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>

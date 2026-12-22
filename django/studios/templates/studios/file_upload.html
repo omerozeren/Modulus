@@ -1,0 +1,6 @@
+{% if not course.closed %}<form method="post" action="{% url 'course_files' course.pk %}" enctype="multipart/form-data" style="margin-top:10px">{% csrf_token %}
+<input type="hidden" name="unit" value="{{ unit }}"><input type="hidden" name="category" value="{{ cat }}">
+{% if eid %}<input type="hidden" name="eid" value="{{ eid }}"><input type="hidden" name="exam" value="{{ exam }}">
+{% if codes %}<select name="code" aria-label="Yeterlilik"><option value="">Yeterlilik seçimi isteğe bağlı</option>{% for code, label in codes %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>{% endif %}{% endif %}
+<div class="row"><input name="title" type="text" maxlength="120" placeholder="{% if eid %}Pafta / sayfa / açıklama{% else %}Başlık{% endif %} (isteğe bağlı)" aria-label="Başlık" style="flex:1 1 180px">
+<input name="file" type="file" multiple required aria-label="Dosya seçin" style="flex:2 1 205px;min-width:0"><button class="small clay">Yükle</button></div></form>{% endif %}

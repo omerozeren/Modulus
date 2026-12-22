@@ -1,0 +1,26 @@
+{% extends "studios/base.html" %}
+{% block title %}Geçmiş stüdyolarım{% endblock %}
+{% block content %}
+<div class="small">Öğrenci paneli · {{ student.number }}</div>
+<h1>{{ student.name }}</h1>
+{% if item %}
+<p class="small"><a href="{% url 'student_past' %}">← Geçmiş stüdyolarım</a></p>
+<section class="card">
+<div class="small">{{ item.e.course.term }}</div>
+<h2 style="margin:2px 0 4px">Mimari Tasarım Stüdyosu {{ item.e.course.studio }}</h2>
+<p class="small">Grup {{ item.e.group.code }}{% if item.teachers %} · Yürütücü {{ item.teachers|join:", " }}{% endif %} · dönem kapandı, dosyalar yalnızca görüntülenebilir</p>
+<div class="tablebox"><table><tbody>
+{% for kind, label, w in item.slots %}<tr><td><b>{{ label }}</b></td><td>{% if w %}Teslim edildi · {{ w.uploaded|date:"d.m.Y H:i" }}{% else %}<span class="small">Teslim yok</span>{% endif %}</td>
+<td>{% if w %}<a class="btn ghost small" href="{% url 'download' item.e.pk kind %}">İndir</a>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% else %}
+<h2>Geçmiş stüdyolarım</h2>
+{% if items %}
+<div class="tablebox"><table><thead><tr><th>Dönem</th><th>Stüdyo</th><th>Yürütücü</th><th>Dosyalar</th></tr></thead><tbody>
+{% for it in items %}<tr><td>{{ it.e.course.term }}</td><td>Stüdyo {{ it.e.course.studio }}</td><td>{{ it.teachers|join:", "|default:"–" }}</td>
+<td><a class="btn ghost small" href="{% url 'student_past_detail' it.e.pk %}">Görüntüle</a> <span class="small">{{ it.subs|length }}/4</span></td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">Kapanan dönemlerin dosyaları korunur. Görüntüleyebilir ve indirebilirsiniz; değiştiremez ya da silemezsiniz.</p>
+{% else %}<div class="card">Henüz kapanmış bir stüdyo döneminiz yok.</div>{% endif %}
+{% endif %}
+{% endblock %}

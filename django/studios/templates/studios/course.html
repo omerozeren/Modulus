@@ -1,0 +1,19 @@
+{% extends 'studios/base.html' %}
+{% load course_tabs %}
+{% block title %}{{ course }}{% endblock %}
+{% block content %}
+<a href="{% url 'home' %}{% if course.closed %}?arsiv=1{% endif %}">← Stüdyolar</a>
+<h1>{{ course }}</h1>
+{% course_tabs course %}
+{% if not course.published_at %}<p>Stüdyo listesi Karne ekranında kesinleşince gruplar, teslimler ve jüri burada açılır.</p>{% endif %}
+{% for group in groups %}
+<section class="card">
+<h2>Grup {{ group.code }} · {{ group.enrollments.all|length }} öğrenci</h2>
+<p>Yürütücüler · {% for teacher in group.teachers.all %}{{ teacher.get_full_name|default:teacher.username }}{% if not forloop.last %}, {% endif %}{% empty %}Henüz atanmadı{% endfor %}</p>
+<div class="tablebox"><table class="fit"><thead><tr><th>Numara</th><th>Ad soyad</th></tr></thead>
+<tbody>{% for entry in group.enrollments.all %}
+<tr><td>{{ entry.student.number }}</td><td>{{ entry.student.name }}</td></tr>
+{% empty %}<tr><td colspan="2">Bu grupta öğrenci yok.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% empty %}<p>Grup listesi henüz kesinleşmedi.</p>{% endfor %}
+{% endblock %}

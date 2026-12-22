@@ -1,0 +1,46 @@
+<section class="card gelisim" id="gelisim">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">Akademik gelişim</h2>
+<a class="btn ghost small no-print" href="{% url 'development_pdf' dv.student.number %}">PDF raporu indir</a></div>
+<p class="small">Satırlar MiAK yeterlilikleridir; her hücre, o stüdyoda bu yeterliliğe eşlenmiş ölçütlerin notu kesinleşmiş projedeki ortalama düzeyidir (0–4). Yalnızca aynı yeterlilikle ilişkilendirilmiş ölçütler aynı satırdadır. <b>Stüdyoların ölçütleri ve zorluk düzeyleri farklıdır</b>; değerler doğrudan karşılaştırma değil, eğilim göstergesidir. Değerlendirilmemiş yeterlilik sıfır sayılmaz.</p>
+{% if dv_rows %}
+<div class="tablebox"><table class="gmatrix"><thead><tr><th>Yeterlilik</th>{% for c in dv.cols %}<th class="num">STD {{ c }}</th>{% endfor %}</tr></thead><tbody>
+{% for r in dv_rows %}<tr><th scope="row" class="glabel">{{ r.label }}</th>
+{% for cell in r.cells %}<td class="gcell {{ cell.band }}">{% for eid, title, value in cell.shown %}<a href="#gd-{{ eid }}" title="{{ title }}">{{ value }}</a>{% if not forloop.last %}<span class="small"> → </span>{% endif %}{% empty %}<span title="{{ cell.why }}">—</span>{% endfor %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>
+<p class="small glegend">{% for limit, cls, lab in bands %}<span class="gcell {{ cls }}">{{ lab }}</span> {% endfor %}<span class="gcell g0">Değerlendirilmedi</span> · Aynı stüdyo tekrar alındıysa değerler dönem sırasıyla yazılır (önceki → sonraki); renk son değere göredir. Hücreye tıklayınca hesaplamanın dayandığı veriler açılır.</p>
+{% else %}<p>Bu öğrencinin stüdyolarında MiAK yeterlilik eşlemesi bulunamadı.</p>{% endif %}
+
+{% if dv_codes %}<h3 style="margin:18px 0 6px">Seçilen yeterlilikte gelişim</h3>
+<form class="row no-print" method="get" action="#gelisim">{% if request.GET.no %}<input type="hidden" name="no" value="{{ request.GET.no }}">{% endif %}
+<select name="y" aria-label="Yeterlilik" onchange="this.form.submit()">{% for c, label in dv_codes %}<option value="{{ c }}" {% if c == dv_code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><noscript><button class="small">Göster</button></noscript></form>
+{% if dv_chart %}<div class="an-chart">{{ dv_chart }}</div>{% else %}<p class="small">Bu yeterlilikte kesinleşmiş değer yok.</p>{% endif %}{% endif %}
+
+<div class="grid" style="margin-top:12px">
+<div><h3>Tamamlanan stüdyolar</h3><p>{% for en in dv.completed %}<span class="chip Tamam">STD {{ en.studio }} · {{ en.term }}</span> {% empty %}<span class="small">Henüz yok.</span>{% endfor %}</p></div>
+<div><h3>Tekrar edilen stüdyolar</h3><p>{% for s, n in dv.repeated.items %}<span class="chip Taslak">STD {{ s }} · {{ n }} kayıt</span> {% empty %}<span class="small">Yok.</span>{% endfor %}</p></div>
+</div>
+<h3 style="margin:14px 0 6px">Asgari yeterlilik düzeyinin ({{ threshold }}) altında kalan ölçütler</h3>
+{% if below %}<ul class="small">{% for term, studio, label, value in below %}<li>{{ term }} · STD {{ studio }} · <b>{{ label }}</b>: {{ value }}</li>{% endfor %}</ul>{% else %}<p class="small">Yok.</p>{% endif %}
+
+<h3 style="margin:14px 0 6px">Dönemler boyunca değerlendirme sonuçları ve teslim edilen dosyalar</h3>
+<div class="tablebox"><table><thead><tr><th>Dönem</th><th>Stüdyo</th><th>Grup</th><th>Durum</th><th class="num">Final</th><th class="num">Dönem notu</th><th>Proje dosyaları</th></tr></thead><tbody>
+{% for en in dv_entries %}<tr id="gd-{{ en.eid }}-row"><td>{{ en.term }}</td><td>STD {{ en.studio }}{% if en.repeat %} <span class="small">(tekrar)</span>{% endif %}</td><td>{{ en.group }}</td><td><span class="chip {{ en.chip }}">{{ en.status }}</span></td>
+<td class="num">{{ en.final|default_if_none:"—" }}</td><td class="num">{{ en.term_grade|default_if_none:"—" }}</td>
+<td class="small">{% for lab, url in en.links %}{% if url %}<a href="{{ url }}" target="_blank" rel="noopener">{{ lab }}</a>{% else %}{{ lab }} ✓{% endif %}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>
+
+<h3 style="margin:18px 0 6px">Hesaplamanın dayandığı veriler</h3>
+{% for en in dv_entries %}<details class="gdetail" id="gd-{{ en.eid }}"><summary><b>{{ en.term }} · STD {{ en.studio }}</b> · Grup {{ en.group }} · {{ en.topic }}{% if not en.approved %} <span class="small">(MiAK eşlemesi henüz onaylı değil)</span>{% endif %}</summary>
+{% if en.hidden %}<p class="small">Bu stüdyonun notları ve dosyaları yalnızca o stüdyonun koordinatörüne, genel koordinatöre ve yöneticiye açıktır; burada yalnızca yeterlilik ortalamaları gösterilir.</p>
+{% elif not en.finalized %}<p class="small">{% if en.absent %}Dönem devamsızı.{% else %}Not kesinleşmedi; bu dönem haritada değerlendirilmedi olarak gösterilir.{% endif %}</p>
+{% else %}<div class="tablebox"><table><thead><tr><th>Ölçüt</th><th>MiAK yeterliliği</th>{% if dv.detail %}<th class="num">Fiziksel jüri</th><th class="num">Bağımsız 1</th><th class="num">Bağımsız 2</th>{% endif %}<th class="num">Üç görüşün ortalaması</th></tr></thead><tbody>
+{% for row in en.detail_rows %}<tr><td>{{ row.label }}</td><td class="small">{{ row.codes }}</td>
+{% if dv.detail %}{% for v in row.ops %}<td class="num">{{ v }}</td>{% endfor %}{% endif %}<td class="num"><b>{{ row.per }}</b></td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">Yeterlilik değerleri: {{ en.outcome_text }} (eşlenen ölçütlerin ortalaması).{% if not dv.detail %} Bağımsız jürilerin tek tek düzeyleri yürütücü görünümünde gösterilmez.{% endif %}</p>{% endif %}
+</details>{% endfor %}
+</section>
+<script>
+(()=>{const open=()=>{const el=location.hash&&document.getElementById(location.hash.slice(1));if(el&&el.tagName==='DETAILS'){el.open=true;}};
+window.addEventListener('hashchange',open);open();})();
+</script>

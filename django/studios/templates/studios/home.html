@@ -1,0 +1,23 @@
+{% extends 'studios/base.html' %}
+{% block content %}
+<p class="small">{{ user.get_full_name|default:user.username }}</p>
+<h1>Stüdyolar</h1>
+<nav class="tabs" aria-label="Stüdyo durumu">
+<a href="{% url 'home' %}" {% if not archive %}aria-current="page"{% endif %}>Açık stüdyolar</a>
+<a href="?arsiv=1" {% if archive %}aria-current="page"{% endif %}>Arşiv</a>
+</nav>
+<div class="grid">
+{% for course in courses %}
+<a class="card studio" href="{% url 'course' course.pk %}">
+<small>{{ course.term }}</small>
+<h2>Stüdyo {{ course.studio }} <span aria-hidden="true">→</span></h2>
+<p class="small">{% if user.is_superuser %}Yönetici{% elif user.pk == course.coordinator_id %}Koordinatör{% else %}Yürütücü{% endif %}{% if not course.published_at %} · liste kesinleşmedi{% endif %}</p>
+{% with c=course.card %}{% if c.counts %}<div class="row small" style="gap:8px"><span class="chip Tamam">{{ c.counts.done }} tamam</span><span class="chip Hakemde">{{ c.counts.referee }} hakemde</span><span class="chip Eksik">{{ c.counts.missing }} eksik</span></div><p class="small">{{ c.counts.n }} öğrenci</p>
+{% elif c.manage and course.published_at %}<p class="small">Kendi bağımsız jüri görevlerinizi kilitleyene kadar puanlar gizli.</p>{% endif %}
+{% if c.team %}<p class="small">Grubum · {{ c.team.0 }}/{{ c.team.1 }} fiziksel jüri kilitli</p>{% endif %}
+{% if c.ext %}<p class="small">Bağımsız jüri · {{ c.ext.0 }}/{{ c.ext.1 }}</p>{% endif %}{% endwith %}
+</a>
+{% empty %}<p>Bu görünümde erişebildiğiniz stüdyo yok.</p>{% endfor %}
+</div>
+{% if user.is_superuser %}<p><a class="btn clay" href="{% url 'studios_admin' %}">Yeni stüdyo kur</a></p>{% endif %}
+{% endblock %}

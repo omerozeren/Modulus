@@ -1,0 +1,15 @@
+{% extends "studios/base.html" %}
+{% block title %}MiAK onayları{% endblock %}
+{% block content %}
+<h1>MiAK onayları</h1>
+<p>Her başvuru bir stüdyonun tek dönemini kapsar. Karar vermeden önce ölçütler ile yeterlilikler arasındaki ilişkileri inceleyin.</p>
+<section class="card"><h2>Onay bekleyenler · {{ pending|length }}</h2>
+{% if pending %}<div class="tablebox"><table><thead><tr><th>Stüdyo ve dönem</th><th>Gönderen</th><th>Gönderim</th><th></th></tr></thead><tbody>
+{% for h in pending %}<tr><td><b>Stüdyo {{ h.course.studio }}</b> · {{ h.course.term }}</td><td>{{ h.actor_name }}{% if h.actor_id == user.pk %} <span class="chip Eksik">Başka onaycı gerekli</span>{% endif %}</td><td>{{ h.at|date:"d.m.Y H:i" }}</td>
+<td class="num"><a class="btn small clay" href="{% url 'miak_review' h.course_id %}">İncele</a></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>Onay bekleyen başvuru yok.</p>{% endif %}</section>
+{% if decided %}<section class="card"><h2>Son kararlar</h2>
+<div class="tablebox"><table><thead><tr><th>Stüdyo ve dönem</th><th>Durum</th><th>Karar veren</th><th>Tarih</th></tr></thead><tbody>
+{% for h in decided %}<tr><td><a href="{% url 'miak_review' h.course_id %}">Stüdyo {{ h.course.studio }} · {{ h.course.term }}</a></td><td>{% if h.action == "approve" %}<span class="chip Tamam">Onaylandı</span>{% else %}<span class="chip Hakemde">Düzeltme istendi</span>{% endif %}</td><td>{{ h.actor_name }}</td><td>{{ h.at|date:"d.m.Y H:i" }}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% endblock %}

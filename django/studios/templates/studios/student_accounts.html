@@ -1,0 +1,22 @@
+{% extends "studios/base.html" %}
+{% block title %}Öğrenci hesapları{% endblock %}
+{% block content %}
+<h1>Öğrenci hesapları</h1>
+<p>{{ counts.total }} öğrenci · {{ counts.active }} etkin · {{ counts.ready }} kendi şifresini belirledi</p>
+<section class="card"><h2>Yedek</h2><div class="row"><a class="btn clay" href="{% url 'files_backup' %}">Dosya yedeği indir (ZIP)</a></div>
+<p class="small">Dosya yedeği ZIP'i sunucuda geçici dosya oluşturmadan parça parça indirilir. Notlar, hesaplar ve kayıtlar veritabanındadır; PostgreSQL yedeğini (pg_dump) ayrıca alın.</p></section>
+<form method="post" class="card">{% csrf_token %}
+<h2>İlk giriş yöntemi</h2>
+{% for key, label in modes.items %}<label><input type="radio" name="mode" value="{{ key }}" {% if key == mode %}checked{% endif %}> {{ label }}</label>{% endfor %}
+<p><small>Geçici şifre yönteminde şifreler stüdyo kesinleşirken ve kesin listeye eklemede üretilir, yalnızca bir kez gösterilir.</small></p>
+<button name="act" value="settings">Kaydet</button></form>
+<form method="get" class="card"><label>Numara veya ad <input name="q" value="{{ q }}" required></label><button>Ara</button></form>
+{% if q %}<section class="card"><h2>{{ found|length }} sonuç</h2>
+{% for st in found %}<div class="assignment">
+<div><b>{{ st.name }}</b>{% if not st.active %} · <strong>Kapalı</strong>{% endif %}<br>
+<small>{{ st.number }} · {% if st.must_change %}İlk girişi bekliyor{% else %}Şifresini belirledi{% endif %} · {{ st.entries }} dönem kaydı</small></div>
+<form method="post">{% csrf_token %}<input type="hidden" name="sid" value="{{ st.pk }}">
+<button name="act" value="temp">Geçici şifre üret</button>
+<button name="act" value="toggle">{% if st.active %}Hesabı kapat{% else %}Hesabı aç{% endif %}</button></form>
+</div>{% empty %}<p>Sonuç yok.</p>{% endfor %}</section>{% endif %}
+{% endblock %}

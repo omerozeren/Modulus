@@ -1,0 +1,47 @@
+{% extends "studios/base.html" %}
+{% load course_tabs %}
+{% block title %}Teslimler{% endblock %}
+{% block content %}
+<a href="{% url 'course' course.pk %}">← Stüdyoya dön</a>
+<h1>{{ course }} · Teslimler</h1>
+{% course_tabs course %}
+<nav class="tabs">{% for key,label in kinds.items %}
+<a href="{% url 'roster' course.pk key %}{% if missing %}?eksik=1{% endif %}" {% if key == kind %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}</nav>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<p class="no-print"><a class="btn ghost small" href="{% url 'deliveries_zip' course.pk %}?tur={{ kind }}">{{ kind_label }} teslimlerini indir (ZIP)</a> <a class="btn ghost small" href="{% url 'deliveries_zip' course.pk %}">Bütün teslimler (ZIP)</a></p>
+<section class="card">
+{% if slot %}Son teslim · {{ slot.due|date:"d.m.Y H:i" }}{% else %}Tarih belirlenmedi{% endif %}
+{% if manager and not course.closed %}
+<details {% if not slot %}open{% endif %}><summary>Tarihleri düzenle · Türkiye saati</summary>
+<form method="post">{% csrf_token %}
+<label>Açılış (isteğe bağlı)<input type="datetime-local" name="opens" value="{{ slot.opens|date:'Y-m-d\TH:i' }}"></label>
+<label>Son teslim<input type="datetime-local" name="due" value="{{ slot.due|date:'Y-m-d\TH:i' }}" required></label>
+<button name="action" value="schedule">Tarihleri kaydet</button>
+</form></details>{% endif %}
+</section>
+<nav class="tabs"><a href="?" {% if not missing %}aria-current="page"{% endif %}>Tümü</a>
+<a href="?eksik=1" {% if missing %}aria-current="page"{% endif %}>Eksik teslimler</a></nav>
+{% if not course.closed %}<form method="post" class="card">{% csrf_token %}
+<p>Şifresini henüz belirlememiş öğrencilere geçici şifre üretilir. Şifreler yalnızca bir kez gösterilir.</p>
+<button name="action" value="temp_list">İlk girişini bekleyenlere geçici şifre üret</button></form>{% endif %}
+<section class="card">
+<h2>{{ items|length }} öğrenci</h2>
+{% for row,work in items %}
+<div class="assignment">
+<div>{{ row.student }} · Grup {{ row.group.code }}{% if row.absent %} · <strong>Dönem devamsızı</strong>{% endif %}</div>
+{% if work.pdf %}<a href="{% url 'download' row.pk kind %}">PDF indir · {{ work.uploaded|date:"d.m.Y H:i" }}</a>{% else %}<strong>Eksik</strong>{% endif %}
+{% if slot and not course.closed %}
+<details><summary>Ek süre {{ work.extension|date:"d.m.Y H:i" }}</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="entry" value="{{ row.pk }}">
+<label>Yeni son teslim<input type="datetime-local" name="due" value="{{ work.extension|date:'Y-m-d\TH:i' }}" required></label>
+<label>Gerekçe<input name="reason" minlength="5" maxlength="300" value="{{ work.reason }}" required></label>
+<button name="action" value="extend">Kaydet</button>
+{% if work.extension %}<button name="action" value="clear" formnovalidate>Ek süreyi kaldır</button>{% endif %}
+</form></details>{% endif %}
+{% if not course.closed %}<form method="post" onsubmit="return confirm('{% if row.absent %}{{ row.student.number }} yeniden değerlendirmeye alınacak; önceki notları geri gelir.{% else %}{{ row.student.number }} dönem devamsızı işaretlenecek: puanlama ve bekleyen görevler dışında kalır, girilmiş notlar silinmez.{% endif %} Devam edilsin mi?')">{% csrf_token %}<input type="hidden" name="entry" value="{{ row.pk }}"><input type="hidden" name="value" value="{% if row.absent %}0{% else %}1{% endif %}"><button name="action" value="absent">{% if row.absent %}Devamsızlığı kaldır{% else %}Dönem devamsızı işaretle{% endif %}</button></form>{% endif %}
+{% if not course.closed %}<form method="post">{% csrf_token %}<input type="hidden" name="entry" value="{{ row.pk }}"><button name="action" value="temp_one">Geçici şifre üret</button></form>{% endif %}
+</div>
+{% empty %}Listelenecek öğrenci yok.{% endfor %}
+</section>
+{% endblock %}

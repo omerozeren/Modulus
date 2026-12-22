@@ -1,0 +1,35 @@
+{% extends "studios/base.html" %}
+{% load course_tabs static %}
+{% block title %}Sonuçlar · {{ course }}{% endblock %}
+{% block content %}
+<a href="{% url 'home' %}{% if course.closed %}?arsiv=1{% endif %}">← Stüdyolar</a>
+<h1>{{ course }}</h1>
+{% course_tabs course %}
+{% if blind %}<p role="alert">Bu stüdyoda size atanmış {{ blind }} bağımsız jüri görevi henüz kilitlenmedi. Kör değerlendirme kuralı gereği, kendi görüşlerinizi kilitleyene kadar sonuçlar gizlidir.</p>
+{% else %}
+<div class="grid">
+<div class="card"><small>Öğrenci</small><h2>{{ total }}</h2>{% if manage %}Bütün stüdyo{% else %}Kendi grubunuz{% endif %}</div>
+<div class="card"><small>Geçti</small><h2>{{ passed }}</h2>Dönem notu {{ course.pass_mark|floatformat:'-1' }} ve üzeri</div>
+</div>
+<nav class="tabs" aria-label="Değerlendirme durumu">
+<a href="?" {% if not status %}class="on" aria-current="page"{% endif %}>Tümü · {{ total }}</a>
+{% for key, n in counts %}<a href="?durum={{ key|urlencode }}" {% if key == status %}class="on" aria-current="page"{% endif %}>{{ key }} · {{ n }}</a>{% endfor %}
+</nav>
+<div class="tablebox"><table>
+<thead><tr><th>Numara</th><th>Ad soyad</th><th>Grup</th><th>Vize</th><th>Fiziksel jüri</th><th>Final</th><th>Dönem notu</th><th>Durum</th><th>Başarı</th><th class="no-print">Sergi ve bülten</th></tr></thead>
+<tbody>{% for x in rows %}<tr>
+<td>{{ x.entry.student.number }}</td><td>{{ x.entry.student.name }}</td><td>{{ x.entry.group.code }}</td>
+<td>{% if x.vize != None %}{{ x.vize }}{% else %}<small>{% for ex in x.exams %}{% if ex.value == None %}{{ forloop.counter }}. {{ ex.text }}{% if not forloop.last %}<br>{% endif %}{% endif %}{% endfor %}</small>{% endif %}</td>
+<td>{{ x.team|floatformat:1|default:"–" }}</td>
+<td>{% if x.final != None %}<b>{{ x.final }}</b>{% elif x.mean != None %}<small>jüri {{ x.mean }}</small>{% else %}–{% endif %}</td>
+<td>{% if x.term != None %}{{ x.term }}{% if x.below_min %}<br><small>final barajı altında</small>{% endif %}{% else %}–{% endif %}</td>
+<td>{{ x.status }}{% for flag in x.flags %}<br><small>{{ flag }}</small>{% endfor %}</td>
+<td>{{ x.success }}</td>
+<td class="no-print">{% if not x.entry.absent %}{% include "studios/showcase_cell.html" with eid=x.entry.pk s=x.sc compact=True %}{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="10">Bu görünümde kayıt yok.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p><a class="btn ghost" href="?csv=1">CSV indir</a></p>
+<p class="small no-print">“Sergiye gönder” ve “Bültene gönder” tek tıkla seçer, ikinci tıklama geri alır. Proje doğrudan yayımlanmaz: dönem seçkisine eklenir, yayımlamayı yönetici ya da genel koordinatör yapar. Künye ve kapak görseli öğrencinin final PDF'inden otomatik hazırlanır; dosya yüklemeniz ya da bilgi girmeniz gerekmez.</p>
+<script type="module" src="{% static 'sergi_secim.js' %}"></script>
+{% endif %}
+{% endblock %}

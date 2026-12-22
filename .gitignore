@@ -13,3 +13,8 @@ Modulus_Veri/
 Modulus_Deneme_*/
 Modulus_Yedek_*/
 .env
+
+.venv/
+
+# Yerel TLS dosyaları
+/django/ssl/

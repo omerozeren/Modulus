@@ -1,0 +1,21 @@
+{% extends "studios/base.html" %}
+{% block title %}MiAK eşlemesini incele{% endblock %}
+{% block content %}
+<a class="small" href="{% url 'miak_queue' %}">← MiAK onayları</a>
+<div class="row"><h1>Stüdyo {{ course.studio }} · {{ course.term }}</h1>{% include "studios/miak_badge.html" with action=last.action name=state_name %}</div>
+<p>{{ crit.topic }} · {{ crit.labels|length }} ölçüt · {{ codes|length }} yeterlilik</p>
+<section class="card"><h2>Ölçüt ve yeterlilik ilişkileri</h2>
+<p><b>{{ last.actor_name }}</b> · {{ last_mode }} · {{ action_name }} · {{ last.at|date:"d.m.Y H:i" }}</p>
+{% if last.reason %}<p class="minimum">{{ last.reason }}</p>{% endif %}
+{% if crit.minimum %}<p><b>Asgari yeterlilik</b><br>{{ crit.minimum }}</p>{% endif %}
+{% include "studios/miak_mapping.html" with rows=mapping %}
+{% include "studios/miak_timeline.html" %}
+</section>
+{% if last.action == "submit" %}{% if last.actor_id == user.pk %}<p class="flash">Bu başvuruyu siz gönderdiniz. Başka bir yetkili karar vermeli.</p>
+{% else %}<form method="post" class="card no-print">{% csrf_token %}<input type="hidden" name="revision" value="{{ last.pk }}">
+<h2>Akademik karar</h2>
+<p>Onayladığınızda bu dönemin eşlemesi ve ölçütleri kilitlenir. Düzeltme isterseniz koordinatör önerinizi görür ve güncelleyip yeniden gönderir.</p>
+<label>Karar gerekçesi veya kurul karar numarası<textarea name="reason" required maxlength="600" rows="3"></textarea></label>
+<div class="row"><button class="clay" name="act" value="approve" onclick="return this.form.reportValidity() && confirm('Bu dönemin eşlemesi kalıcı olarak kilitlensin mi?')">Onayla ve kilitle</button>
+<button class="ghost" name="act" value="return">Düzeltme iste</button></div></form>{% endif %}{% endif %}
+{% endblock %}

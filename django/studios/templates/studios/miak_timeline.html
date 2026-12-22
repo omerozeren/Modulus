@@ -1,0 +1,4 @@
+{% if history %}<details class="miak-log"><summary>Karar ve değişiklik geçmişi ({{ history|length }})</summary>
+<ol>{% for x in history %}<li><b>{{ x.h.actor_name }}</b> · {{ x.mode }} · {{ x.action }}
+<div class="small">{{ x.h.at|date:"d.m.Y H:i" }} · Kayıt #{{ x.h.pk }}</div>{% if x.h.reason %}<p>{{ x.h.reason }}</p>{% endif %}
+<details><summary class="small">Bu işlemdeki eşlemeyi göster</summary>{% include "studios/miak_mapping.html" with rows=x.mapping %}</details></li>{% endfor %}</ol></details>{% endif %}

@@ -1,0 +1,9 @@
+{% extends "studios/base.html" %}
+{% block title %}İşlem kayıtları{% endblock %}
+{% block content %}
+<h1>İşlem kayıtları</h1>
+<p>Son 500 işlem. Görüşler, kararlar, vize girişleri, hesap ve ayar değişiklikleri burada iz bırakır.</p>
+<div class="tablebox"><table><thead><tr><th>Zaman</th><th>Kişi</th><th>İşlem</th><th>Ayrıntı</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="small">{{ r.at|date:"d.m.Y H:i:s" }}</td><td>{{ r.user.get_full_name|default:r.user.username|default:"–" }}</td><td>{{ r.action }}</td><td class="small">{{ r.detail }}</td></tr>{% empty %}<tr><td colspan="4">Kayıt yok.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

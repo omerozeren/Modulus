@@ -1,0 +1,42 @@
+{% extends "studios/base.html" %}
+{% load course_tabs %}
+{% block title %}Vize · {{ course }}{% endblock %}
+{% block content %}
+<a href="{% url 'course' course.pk %}">← {{ course }}</a>
+<h1>Vize notları · Grup {{ group.code }}</h1>
+{% course_tabs course %}
+<p>Puan yazınca “Katıldı” seçilir. Katılmadı veya mazeretli seçtiğinizde puanı boş bırakın. Dönem devamsızlığını <a href="{% url 'roster' course.pk 'final' %}">Teslimler</a> ekranından yönetebilirsiniz.</p>
+<details><summary>Ortalama ve telafi</summary><p>İki puan da geçerli olduğunda ortalama hesaplanır. Katılmadı ve mazeretli durumları sıfır puan üretmez. Telafi puanı için “Telafiye katıldı” seçin. Başka bir yürütücü aynı sınavı değiştirmişse güncel kaydı kontrol etmeniz istenir.</p></details>
+<p>Değerlendirmede {{ active }} · Dönem devamsızı {{ absent }}</p>
+<form method="post" id="vizeform" class="card">{% csrf_token %}
+<div class="tablebox"><table><thead><tr><th>Öğrenci</th><th>1. vize</th><th>2. vize</th><th>Vize ortalaması</th><th>Devam durumu</th></tr></thead><tbody>
+{% for row in rows %}{% with e=row.panel.entry %}<tr>
+<td>{{ e.student }}{% for cell in row.cells %}{% if cell.file %}<br><a href="{% url 'download' e.pk cell.file %}">{{ cell.n }}. vize PDF</a>{% endif %}{% endfor %}</td>
+{% for cell in row.cells %}<td>{% with off=row.off %}
+<input aria-label="{{ e.student.number }} {{ cell.n }}. vize" name="{{ cell.key }}" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="{{ cell.value }}" {% if off %}disabled{% endif %}>
+<input type="hidden" name="o{{ cell.key }}" value="{{ cell.orig }}" {% if off %}disabled{% endif %}>
+<select name="{{ cell.mkey }}" class="vstate" aria-label="{{ e.student.number }} {{ cell.n }}. vize sınav durumu" {% if off %}disabled{% endif %}>{% for value, label in states.items %}<option value="{{ value }}" {% if value == cell.selected %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<input type="hidden" name="p{{ cell.mkey }}" value="1" {% if off %}disabled{% endif %}><input type="hidden" name="o{{ cell.mkey }}" value="{{ cell.state }}" {% if off %}disabled{% endif %}>
+{% if cell.exam.code == "celiskili" %}<br><strong>{{ cell.exam.text }}. Ortalamaya ve kapanışa girmez; hangisi doğruysa onu bırakıp kaydedin.</strong>
+{% elif cell.hint %}<br><small>{{ cell.exam.text }}{% if cell.exam.code == "katilmadi" %} · bölüm kararı bekleniyor{% endif %}</small>{% endif %}
+{% if cell.mark %}<br><strong role="alert">{{ cell.mark }}</strong>{% endif %}
+{% endwith %}</td>{% endfor %}
+<td>{% if row.vize != None %}{{ row.vize }}{% elif row.clash %}Çelişkili kayıt{% elif row.waiting %}Not bekleniyor{% else %}–{% endif %}</td>
+<td>{% if e.absent %}Dönem devamsızı{% else %}Değerlendirmede{% endif %}</td>
+</tr>{% endwith %}{% empty %}<tr><td colspan="5">Grubunuzda öğrenci yok.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if not course.closed and rows %}<button>Vize notlarını kaydet</button>{% endif %}
+</form>
+<script>
+// Kaydedilmemiş vize girişi varken sayfadan çıkılırsa uyar. Sunucudaki denetimin aynısı: puan ile "Katılmadı" / "Mazeretli" birlikte gönderilmez.
+(()=>{const f=document.getElementById('vizeform');let dirty=false;f.addEventListener('input',()=>dirty=true);
+const clash=()=>[...f.querySelectorAll('select.vstate')].filter(sel=>{const n=sel.closest('td').querySelector('input[type=number]');
+  if(sel.disabled)return false;
+  if(n.value!==''&&sel.value==='0')sel.value='4';
+  const bad=(sel.value==='1'||sel.value==='2')&&n.value!=='';
+  return bad&&(n.value!==n.defaultValue||!sel.selectedOptions[0].defaultSelected);});
+f.addEventListener('change',clash);clash();
+f.addEventListener('submit',e=>{const bad=clash();if(bad.length){e.preventDefault();alert(bad.length+' sınavda puan ile “Katılmadı/Mazeretli” birlikte seçili. Puanı silin ya da durumu “Katıldı” yapın.');bad[0].focus();return;}dirty=false;});
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});})();
+</script>
+{% endblock %}

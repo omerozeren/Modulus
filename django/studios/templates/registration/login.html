@@ -1,0 +1,14 @@
+{% extends 'studios/base.html' %}
+{% block title %}Giriş{% endblock %}
+{% block content %}
+<form class="login card" method="post">
+{% csrf_token %}
+<h1>MODULUS’a giriş</h1>
+{% if hint and not form.errors %}<p role="alert">{{ hint }}</p>
+{% elif form.errors %}<p role="alert">Giriş yapılamadı. Kullanıcı adınızı veya öğrenci numaranızı ve şifrenizi kontrol edin.{% if hint %} {{ hint }}{% endif %}</p>{% endif %}
+<label>Kullanıcı adı veya öğrenci numarası {{ form.username }}</label>
+<label>Şifre {{ form.password }}</label>
+<input type="hidden" name="next" value="{{ next }}">
+<button>Giriş yap</button>
+</form>
+{% endblock %}

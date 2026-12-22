@@ -1,0 +1,25 @@
+/* Flask style.css üzerine Django ekranlarına özgü birkaç sınıf. Temel görünüm Flask'tan gelir. */
+main{overflow-wrap:anywhere}
+[role=alert]{background:var(--clay-bg);color:var(--clay-ink);border:1.5px solid var(--clay);border-radius:10px;padding:12px 16px;margin:0 0 16px}
+main p[role=status]{background:var(--ok-bg);color:var(--ok);border-radius:10px;padding:10px 14px}
+.card label:not(.filepick){display:block;margin:0 0 14px}
+.card label:not(.filepick)>input:not([type=checkbox]):not([type=radio]),.card label>select,.card label>textarea{display:block;margin-top:6px}
+.card label:has(>input[type=checkbox]),.card label:has(>input[type=radio]){display:flex;gap:8px;align-items:center;font-weight:400}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(--clay)}
+input:not([type]),input[type=email],input[type=file]{font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid #B9B4A7;border-radius:8px;background:#fff;width:100%;max-width:100%}
+.card fieldset{border:1.5px solid var(--line);border-radius:8px;padding:10px 14px;margin:0 0 14px;min-width:0}
+.card h2+form,.card form+form{margin-top:8px}
+.studio{display:block;text-decoration:none;transition:border-color .15s}
+.studio:hover{border-color:var(--clay);color:var(--ink)}
+.studio span{float:right;color:var(--clay)}
+.tabs a[aria-current]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.assignment,.assignment form{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.assignment{justify-content:space-between;padding:12px 0;border-top:1px solid #EEEBE3}
+.assignment form{margin:0}.assignment label{margin:0}
+.assignment select{width:auto;max-width:100%}
+.assignment details{max-width:100%}
+.tablebox table{min-width:44rem}.tablebox table.fit,.tablebox table.scoregrid{min-width:0}.tablebox table.fit select{max-width:11rem}
+.tablebox th,.tablebox td{overflow-wrap:normal}
+.login button{width:100%}
+form button+button,form .btn+button{margin-left:8px}
+[role=status]:empty{display:none}

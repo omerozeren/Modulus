@@ -1,0 +1,14 @@
+{% extends "studios/base.html" %}
+{% block title %}Jüri görevlerim{% endblock %}
+{% block content %}
+<h1>Jüri görevlerim</h1>
+<div class="grid">
+{% for r in tasks %}
+<a class="card studio" href="{% url 'jury_vote' r.jury.entry_id %}">
+<small>{{ r.jury.entry.course }}</small>
+<h2>K-{{ r.jury.entry_id|stringformat:"03d" }} · {{ r.get_role_display }}</h2>
+{% if r.role == "referee" and r.locked and r.jury.final == None %}Karar bekleniyor{% elif r.locked %}Kilitli{% elif r.version %}Taslak{% else %}Başlamadı{% endif %}
+</a>
+{% empty %}<p>Şu anda açık bir jüri göreviniz yok.</p>{% endfor %}
+</div>
+{% endblock %}

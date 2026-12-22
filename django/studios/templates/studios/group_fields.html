@@ -1,0 +1,10 @@
+{% csrf_token %}
+<input type="hidden" name="revision" value="{{ course.revision }}">
+<input type="hidden" name="action" value="group">
+{% if group %}<input type="hidden" name="group" value="{{ group.pk }}">
+{% else %}<label>Grup kodu <input name="code" maxlength="20" required></label>{% endif %}
+<label>Kapasite <input type="number" name="capacity" min="1" max="5000" value="{{ group.capacity|default:12 }}" required></label>
+<fieldset><legend>Yürütücüler</legend>
+{% for person in staff %}<label><input type="checkbox" name="teachers" value="{{ person.pk }}" {% if person in group.teachers.all %}checked{% endif %}> {{ person.get_full_name|default:person.username }}</label>{% endfor %}
+</fieldset>
+<button>{% if group %}Kaydet{% else %}Grup ekle{% endif %}</button>

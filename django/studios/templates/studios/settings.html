@@ -1,0 +1,51 @@
+{% extends "studios/base.html" %}
+{% load course_tabs %}
+{% block title %}Ayarlar · {{ course }}{% endblock %}
+{% block content %}
+<a href="{% url 'home' %}{% if course.closed %}?arsiv=1{% endif %}">← Stüdyolar</a>
+<h1>{{ course }}</h1>
+{% course_tabs course %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<section class="card" id="ayar">
+<h2>Ders bilgileri ve kurallar</h2>
+<p class="small">{% if manage %}<a href="{% url 'roster' course.pk 'final' %}">Teslim tarihleri</a>{% else %}Teslim tarihlerini koordinatör belirler{% endif %}.</p>
+{% if manage %}<details open><summary>Geçme sınırı, ağırlıklar ve eşikler{% if locked %} (puanlama başladı, kurallar kilitli){% endif %}</summary>
+<form method="post">{% csrf_token %}
+<div class="grid">
+<label>Geçme sınırı <span class="small">dönem notu için</span><input name="pass_mark" type="number" min="1" max="99" step="0.5" value="{{ course.pass_mark|stringformat:'g' }}" {% if not rules_ok %}disabled{% endif %}></label>
+<label>Hakeme gönderme puan farkı <span class="small">birbirinden en uzak iki görüş arasındaki fark bu değere ulaşırsa inceleme; 0 = kapalı</span><input name="diff_threshold" type="number" min="0" max="100" step="0.5" value="{{ course.diff_threshold|stringformat:'g' }}" {% if not rules_ok %}disabled{% endif %}></label>
+<label>Vize ağırlığı % <span class="small">dönem notu = vize × ağırlık + final × kalan</span><input name="vize_weight" type="number" min="0" max="100" step="0.5" value="{{ course.vize_weight|stringformat:'g' }}" {% if not rules_ok %}disabled{% endif %}></label>
+<label>Final barajı<input name="final_min" type="number" min="0" max="100" step="0.5" value="{{ course.final_min|stringformat:'g' }}" {% if not rules_ok %}disabled{% endif %}></label>
+</div>
+{% if locked %}<p class="small">Puanlama başladığı için geçme sınırı, ağırlıklar, baraj ve fark eşiği değiştirilemez.</p>{% endif %}
+{% if rules_ok %}<button name="act" value="rules">Kaydet</button>{% endif %}</form></details>
+{% else %}<p class="small">Geçme sınırı {{ course.pass_mark|stringformat:'g' }}, vize ağırlığı %{{ course.vize_weight|stringformat:'g' }}, final barajı {{ course.final_min|stringformat:'g' }}.</p>{% endif %}
+
+<div id="olcut"><details {% if editable %}open{% endif %} style="margin-top:12px"><summary>Ölçütler ve tanımlar{% if frozen %} (MiAK eşlemesi kilitli){% elif locked %} (puanlama başladı, kilitli){% endif %}</summary>
+<p class="small">Ölçütleri, düzey açıklamalarını ve kanıtları puanlama başlamadan önce gözden geçirin.</p>
+{% if crit.aim %}<p class="small"><b>Eğitim amacı:</b> {{ crit.aim }}</p>{% endif %}
+{% if crit.outcomes %}<p class="small" style="margin-bottom:2px"><b>Öğrenme çıktıları:</b></p><ol class="small" style="margin-top:0">{% for o in crit.outcomes %}<li>{{ o }}</li>{% endfor %}</ol>{% endif %}
+{% if not editable %}
+{% if crit.minimum %}<div class="minimum small"><b>Asgari yeterlilik</b><br>{{ crit.minimum }}</div>{% endif %}
+{% for r in rows %}<details class="small" style="margin:4px 0"><summary style="font-weight:400">{{ r.label }} · %{{ r.weight }}{% if r.critical %} · kritik{% endif %}</summary><ol start="0" style="margin:4px 0">{% for v, name, text in r.levels %}{% if text %}<li><b>{{ name }}:</b> {{ text }}</li>{% endif %}{% endfor %}</ol>{% if r.evidence %}<p style="margin:2px 0"><b>Somut proje kanıtı:</b> {{ r.evidence }}</p>{% endif %}</details>{% endfor %}
+{% else %}<form method="post">{% csrf_token %}
+<label>Konu<input name="topic" value="{{ crit.topic }}" maxlength="300"></label>
+<label>Stüdyonun asgari yeterliliği<textarea name="minimum" rows="3" maxlength="1500">{{ crit.minimum }}</textarea></label>
+{% for r in rows %}<div style="border-top:1px solid #EEEBE3;padding-top:8px;margin-top:8px">
+<div class="row" style="margin-bottom:6px"><input aria-label="Ölçüt {{ r.i|add:1 }}" name="label{{ r.i }}" value="{{ r.label }}" style="flex:2" required><input aria-label="Ağırlık {{ r.i|add:1 }}" name="w{{ r.i }}" type="number" min="1" max="100" value="{{ r.weight }}" style="width:80px" required><label class="small"><input type="checkbox" name="crit{{ r.i }}" value="1" {% if r.critical %}checked{% endif %}> kritik</label></div>
+<details class="small"><summary style="font-weight:400">Düzey açıklamaları ve somut kanıt</summary>
+{% for v, name, text in r.levels %}<label>{{ v }} · {{ name }}<input name="rub{{ r.i }}_{{ v }}" maxlength="400" value="{{ text }}"></label>{% endfor %}
+<label>Somut proje kanıtı<input name="ev{{ r.i }}" maxlength="400" value="{{ r.evidence }}"></label></details></div>{% endfor %}
+<p class="small">Ağırlıkların toplamı 100 olmalı. Düzey 2 açıklaması ölçütün asgari yeterliliğidir. Adını değiştirdiğiniz ölçütün açıklamalarını da güncelleyin.</p>
+<button name="act" value="criteria">Ölçütleri kaydet</button></form>{% endif %}</details></div>
+</section>
+{% if manage %}<section class="card" id="kapanis"><h2>Dönem kapanışı</h2>
+{% if course.closed %}<p class="small">Dönem kapalı. Gerekirse sistem yöneticisi Stüdyo yönetimi ekranından yeniden açar.</p>
+{% elif not course.published_at %}<p class="small">Stüdyo listesi kesinleşmeden dönem kapatılamaz.</p>
+{% else %}<details open><summary>Dönemi kapat{% if issues %} ({{ issues|length }} eksik){% endif %}</summary>
+{% if blind %}<p class="small">Ayrıntılı kapanış listesi bağımsız görüşleriniz kilitlendiğinde açılır.</p>
+{% elif issues %}<p class="small">Şu eksikler tamamlanmadan dönem kapatılamaz (devamsızlar hariç):</p><ol class="small" style="max-height:220px;overflow:auto">{% for x in issues %}<li>{{ x }}</li>{% endfor %}</ol>
+{% else %}<p class="small">Bütün vizeler, görüşler ve hakem kararları tamam. Kapatılan dönemde görüş, vize ve karar değiştirilemez; gerekirse sistem yöneticisi yeniden açar.</p>
+<form method="post" onsubmit="return confirm('Dönem kapatılsın mı?')">{% csrf_token %}<button class="clay" name="act" value="close">Dönemi kapat</button></form>{% endif %}</details>{% endif %}
+</section>{% endif %}
+{% endblock %}

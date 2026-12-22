@@ -1,0 +1,14 @@
+**
+!flask/modulus/
+!flask/modulus/**
+!flask/static/
+!flask/static/**
+!django/
+!django/**
+django/.venv/
+django/dosyalar/
+**/__pycache__/
+**/*.pyc
+
+django/.env
+django/ssl/

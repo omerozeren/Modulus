@@ -1,0 +1,86 @@
+{% extends "studios/base.html" %}
+{% load analysis_tags %}
+{% block title %}Değerlendirme analizi{% endblock %}
+{% block content %}
+<h1>Değerlendirme analizi</h1>
+<p class="lead">Aynı projeye fiziksel jüri ve bağımsız jürilerin verdiği notlar karşılaştırılır. Grup ortalamaları değil, aynı projeler arasındaki farklar kullanılır; böylece grupların başarı düzeyi farkı sonucu yanıltmaz. Analiz notları değiştirmez ve öğretim elemanlarını sıralamaz.</p>
+
+<form class="card an-filter no-print" method="get">
+<label>Akademik yıl<select name="yil"><option value="">Tümü</option>{% for y in d.years %}<option {% if d.f.yil == y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+<label>Dönem<select name="donem"><option value="">Tümü</option>{% for s in d.seasons %}<option {% if d.f.donem == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+<label>Stüdyo<select name="studyo"><option value="">Tümü</option>{% for s in d.studios %}<option value="{{ s }}" {% if d.f.studyo == s %}selected{% endif %}>Stüdyo {{ s }}</option>{% endfor %}</select></label>
+<label>Grup<select name="grup"><option value="">Tümü</option>{% for gr in d.groups %}<option {% if d.f.grup == gr %}selected{% endif %}>{{ gr }}</option>{% endfor %}</select></label>
+<label>Yürütücü<select name="hoca"><option value="">Tümü</option>{% for uid, name in d.teachers %}<option value="{{ uid }}" {% if d.f.hoca == uid|stringformat:"d" %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+<div class="row"><button>Uygula</button><a class="btn ghost" href="{% url 'analysis' %}?tum=1">Bütün dönemler</a></div>
+</form>
+<div class="row no-print" style="justify-content:space-between;margin:-4px 0 14px"><span class="small">Kapsam: <b>{{ label }}</b> · {{ d.courses|length }} stüdyo-dönem</span>
+<span class="row"><a class="btn ghost small" href="{% url 'analysis_xlsx' %}?{{ query }}">Excel indir</a><a class="btn ghost small" href="{% url 'analysis_pdf' %}?{{ query }}">PDF indir</a></span></div>
+{% if d.hidden %}<p class="flash">Size atanmış ve henüz kilitlemediğiniz bağımsız görüşler bulunan {{ d.hidden }} stüdyo-dönem kör değerlendirme gizliliği nedeniyle analize alınmadı.</p>{% endif %}
+
+<section class="grid an-kpis" aria-label="Özet">
+<div class="card kpi"><div class="l">Karşılaştırılabilir proje</div><div class="n">{{ d.summary.n }}</div><div class="small">{% if d.incomplete %}{{ d.incomplete }} proje görüşleri tamamlanmadığı için dışarıda{% else %}üç ana görüşü kilitli projeler{% endif %}</div></div>
+<div class="card kpi"><div class="l">Ortalama işaretli fark</div><div class="n">{{ d.summary.diff|n1:"s" }}</div><div class="small">+ fiziksel jüri daha yüksek</div></div>
+<div class="card kpi"><div class="l">Ortalama mutlak fark</div><div class="n">{{ d.summary.abs|n1 }}</div><div class="small">pozitif ve negatif farklar birbirini götürmez</div></div>
+<div class="card kpi"><div class="l">15 puandan fazla fark</div><div class="n">{{ d.summary.large }}</div><div class="small">{% if d.summary.n %}projelerin %{{ d.summary.large_pct|n1 }}'i{% endif %}</div></div>
+<div class="card kpi"><div class="l">Bağımsız jüriler arası fark</div><div class="n">{{ d.summary.ext_gap|n1 }}</div><div class="small">iki bağımsız jüri arasındaki ortalama mutlak fark</div></div>
+<div class="card kpi"><div class="l">Hakeme yönlendirilen</div><div class="n">{{ d.summary.referred }}</div><div class="small">{% if d.summary.n %}%{{ d.summary.referred_pct|n1 }}{% endif %}</div></div>
+</section>
+
+<section class="card">
+<h2>Grup bazlı değerlendirme karşılaştırması</h2>
+<p class="small">Her öğrenci için <b>fark = fiziksel jüri notu − bağımsız jüri notlarının ortalaması</b>; tabloda aynı gruptaki karşılaştırılabilir projelerin ortalaması yer alır. Hakem öncesi ağırlıklı not ve hakem kararı karşılaştırmaya girmez. Ortak yürütülen gruplarda sonuç yürütücü ekibi adınadır.</p>
+{% if d.group_rows %}
+<div class="tablebox"><table><thead><tr><th>Grup</th><th>Yürütücü</th><th class="num">Proje sayısı</th><th class="num">Fiziksel jüri</th><th class="num">Bağımsız jüri</th><th class="num">Ortalama fark</th><th class="num">Mutlak fark</th></tr></thead><tbody>
+{% for r in d.group_rows %}<tr><td>{{ r.label }}</td><td>{{ r.teachers }}{% if r.joint %} <span class="chip Eksik">ortak değerlendirme</span>{% endif %}{% if r.missing_ext %}<br><span class="small">{{ r.missing_ext }} projede bağımsız görüş eksik (dışarıda)</span>{% endif %}</td>
+<td class="num">{{ r.n }}</td><td class="num">{{ r.physical|n1 }}</td><td class="num">{{ r.ext|n1 }}</td><td class="num">{% include "studios/an_cell.html" with v=r.diff color=r.color n=r.n %}</td><td class="num">{{ r.abs|n1 }}</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="an-chart">{{ bars }}</div>
+{% else %}<p>Bu kapsamda karşılaştırılabilir proje yok.</p>{% endif %}
+<p class="small an-legend">Mutlak ortalama fark: <span class="an-badge an-yesil">0–{{ lim.0 }}</span> <span class="an-badge an-sari">{{ lim.0 }}’in üzeri–{{ lim.1 }}</span> <span class="an-badge an-turuncu">{{ lim.1 }}’un üzeri–{{ lim.2 }}</span> <span class="an-badge an-kirmizi">{{ lim.2 }}’in üzeri</span> · {{ d.need }} projeden az: <span class="an-badge an-yetersiz">Yetersiz veri</span>. Renkler yalnızca incelemeyi kolaylaştırır; akademik başarı ya da öğretim elemanı performans sınıflandırması değildir.</p>
+</section>
+
+<section class="card">
+<h2>Bireysel yürütücü analizi</h2>
+<p class="small">Fiziksel jüriye konuklar da katıldığı için yürütücünün kendi notu ayrıca karşılaştırılır: <b>fark = yürütücünün kendi notu − bağımsız jüri ortalaması</b>. Birden fazla yürütücünün birlikte verdiği not bireysel not sayılmaz; “ortak değerlendirme” satırında gösterilir.</p>
+{% if d.teacher_rows %}<div class="tablebox"><table><thead><tr><th>Yürütücü</th><th>Değerlendirme</th><th class="num">Kendi değerlendirmesi</th><th class="num">Bağımsız jüri ortalaması</th><th class="num">Fark</th><th class="num">Proje sayısı</th></tr></thead><tbody>
+{% for t in d.teacher_rows %}<tr><td>{{ t.label }}<br><span class="small">{{ t.groups|join:", " }}</span></td><td>{% if t.joint %}Ortak değerlendirme{% else %}Bireysel{% endif %}</td><td class="num">{{ t.own|n1 }}</td><td class="num">{{ t.ext|n1 }}</td><td class="num">{% include "studios/an_cell.html" with v=t.own_diff color=t.color n=t.n %}</td><td class="num">{{ t.n }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>Veri yok.</p>{% endif %}
+</section>
+
+<section class="card">
+<h2>Kriter bazında karşılaştırma</h2>
+<p class="small">Her stüdyo kendi ölçütleriyle, 0–4 düzey ölçeğinde gösterilir. Fiziksel jüri düzeyi, yürütücü ve konukların ortalamasıdır; bağımsız jüri düzeyi iki bağımsız görüşün ortalamasıdır.</p>
+{% for c in d.crit_rows %}<h3 style="margin:14px 0 6px">{{ c.term }} · Stüdyo {{ c.studio }} <span class="small">({{ c.n }} proje)</span></h3>
+<div class="tablebox"><table><thead><tr><th>Kriter</th><th class="num">Fiziksel jüri</th><th class="num">Bağımsız jüri</th><th class="num">Fark</th><th style="width:40%">Fark (−2 … +2)</th></tr></thead><tbody>
+{% for x in c.criteria %}<tr><td>{{ x.label }}</td><td class="num">{{ x.physical|n2 }}</td><td class="num">{{ x.ext|n2 }}</td><td class="num"><b>{{ x.diff|n2:"s" }}</b></td>
+<td><div class="an-mini" aria-hidden="true"><span class="{% if x.diff >= 0 %}pos{% else %}neg{% endif %}" style="{% if x.diff >= 0 %}left:50%{% else %}right:50%{% endif %};width:{{ x.diff|bar_width|stringformat:'g' }}%"></span></div></td></tr>{% endfor %}
+</tbody></table></div>{% empty %}<p>Veri yok.</p>{% endfor %}
+</section>
+
+<section class="card">
+<h2>Dönemsel karşılaştırma · {{ d.trend_label }}</h2>
+<p class="small">Dönem filtresinden bağımsız olarak seçilen yürütücü/ekip, grup ya da stüdyonun bütün dönemleri gösterilir. Yürütücü seçerek aynı kişinin farklı dönemlerdeki eğilimini izleyebilirsiniz.</p>
+{% if d.trend %}
+<div class="an-chart">{{ trend_chart }}</div>
+<div class="an-chart">{{ ref_chart }}</div>
+<div class="tablebox"><table><thead><tr><th>Dönem</th><th class="num">Ortalama fark</th><th class="num">Mutlak fark</th><th class="num">Hakeme yönlendirme</th><th class="num">Karşılaştırılan proje</th></tr></thead><tbody>
+{% for t in d.trend %}<tr><td>{{ t.term }}</td><td class="num">{{ t.diff|n1:"s" }}</td><td class="num">{{ t.abs|n1 }}</td><td class="num">{% if t.referred_pct is not None %}%{{ t.referred_pct|n1 }}{% else %}—{% endif %}</td><td class="num">{{ t.n }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>Veri yok.</p>{% endif %}
+</section>
+
+<details class="card no-print"><summary><b>Yöntem ve gizlilik</b></summary>
+<ul class="small">
+<li>Karşılaştırılabilir proje: dönem devamsızı olmayan ve fiziksel jüri, bağımsız jüri 1 ve bağımsız jüri 2 görüşleri kilitlenmiş proje. Eksik bağımsız görüşü olan proje sıfır sayılmaz, dışarıda bırakılır.</li>
+<li>Hakem kararı ve hakem öncesi ağırlıklı not karşılaştırmaya girmez; hakeme yönlendirme yalnızca sayılır.</li>
+<li>Kilitlenmemiş (kör) görüşler hiçbir hesapta kullanılmaz. Bekleyen bağımsız göreviniz olan stüdyo size gösterilmez.</li>
+<li>15 puan sınırı ve renk aralıkları göstergedir; tek başına bir karar ya da değerlendirme sonucu değildir.</li>
+</ul></details>
+
+{% if user.is_superuser %}<details class="card no-print"><summary><b>Renk sınırlarını değiştir</b> (yönetici)</summary>
+<form method="post" class="row an-settings" style="align-items:flex-end;margin-top:12px">{% csrf_token %}
+<label>Yeşil üst sınırı<input type="text" name="a" value="{{ lim.0 }}" inputmode="decimal" style="width:90px"></label>
+<label>Sarı üst sınırı<input type="text" name="b" value="{{ lim.1 }}" inputmode="decimal" style="width:90px"></label>
+<label>Turuncu üst sınırı<input type="text" name="c" value="{{ lim.2 }}" inputmode="decimal" style="width:90px"></label>
+<label>En az proje<input type="text" name="n" value="{{ d.need }}" inputmode="numeric" style="width:90px"></label>
+<button>Kaydet</button></form></details>{% endif %}
+{% endblock %}

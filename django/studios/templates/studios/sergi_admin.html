@@ -1,0 +1,69 @@
+{% extends "studios/base.html" %}
+{% load static %}
+{% block title %}Sergi ve bülten{% endblock %}
+{% block content %}
+<h1>Sergi ve bülten</h1>
+<p class="lead">Yürütücülerin “Sergiye gönder” ve “Bültene gönder” ile seçtiği projeler burada toplanır. Künye ve görseller final PDF'lerinden otomatik hazırlanır. Sergiye gönderilen proje yayımlanmadıkça kamuya açık değildir.</p>
+<nav class="tabs no-print">
+<a href="?tab=sergi{% if q %}&amp;{{ q }}{% endif %}" {% if tab != 'bulten' %}class="on"{% endif %}>Dijital sergi</a>
+<a href="?tab=bulten{% if q %}&amp;{{ q }}{% endif %}" {% if tab == 'bulten' %}class="on"{% endif %}>Bölüm bülteni</a></nav>
+<form class="card an-filter no-print" method="get"><input type="hidden" name="tab" value="{{ tab }}">
+<label>Akademik yıl<select name="yil"><option value="">Tümü</option>{% for y in opts.years %}<option {% if f.yil == y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+<label>Dönem<select name="donem"><option value="">Tümü</option>{% for s in opts.seasons %}<option {% if f.donem == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+<label>Stüdyo<select name="studyo"><option value="">Tümü</option>{% for s in opts.studios %}<option value="{{ s }}" {% if f.studyo == s %}selected{% endif %}>Stüdyo {{ s }}</option>{% endfor %}</select></label>
+<label>Yürütücü<select name="hoca"><option value="">Tümü</option>{% for t in opts.teachers %}<option {% if f.hoca == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<label>Seçim<select name="secim"><option value="">Sergi ya da bülten</option><option value="sergi" {% if f.secim == 'sergi' %}selected{% endif %}>Sergi için seçilenler</option><option value="bulten" {% if f.secim == 'bulten' %}selected{% endif %}>Bülten için seçilenler</option></select></label>
+<div class="row"><button>Uygula</button><a class="btn ghost" href="?tab={{ tab }}&amp;tum=1">Bütün dönemler</a></div>
+</form>
+{% if elsewhere %}<p class="flash">Bu dönemde seçilmiş proje yok; diğer dönemlerde {{ elsewhere }} seçilmiş proje var. <a href="?tab={{ tab }}&amp;tum=1">Bütün dönemleri göster</a></p>{% endif %}
+{% if tab != 'bulten' %}
+{% for t in terms %}
+<section class="card sg-term">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">{{ t.term }} sergisi</h2>
+<span class="chip {% if t.status == 'yayinda' %}Tamam{% else %}Eksik{% endif %}">{% for k, v in status_names.items %}{% if k == t.status %}{{ v }}{% endif %}{% endfor %}</span></div>
+<p class="small">{% if t.status == 'yayinda' %}{{ t.published_at|date:"d.m.Y H:i" }} tarihinde yayımlandı · yayında {{ t.items }} proje. Seçkide sonradan yapılan değişiklikler “Sergiyi güncelle” ile yansır; seçimden çıkarılan proje yayından hemen kalkar.{% else %}Taslak: kamuya açık değil.{% endif %}</p>
+<div class="row no-print">
+<a class="btn ghost small" href="{% url 'exhibition' %}?onizleme={{ t.key|urlencode }}" target="_blank" rel="noopener">Önizle</a>
+{% if can_publish %}
+<form method="post" class="row sg-publish">{% csrf_token %}<input type="hidden" name="act" value="publish"><input type="hidden" name="term" value="{{ t.key }}"><input type="hidden" name="next" value="{{ next }}">
+<label class="small sg-check"><input type="checkbox" name="checked" value="1" required> Kurumsal izinleri ve PDF'lerdeki kişisel bilgileri kontrol ettim</label>
+<button class="small">{% if t.status == 'yayinda' %}Sergiyi güncelle{% else %}Sergiyi yayımla{% endif %}</button></form>
+{% if t.status == 'yayinda' %}
+<form method="post">{% csrf_token %}<input type="hidden" name="act" value="unpublish"><input type="hidden" name="term" value="{{ t.key }}"><input type="hidden" name="next" value="{{ next }}"><button class="small ghost">Yayından kaldır</button></form>
+<input class="sg-link" value="{{ t.link }}" readonly aria-label="Sergi bağlantısı"><button type="button" class="small ghost" data-copy="{{ t.link }}">Bağlantıyı kopyala</button>
+<a class="btn ghost small" href="{% url 'showcase_qr' 'png' %}?{{ t.q }}">QR kod (PNG)</a><a class="btn ghost small" href="{% url 'showcase_qr' 'svg' %}?{{ t.q }}">QR kod (SVG)</a>
+{% endif %}{% else %}<span class="small">Yayımlama yetkisi yönetici ve genel koordinatördedir.</span>{% endif %}
+</div>
+</section>
+{% endfor %}
+<section class="card">
+<h2>Sergi seçkisi <span class="small">· {{ exhibit|length }} proje</span></h2>
+{% if exhibit %}<div class="tablebox"><table class="sg-table"><thead><tr><th>Dönem</th><th>Stüdyo</th><th>Grup</th><th>Öğrenci</th><th>Yürütücü</th><th>Seçim ve görseller</th><th class="no-print"></th></tr></thead><tbody>
+{% for x in exhibit %}<tr><td>{{ x.year }} {{ x.season }}</td><td>{{ x.studio }}</td><td>{{ x.group }}</td><td>{{ x.name }}<br><span class="small">{{ x.number }}</span></td><td class="small">{{ x.teachers|join:", " }}</td>
+<td>{% include "studios/showcase_cell.html" with eid=x.eid s=x.sc compact=False %}</td>
+<td class="no-print"><form method="post">{% csrf_token %}<input type="hidden" name="act" value="remove"><input type="hidden" name="kind" value="sergi"><input type="hidden" name="eid" value="{{ x.eid }}"><input type="hidden" name="next" value="{{ next }}"><button class="small ghost">Sergiden çıkar</button></form></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>Bu filtrede sergiye gönderilmiş proje yok.</p>{% endif %}
+</section>
+{% if archive %}<section class="card"><h2>Yayımlanmış sergiler arşivi</h2><ul>{% for a in archive %}<li><a href="{% url 'exhibition' %}?donem={{ a.key|urlencode }}" target="_blank" rel="noopener">{{ a.term }}</a> <span class="small">· {{ a.published_at|date:"d.m.Y" }}</span></li>{% endfor %}</ul></section>{% endif %}
+{% else %}
+<section class="card">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">Bülten havuzu <span class="small">· {{ bulletin|length }} proje</span></h2>
+{% if bulletin %}<span class="row no-print">
+<a class="btn small" href="{% url 'bulletin_zip' 'bulten' %}?{{ q }}">Bülten paketini indir (ZIP)</a>
+<a class="btn ghost small" href="{% url 'bulletin_catalog' %}?{{ q }}">PDF katalog</a>
+<a class="btn ghost small" href="{% url 'bulletin_xlsx' %}?{{ q }}">Künyeler (Excel)</a>
+<a class="btn ghost small" href="{% url 'bulletin_zip' 'gorseller' %}?{{ q }}">Görseller</a>
+<a class="btn ghost small" href="{% url 'bulletin_zip' 'pdfler' %}?{{ q }}">Orijinal PDF'ler</a></span>{% endif %}</div>
+<p class="small">Katalog A4 yatay hazırlanır: kapak, dönem bilgisi, içindekiler, stüdyo bölüm kapakları, projeler (paftalar oranı korunarak), proje künyeleri ve öğretim elemanları. Sıra, stüdyo içinde ↑ ↓ ile değiştirilir.</p>
+{% if bulletin %}<div class="tablebox"><table class="sg-table"><thead><tr><th class="no-print">Sıra</th><th>Dönem</th><th>Stüdyo</th><th>Grup</th><th>Öğrenci</th><th>Proje konusu</th><th>Yürütücü</th><th>Görseller</th><th class="no-print"></th></tr></thead><tbody>
+{% for x in bulletin %}<tr><td class="no-print"><form method="post" class="row sg-move">{% csrf_token %}<input type="hidden" name="act" value="move"><input type="hidden" name="eid" value="{{ x.eid }}"><input type="hidden" name="next" value="{{ next }}"><button class="small ghost" name="dir" value="up" aria-label="Yukarı">↑</button><button class="small ghost" name="dir" value="down" aria-label="Aşağı">↓</button></form></td>
+<td>{{ x.year }} {{ x.season }}</td><td>{{ x.studio }}</td><td>{{ x.group }}</td><td>{{ x.name }}</td><td class="small">{{ x.topic }}</td><td class="small">{{ x.teachers|join:", " }}</td>
+<td>{% include "studios/showcase_cell.html" with eid=x.eid s=x.sc compact=True %}</td>
+<td class="no-print"><form method="post">{% csrf_token %}<input type="hidden" name="act" value="remove"><input type="hidden" name="kind" value="bulten"><input type="hidden" name="eid" value="{{ x.eid }}"><input type="hidden" name="next" value="{{ next }}"><button class="small ghost">Bültenden çıkar</button></form></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>Bu filtrede bültene gönderilmiş proje yok.</p>{% endif %}
+</section>
+{% endif %}
+{% if problems %}<section class="card"><h2>Eksik ya da hatalı dosyalar</h2><ul class="small">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+<p class="small">Önizlemesi hazır olmayan projeler yayına ve kataloğa görselsiz girmez; bu sayfa açıkken görseller sırayla oluşturulur.</p></section>{% endif %}
+<script type="module" src="{% static 'sergi_secim.js' %}"></script>
+{% endblock %}

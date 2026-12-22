@@ -1,0 +1,60 @@
+# Önce yerel sertifika için sh django/local-ssl.sh çalıştırın.
+# Kullanım (depo kökünden): DJANGO_SECRET_KEY=... PGPASSWORD=... docker compose -f django/compose.yaml up -d --build
+# Değerleri django/.env dosyasına da yazabilirsiniz (.env depoya eklenmez).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: modulus
+      POSTGRES_USER: modulus
+      POSTGRES_PASSWORD: "${PGPASSWORD:?PGPASSWORD gerekli}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "modulus", "-d", "modulus"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    container_name: modulus-django  
+    build:
+      context: ..
+      dockerfile: django/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY gerekli}"
+      # Yönetici hesabı yoksa bu bilgilerle açılır. Var olan hesabın parolası değişmez.
+      DJANGO_SUPERUSER_USERNAME: "${DJANGO_SUPERUSER_USERNAME:-}"
+      DJANGO_SUPERUSER_PASSWORD: "${DJANGO_SUPERUSER_PASSWORD:-}"
+      PGHOST: db
+      PGDATABASE: modulus
+      PGUSER: modulus
+      PGPASSWORD: "${PGPASSWORD}"
+      # Sunucu adı veya IP; boşlukla ayrılır. Örnek: "modulus.example.edu.tr 10.0.0.5"
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-}"
+      DJANGO_CSRF_ORIGINS: "${DJANGO_CSRF_ORIGINS:-}"
+      DJANGO_HTTPS: "1"
+      DJANGO_PROXY: "1"
+      GUNICORN_WORKERS: "${GUNICORN_WORKERS:-4}"
+    volumes:
+      - files:/data
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:stable-alpine
+    depends_on:
+      - web
+    ports:
+      - "${MODULUS_PORT:-8000}:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  files:

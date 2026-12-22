@@ -1,0 +1,58 @@
+{% extends "studios/base.html" %}
+{% load course_tabs %}
+{% block title %}Dosyalar ve MiAK · {{ course }}{% endblock %}
+{% block content %}
+<a href="{% url 'home' %}{% if course.closed %}?arsiv=1{% endif %}">← Stüdyolar</a>
+<div class="row" style="justify-content:space-between"><h1>{{ course }} · dosyalar ve MiAK arşivi</h1>
+{% if report %}<div class="row"><a class="btn ghost" href="{% url 'course_pdf' course.pk %}">Ders dosyası (PDF)</a><a class="btn clay" href="{% url 'miak_zip' course.pk %}">MiAK arşivini indir (ZIP)</a></div>{% endif %}</div>
+{% course_tabs course %}
+<p class="lead">Her grup ve sınav için üç örnek proje (İyi, Orta, Sınırda geçer) notlara göre kendiliğinden seçilir. Öğrencinin MODULUS'a yüklediği PDF örneğe kendiliğinden bağlanır; sizin bir şey yüklemeniz gerekmez.</p>
+<details class="small" style="margin-bottom:12px"><summary>Seçim kuralları ve elle yükleme</summary>
+<p>İyi, en yüksek notu alan çalışmadır. Orta, geçenlerin ortancasıdır. Sınırda geçer, {{ course.pass_mark|floatformat:"-1" }} ve üzerindeki en düşük nottur. Geçen yoksa orta örnek tüm notlardan seçilir. Orta örneği eklemek isteğe bağlıdır. Notlar girildikçe öneriler değişir. Süreç dosyası finalde seçilen öğrencilerden gelir. Gerekirse ek dosyayı elle yükleyebilirsiniz; aynı çalışma iki düzeye denk gelirse bir kez yükleyin. En çok {{ max_mb }} MB · {{ allowed }}</p></details>
+{% if course.closed %}<div class="flash">Bu dönem kapatıldı. Dosyalar yalnızca görüntülenebilir.</div>{% endif %}
+{% if blind %}<p class="flash">Bağımsız görüşleriniz kilitlenene kadar diğer birimlerin örnekleri gizlidir.</p>{% endif %}
+{% if report %}<section class="card">
+<details {% if gaps %}open{% endif %}><summary><b>{% if gaps %}Eksikler · {{ gaps|length }}{% else %}Eksik yok{% endif %}</b></summary>
+<ul>{% for msg in gaps %}<li>{{ msg }}</li>{% empty %}<li>Kontrol listesindeki alanlar dolu. Dosya içeriğini ayrıca inceleyin.</li>{% endfor %}</ul></details>
+<details id="ders-dosyasi" style="margin-top:14px"><summary><b>Ders dosyası · EK 3</b></summary>
+<form method="post" action="{% url 'save_dossier' course.pk %}">{% csrf_token %}
+<div class="grid">{% for k, label, value in fields %}<label>{{ label }}<textarea rows="{% if k == 'plan' or k == 'outputs' %}5{% else %}3{% endif %}" maxlength="5000" name="{{ k }}" {% if not manager or course.closed %}readonly{% endif %}>{{ value }}</textarea></label>{% endfor %}</div>
+{% if manager and not course.closed %}<button>Kaydet</button>{% endif %}</form></details></section>{% endif %}
+<div class="row" id="miak">{% for b in blocks %}<a class="btn ghost small" href="#u-{{ b.unit }}">{{ b.name }}</a>{% endfor %}</div>
+{% for b in blocks %}
+<section class="card" id="u-{{ b.unit }}">
+<h2>{{ b.name }}{% if b.mine %} <span class="chip Tamam">sizin biriminiz</span>{% endif %}</h2>
+{% for sec in b.sections %}
+<details class="sample-exam" id="{{ sec.exam }}-{{ sec.group.id }}" {% if sec.graded and b.mine %}open{% endif %}>
+<summary><b>Grup {{ sec.group.code }} · {{ sec.title }}</b> &nbsp; <span class="small">{{ sec.graded }} not · {{ sec.done }}/3 düzeyde dosya var{% if not sec.active %} · isteğe bağlı{% endif %}</span></summary>
+<div class="sample-grid">
+{% for slot in sec.slots %}<div class="review">
+<div class="row"><b>{{ slot.label }}</b><span class="chip {% if slot.problem %}Hakemde{% else %}Tamam{% endif %}">{{ slot.problem|default:"Yüklendi" }}</span></div>
+{% if slot.pick %}<p>{{ slot.pick.e.student_name|default:slot.pick.e.label }} · {{ slot.pick.e.number }}<br><b>{% if sec.exam == 'surec' %}Final{% else %}{{ sec.title }}{% endif %} · {{ slot.pick.score|floatformat:"-1"|default:"–" }}</b></p>{% endif %}
+{% if slot.reason %}<p class="small">Hoca seçimi · {{ slot.reason }}</p>{% endif %}
+{% if sec.exam == 'surec' %}<p class="small">Finalde seçilen öğrencinin süreç dosyası.</p>{% endif %}
+{% if b.editable and not course.closed and sec.exam != 'surec' %}
+<details><summary class="small">{% if slot.pick %}Seçimi değiştir{% else %}Öğrenci seç{% endif %}</summary>
+<form method="post" action="{% url 'sample_choice' course.pk %}">{% csrf_token %}<input type="hidden" name="gid" value="{{ sec.group.id }}"><input type="hidden" name="exam" value="{{ sec.exam }}"><input type="hidden" name="slot" value="{{ slot.key }}">
+<select name="eid" required aria-label="Öğrenci"><option value="">Öğrenci seçin</option>{% for st in sec.students %}<option value="{{ st.e.id }}">{{ st.e.number }} · {{ st.e.student_name|default:st.e.label }} ({{ st.score|floatformat:"-1"|default:"–" }})</option>{% endfor %}</select>
+<input name="reason" required maxlength="300" placeholder="Seçim gerekçesi" aria-label="Seçim gerekçesi"><button class="small">Seçimi kaydet</button>
+{% if slot.reason %}<button class="ghost small" name="act" value="auto" formnovalidate>Otomatik seçime dön</button>{% endif %}
+</form></details>{% endif %}
+{% if slot.pick %}{% include "studios/file_list.html" with items=slot.files %}
+{% if b.editable and not slot.stale %}{% include "studios/file_upload.html" with unit=b.unit cat="miak" eid=slot.pick.e.id exam=sec.exam %}{% endif %}{% endif %}
+</div>{% endfor %}</div></details>
+{% endfor %}
+{% if b.extra %}<details><summary>Güncel seçki dışındaki dosyalar ({{ b.extra|length }})</summary>
+{% for f in b.extra %}<b>{{ f.exam_name }} · {{ f.number|default:"" }} · {{ f.student_name|default:"" }}</b>{% include "studios/file_list.html" with items=f.one %}{% endfor %}</details>{% endif %}
+{% for cat, cat_name, items in b.cats %}
+<h3 style="margin-top:22px" id="{% if b.mine %}{{ cat }}{% else %}{{ cat }}-{{ b.unit }}{% endif %}">{{ cat_name }}</h3>
+{% include "studios/file_list.html" %}
+{% if b.editable %}{% include "studios/file_upload.html" with unit=b.unit eid=None %}{% endif %}
+{% endfor %}
+</section>
+{% endfor %}
+<script>
+function openSample(){const el=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(el&&el.tagName==='DETAILS'){el.open=true;el.scrollIntoView()}}
+window.addEventListener('hashchange',openSample);openSample();
+</script>
+{% endblock %}

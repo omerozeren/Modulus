@@ -1,0 +1,1 @@
+{% load analysis_tags %}{% if color == 'yetersiz' %}<span class="an-badge an-yetersiz" title="{{ n }} karşılaştırılabilir proje; en az {{ d.need }} gerekir">Yetersiz veri</span>{% else %}<span class="an-badge an-{{ color }}">{{ v|n1:"s" }}</span>{% endif %}

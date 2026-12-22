@@ -1,0 +1,980 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica
+ /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding
+ /Differences [208 /Gbreve 221 /Idotaccent /Scedilla 240 /gbreve 253 /dotlessi /scedilla] >> >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold
+ /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding
+ /Differences [208 /Gbreve 221 /Idotaccent /Scedilla 240 /gbreve 253 /dotlessi /scedilla] >> >>
+endobj
+5 0 obj
+<< /Title (MODULUS v0.12 · Karne ve Dönem Planlama) /Producer (MODULUS v0.12) >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /R 3 0 R /B 4 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 23419 >>
+stream
+0.078 0.243 0.212 rg 0.00 744.00 595.00 98.00 re f
+0.906 0.698 0.376 rg 0.00 744.00 7.00 98.00 re f
+BT 0.969 0.804 0.518 rg /B 10 Tf 42.00 808.00 Td (MODULUS     /     v0.11) Tj ET
+BT 0.769 0.863 0.831 rg /R 10 Tf 475.76 808.00 Td (Kullaným kýlavuzu) Tj ET
+BT 1.000 1.000 1.000 rg /B 23 Tf 42.00 769.00 Td (Kurulum ve öðrenci havuzu) Tj ET
+0.710 0.796 0.765 RG 0.6 w 42.00 54.00 m 553.00 54.00 l S
+BT 0.282 0.396 0.365 rg /R 9 Tf 42.00 32.00 Td (MODULUS    /    Karne ve Dönem Planlama) Tj ET
+BT 0.078 0.345 0.278 rg /B 9 Tf 507.91 32.00 Td (01    /    03) Tj ET
+BT 0.078 0.345 0.278 rg /B 15 Tf 42.00 710.00 Td (Ýlk açýlýþ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 687.00 Td (ZIP’i açýn. Python 3.10 veya üzeri gerekir. Deneme verileri ayrý bir klasörde tutulur.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 671.59 Td (Deneme için MODULUS_Deneme.command, pilot için MODULUS_Baslat.command kullanýn.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 656.18 Td (macOS’ta dosyayý açýn. Linux’ta proje klasöründe bash ile çalýþtýrýn.) Tj ET                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 632.77 Td (Mevcut ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 82.26 632.77 Td (v0.11 ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 113.59 632.77 Td (kurulumunda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 183.25 632.77 Td (önce ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 211.38 632.77 Td (eski ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 235.03 632.77 Td (uygulamayý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 296.38 632.77 Td (kapatýn. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 339.85 632.77 Td (Kullanýcý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 385.86 632.77 Td (klasöründeki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 453.61 632.77 Td (Modulus_Veri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 617.36 Td (dizinini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 80.34 617.36 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 95.68 617.36 Td (varsa ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 127.00 617.36 Td (harici ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 157.67 617.36 Td (teslim ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 190.89 617.36 Td (klasörünü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 243.94 617.36 Td (eksiksiz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 287.39 617.36 Td (yedekleyin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 348.11 617.36 Td (Veritabaný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 403.08 617.36 Td (yedeði ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 440.15 617.36 Td (tek ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 458.69 617.36 Td (baþýna ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 495.77 617.36 Td (PDF’leri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 601.95 Td (içermez. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 88.64 601.95 Td (Özel ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 115.49 601.95 Td (veri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 137.21 601.95 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 152.55 601.95 Td (teslim ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 185.77 601.95 Td (yollarýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 227.94 601.95 Td (koruyun. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 275.24 601.95 Td (Eski ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 300.16 601.95 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 315.50 601.95 Td (yeni ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 339.79 601.95 Td (sürümü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 381.33 601.95 Td (ayný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 405.62 601.95 Td (veri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 427.34 601.95 Td (üzerinde ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 474.64 601.95 Td (birlikte ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 586.54 Td (çalýþtýrmayýn. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 111.64 586.54 Td (Geri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 136.56 586.54 Td (dönüþ ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 171.09 586.54 Td (gerekirse ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 221.57 586.54 Td (v0.12’yi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 263.75 586.54 Td (kapatýn. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 307.22 586.54 Td (Yeni ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 333.43 586.54 Td (kayýtlarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 375.60 586.54 Td (ayrýca ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 409.47 586.54 Td (yedekleyin ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 466.99 586.54 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 482.34 586.54 Td (v0.11’i ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 571.13 Td (geçiþ ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 72.04 571.13 Td (öncesindeki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 135.95 571.13 Td (veri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 157.68 571.13 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 173.02 571.13 Td (teslim ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 206.24 571.13 Td (yedeðiyle ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 258.02 571.13 Td (açýn.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 547.72 Td (Yönetici ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 86.10 547.72 Td (Ayarlar ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 128.10 547.72 Td (> ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 138.60 547.72 Td (Koordinatörler) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 215.16 547.72 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 218.36 547.72 Td (sayfasýndan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 282.92 547.72 Td (mevcut ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 323.18 547.72 Td (bir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 339.15 547.72 Td (akademik ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 391.56 547.72 Td (personele ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 445.25 547.72 Td (Karne ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 532.31 Td (Koordinatörü) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 111.79 532.31 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 114.98 532.31 Td (görevini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 158.44 532.31 Td (verir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 187.19 532.31 Td (Yönetici ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 231.30 532.31 Td (sol ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 249.19 532.31 Td (menüde ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 293.94 532.31 Td (Karne) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 326.46 532.31 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 329.66 532.31 Td (üzerinden, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 386.55 532.31 Td (görevli ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 423.61 532.31 Td (personel ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 470.91 532.31 Td (Görevlerim ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 533.90 532.31 Td (> ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 516.90 Td (Karne ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 77.91 516.90 Td (ve ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 94.17 516.90 Td (Dönem ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 136.85 516.90 Td (Planlama ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 191.05 516.90 Td (> ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 201.55 516.90 Td (Yönet) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 233.41 516.90 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 236.60 516.90 Td (yoluyla ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 275.59 516.90 Td (girer. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 304.98 516.90 Td (Tek ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 327.35 516.90 Td (çalýþma ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 369.52 516.90 Td (alaný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 397.01 516.90 Td (varsa ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 428.32 516.90 Td (uygulama ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 481.37 516.90 Td (onu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 503.75 516.90 Td (açar. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 501.49 Td (Bu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 59.26 501.49 Td (görev ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 91.22 501.49 Td (akademik ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 143.63 501.49 Td (not ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 162.81 501.49 Td (deðiþtirme ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 219.04 501.49 Td (yetkisi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 254.19 501.49 Td (vermez.) Tj ET
+BT 0.078 0.345 0.278 rg /B 15 Tf 42.00 466.08 Td (1. Öðrenciler) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 443.08 Td (Öðrenciler ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 101.61 443.08 Td (> ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 112.12 443.08 Td (Excel’den ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 168.35 443.08 Td (aktar) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 195.45 443.08 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 198.64 443.08 Td (bölümünde ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 258.73 443.08 Td (aktarým ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 299.63 443.08 Td (türünü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 335.43 443.08 Td (seçin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 368.66 443.08 Td (Excel’den ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 421.71 443.08 Td (baþlýklarla ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 476.02 443.08 Td (birlikte ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 427.67 Td (kopyalayýp ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 99.52 427.67 Td (yapýþtýrýn ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 148.09 427.67 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 175.57 427.67 Td (XLSX ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 208.17 427.67 Td (/ ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 214.57 427.67 Td (CSV ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 241.41 427.67 Td (yükleyin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 289.34 427.67 Td (Önizlemede ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 353.89 427.67 Td (hatalý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 384.57 427.67 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 399.91 427.67 Td (yinelenen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 452.33 427.67 Td (satýrlarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 492.58 427.67 Td (düzeltip ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 412.26 Td (yeniden ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 85.47 412.26 Td (yükleyin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 133.40 412.26 Td (Kayýt ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 162.16 412.26 Td (için ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 182.61 412.26 Td (Aktarýmý ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 230.02 412.26 Td (kaydet) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 265.93 412.26 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 269.13 412.26 Td (düðmesini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 324.73 412.26 Td (kullanýn. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 370.11 412.26 Td (Hatalý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 402.70 412.26 Td (aktarýmýn ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 452.54 412.26 Td (hiçbir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 483.21 412.26 Td (satýrý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 396.85 Td (kaydedilmez.) Tj ET
+0.800 0.545 0.192 rg 43.00 375.44 5.00 5.00 re f
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 55.00 373.44 Td (Öðrenci ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 101.07 373.44 Td (havuzu) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 140.37 373.44 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 143.56 373.44 Td (ilk ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 157.62 373.44 Td (kayýtlar ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 197.23 373.44 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 212.58 373.44 Td (son ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 234.31 373.44 Td (bilinen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 270.74 373.44 Td (stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 307.82 373.44 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 328.27 373.44 Td (kullanýlýr. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 376.19 373.44 Td (Yeni ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 402.39 373.44 Td (öðrencide ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 456.09 373.44 Td (numara ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 498.27 373.44 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 513.61 373.44 Td (ad ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 55.00 358.03 Td (yeterlidir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 104.84 358.03 Td (Baþtaki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 145.75 358.03 Td (sýfýrlarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 182.16 358.03 Td (korumak ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 229.44 358.03 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 249.89 358.03 Td (Excel’de ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 296.55 358.03 Td (numaralarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 354.06 358.03 Td (metin ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 385.37 358.03 Td (olarak ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 419.88 358.03 Td (tutun. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 451.85 358.03 Td (Ayný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 477.42 358.03 Td (numara ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 55.00 342.62 Td (mevcut ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 95.26 342.62 Td (hesaba ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 136.18 342.62 Td (baðlanýr. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 183.48 342.62 Td (Farklý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 214.78 342.62 Td (bir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 230.75 342.62 Td (ad ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 246.74 342.62 Td (görünürse ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 301.71 342.62 Td (ilgili ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 324.07 342.62 Td (öðrenciyi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 373.27 342.62 Td (doðrulayýp ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 429.52 342.62 Td (havuzda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 476.19 342.62 Td (düzenleyin.) Tj ET
+0.800 0.545 0.192 rg 43.00 321.21 5.00 5.00 re f
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 55.00 319.21 Td (Geçmiþ ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 99.70 319.21 Td (stüdyolar) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 149.16 319.21 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 152.35 319.21 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 172.80 319.21 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 213.71 319.21 Td (baþýna ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 250.78 319.21 Td (her ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 270.60 319.21 Td (dönemi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 311.50 319.21 Td (ayrý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 333.22 319.21 Td (satýra ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 364.54 319.21 Td (yazýn. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 397.77 319.21 Td (Ayný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 423.34 319.21 Td (grubun ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 462.34 319.21 Td (hocalarýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 55.00 303.80 Td (Yürütücü, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 107.42 303.80 Td (Yürütücü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 156.64 303.80 Td (2 ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 166.23 303.80 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 181.57 303.80 Td (Yürütücü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 230.79 303.80 Td (3 ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 240.38 303.80 Td (sütunlarýnda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 306.22 303.80 Td (belirtin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 346.48 303.80 Td (Personel ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 395.06 303.80 Td (numarasý, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 448.74 303.80 Td (kullanýcý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 492.83 303.80 Td (adý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 511.37 303.80 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 55.00 288.39 Td (kurumsal ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 104.84 288.39 Td (e-posta ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 146.39 288.39 Td (kullanýn. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 191.77 288.39 Td (Ad ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 209.03 288.39 Td (ile ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 223.73 288.39 Td (gelen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 255.05 288.39 Td (kayýtlarda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 307.46 288.39 Td (önerilen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 351.56 288.39 Td (hesabý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 388.64 288.39 Td (kontrol ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 426.35 288.39 Td (edin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 454.48 288.39 Td (Adaþlarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 499.21 288.39 Td (ayýrmak ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 55.00 272.98 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 75.45 272.98 Td (benzersiz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 127.85 272.98 Td (kimlik ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 159.79 272.98 Td (kullanýn. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 205.17 272.98 Td (Eþleþtiremediðiniz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 301.02 272.98 Td (hocalarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 344.48 272.98 Td (eksik ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 373.87 272.98 Td (olarak ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 408.38 272.98 Td (kaydedebilirsiniz.) Tj ET
+0.800 0.545 0.192 rg 43.00 251.57 5.00 5.00 re f
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 55.00 249.57 Td (Güncel ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 97.01 249.57 Td (OBS ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 126.14 249.57 Td (sonuçlarý) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 174.91 249.57 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 178.11 249.57 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 198.56 249.57 Td (dönem, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 240.11 249.57 Td (stüdyo, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 280.38 249.57 Td (harf, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 306.59 249.57 Td (baþarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 341.10 249.57 Td (durumu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 383.28 249.57 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 398.62 249.57 Td (varsa ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 429.94 249.57 Td (sayýsal ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 468.28 249.57 Td (puaný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 499.60 249.57 Td (aktarýn. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 55.00 234.16 Td (Ayný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 80.56 234.16 Td (dönem ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 118.92 234.16 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 139.36 234.16 Td (OBS ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 166.85 234.16 Td (kaydý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 196.89 234.16 Td (planlamada ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 259.53 234.16 Td (önceliklidir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 319.59 234.16 Td (MODULUS ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 380.29 234.16 Td (deðerlendirmeleri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 472.31 234.16 Td (korunur. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 517.69 234.16 Td (Harf ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 55.00 218.75 Td (notu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 80.58 218.75 Td (puana ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 115.74 218.75 Td (çevrilmez. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 170.69 218.75 Td (Sonuç ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 206.49 218.75 Td (boþsa ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 240.37 218.75 Td (inceleme ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 289.58 218.75 Td (gerekir.) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 195.34 Td (Düzenle) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 86.71 195.34 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 89.91 195.34 Td (ile ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 104.61 195.34 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 145.51 195.34 Td (durumunu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 200.48 195.34 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 215.82 195.34 Td (hesap ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 250.35 195.34 Td (etkinliðini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 300.83 195.34 Td (ayrý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 322.55 195.34 Td (yönetin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 366.02 195.34 Td (Dönemlik ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 417.14 195.34 Td (daðýtýmdan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 476.59 195.34 Td (çýkarmak ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 525.78 195.34 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 179.93 Td (izinli, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 70.75 179.93 Td (kayýt ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 97.59 179.93 Td (dondurmuþ ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 158.31 179.93 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 185.80 179.93 Td (bu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 201.78 179.93 Td (dönem ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 240.13 179.93 Td (stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 277.21 179.93 Td (almýyor ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 317.46 179.93 Td (durumunu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 372.43 179.93 Td (seçin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 405.66 179.93 Td (Kalýcý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 436.33 179.93 Td (hesabý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 473.41 179.93 Td (pasifleþtirmek ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 164.52 Td (giriþ ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 66.28 164.52 Td (eriþimini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 111.63 164.52 Td (kapatýr. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 152.54 164.52 Td (Yeniden ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 197.93 164.52 Td (etkinleþtirme ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 265.66 164.52 Td (eski ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 289.31 164.52 Td (kayýtlarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 331.48 164.52 Td (korur.) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /R 3 0 R /B 4 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 20279 >>
+stream
+0.078 0.243 0.212 rg 0.00 744.00 595.00 98.00 re f
+0.906 0.698 0.376 rg 0.00 744.00 7.00 98.00 re f
+BT 0.969 0.804 0.518 rg /B 10 Tf 42.00 808.00 Td (MODULUS     /     v0.11) Tj ET
+BT 0.769 0.863 0.831 rg /R 10 Tf 475.76 808.00 Td (Kullaným kýlavuzu) Tj ET
+BT 1.000 1.000 1.000 rg /B 23 Tf 42.00 769.00 Td (Dönem ve yürütücü planý) Tj ET
+0.710 0.796 0.765 RG 0.6 w 42.00 54.00 m 553.00 54.00 l S
+BT 0.282 0.396 0.365 rg /R 9 Tf 42.00 32.00 Td (MODULUS    /    Karne ve Dönem Planlama) Tj ET
+BT 0.078 0.345 0.278 rg /B 9 Tf 507.91 32.00 Td (02    /    03) Tj ET
+BT 0.078 0.345 0.278 rg /B 15 Tf 42.00 710.00 Td (Dönem seçimi ve öðrenci kontrolü) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 687.00 Td (Öðrenciler) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 98.22 687.00 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 101.42 687.00 Td (adýmýnda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 151.27 687.00 Td (dönem ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 189.62 687.00 Td (listesinden ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 247.15 687.00 Td (seçim ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 280.37 687.00 Td (yapýn ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 311.05 687.00 Td (veya ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 338.54 687.00 Td (Yeni ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 366.32 687.00 Td (dönem ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 406.97 687.00 Td (oluþtur) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 443.55 687.00 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 446.75 687.00 Td (alanýna ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 487.02 687.00 Td (örneðin ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 671.59 Td (2026–2027 ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 102.74 671.59 Td (Bahar ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 136.62 671.59 Td (yazýn. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 169.86 671.59 Td (Sekiz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 201.17 671.59 Td (stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 238.25 671.59 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 258.69 671.59 Td (yeni ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 282.98 671.59 Td (gelenler, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 330.28 671.59 Td (tekrar ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 362.87 671.59 Td (alanlar, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 403.78 671.59 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 444.68 671.59 Td (toplamý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 484.95 671.59 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 500.29 671.59 Td (grup ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 656.18 Td (sayýsý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 73.95 656.18 Td (hesaplanýr. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 133.39 656.18 Td (Kaynak ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 174.94 656.18 Td (bilgiler ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 211.36 656.18 Td (sonradan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 262.50 656.18 Td (deðiþirse ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 311.71 656.18 Td (Havuzu ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 356.42 656.18 Td (yenile) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 388.26 656.18 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 391.46 656.18 Td (ile ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 406.16 656.18 Td (önerileri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 450.25 656.18 Td (güncelleyin.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 632.77 Td (Yeni ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 68.21 632.77 Td (kayýt ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 95.05 632.77 Td (STD ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 121.25 632.77 Td (I’e, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 139.78 632.77 Td (geçen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 174.31 632.77 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 215.21 632.77 Td (sonraki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 255.47 632.77 Td (stüdyoya, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 307.89 632.77 Td (kalan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 338.57 632.77 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 379.48 632.77 Td (ayný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 403.77 632.77 Td (stüdyoya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 452.99 632.77 Td (önerilir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 493.88 632.77 Td (STD ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 520.08 632.77 Td (VIII’i ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 617.36 Td (geçen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 76.52 617.36 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 117.43 617.36 Td (stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 154.50 617.36 Td (derslerini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 204.35 617.36 Td (tamamlamýþ ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 269.52 617.36 Td (görünür. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 315.54 617.36 Td (Mezuniyet ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 371.14 617.36 Td (ayrýca ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 405.01 617.36 Td (kaydedilir. ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 459.97 617.36 Td (Plan ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 487.75 617.36 Td (dýþý ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 509.42 617.36 Td (ve ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 601.95 Td (inceleme) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 90.77 601.95 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 93.97 601.95 Td (listesinden ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 151.49 601.95 Td (bekleyen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 200.71 601.95 Td (sonuçlarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 249.92 601.95 Td (kontrol ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 287.63 601.95 Td (edin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 315.76 601.95 Td (Stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 354.75 601.95 Td (satýrýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 391.18 601.95 Td (seçerek ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 434.63 601.95 Td (belirli ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 464.66 601.95 Td (öðrencinin ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 586.54 Td (önerisini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 88.01 586.54 Td (deðiþtirebilir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 152.55 586.54 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 180.03 586.54 Td (daðýtýmdan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 239.48 586.54 Td (çýkarabilirsiniz.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 563.13 Td (Her ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 63.72 563.13 Td (adým ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 91.84 563.13 Td (sekiz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 121.24 563.13 Td (stüdyonun ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 177.49 563.13 Td (özetiyle ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 219.68 563.13 Td (açýlýr. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 249.70 563.13 Td (Bir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 266.95 563.13 Td (satýra ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 298.27 563.13 Td (týklayýnca ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 348.75 563.13 Td (yalnýz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 381.34 563.13 Td (o ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 390.93 563.13 Td (stüdyonun ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 447.19 563.13 Td (ayrýntýlarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 496.39 563.13 Td (görünür. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 547.72 Td (Üstteki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 80.34 547.72 Td (adýmlarla ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 130.18 547.72 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 157.67 547.72 Td (alttaki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 190.90 547.72 Td (düðmelerle ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 250.98 547.72 Td (ileri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 272.06 547.72 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 287.40 547.72 Td (geri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 309.77 547.72 Td (gidebilirsiniz. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 378.78 547.72 Td (Karne’ye ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 427.35 547.72 Td (yeniden ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 470.82 547.72 Td (girdiðinizde ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 532.31 Td (son ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 63.73 532.31 Td (dönem, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 105.28 532.31 Td (adým ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 133.40 532.31 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 148.74 532.31 Td (stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 185.82 532.31 Td (açýlýr.) Tj ET
+BT 0.078 0.345 0.278 rg /B 15 Tf 42.00 496.90 Td (2. Yürütücüler) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 473.90 Td (Stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 81.00 473.90 Td (satýrýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 117.42 473.90 Td (seçin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 150.65 473.90 Td (Varsayýlan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 207.53 473.90 Td (minimum ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 257.36 473.90 Td (10, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 276.54 473.90 Td (hedef ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 308.51 473.90 Td (11 ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 324.50 473.90 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 339.84 473.90 Td (maksimum ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 398.62 473.90 Td (12 ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 414.60 473.90 Td (öðrencidir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 471.48 473.90 Td (Üst ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 491.93 473.90 Td (sýnýr ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 458.49 Td (korunur. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 87.38 458.49 Td (Örneðin ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 131.48 458.49 Td (38 ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 147.47 458.49 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 188.37 458.49 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 208.82 458.49 Td (10, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 228.00 458.49 Td (10, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 247.18 458.49 Td (9, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 259.97 458.49 Td (9 ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 269.56 458.49 Td (önerilir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 310.46 458.49 Td (80 ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 326.44 458.49 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 367.35 458.49 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 387.79 458.49 Td (önerilen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 431.90 458.49 Td (yedi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 456.18 458.49 Td (grubu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 488.79 458.49 Td (sekize ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 443.08 Td (çýkarmak ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 91.20 443.08 Td (isterseniz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 142.96 443.08 Td (planlanan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 196.02 443.08 Td (grup ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 222.23 443.08 Td (sayýsýna ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 266.96 443.08 Td (8 ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 276.55 443.08 Td (yazýp ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 306.59 443.08 Td (Planý ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 337.08 443.08 Td (güncelle) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 382.47 443.08 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 385.67 443.08 Td (düðmesine ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 445.12 443.08 Td (basýn.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 419.67 Td (Her ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 63.72 419.67 Td (grupta ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 99.52 419.67 Td (Yürütücü ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 151.70 419.67 Td (seç) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 170.66 419.67 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 173.86 419.67 Td (ile ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 188.56 419.67 Td (bir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 204.53 419.67 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 232.02 419.67 Td (daha ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 260.79 419.67 Td (fazla ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 288.27 419.67 Td (hocayý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 324.71 419.67 Td (iþaretleyin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 382.86 419.67 Td (Ortak ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 414.18 419.67 Td (grubun ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 453.17 419.67 Td (kapasitesi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 507.50 419.67 Td (kiþi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 404.26 Td (sayýsýyla ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 88.64 404.26 Td (artar. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 118.68 404.26 Td (Gerekirse ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 171.72 404.26 Td (hedefi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 206.24 404.26 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 221.58 404.26 Td (üst ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 240.12 404.26 Td (sýnýrý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 266.95 404.26 Td (deðiþtirin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 319.36 404.26 Td (Ayný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 344.92 404.26 Td (stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 382.00 404.26 Td (içinde ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 415.23 404.26 Td (bir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 431.21 404.26 Td (yürütücü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 478.51 404.26 Td (tek ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 497.04 404.26 Td (gruba ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 388.85 Td (baðlanýr. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 89.30 388.85 Td (Diðer ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 119.97 388.85 Td (stüdyolardaki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 190.91 388.85 Td (görevleri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 238.20 388.85 Td (ekranda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 282.95 388.85 Td (görünür. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 328.97 388.85 Td (Önceki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 367.96 388.85 Td (grubun ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 406.95 388.85 Td (kadrosunu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 463.84 388.85 Td (getirmek ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 511.13 388.85 Td (için ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 373.44 Td (Önceki ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 83.32 373.44 Td (dönemden ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 144.31 373.44 Td (grup ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 172.09 373.44 Td (ve ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 188.35 373.44 Td (yürütücü ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 238.49 373.44 Td (önerisi ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 277.78 373.44 Td (al) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 287.26 373.44 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 290.46 373.44 Td (seçeneðini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 348.63 373.44 Td (kullanýn.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 350.03 Td (Seçimleriniz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 107.17 350.03 Td (kiþisel ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 141.67 350.03 Td (taslakta ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 184.50 350.03 Td (otomatik ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 231.15 350.03 Td (saklanýr. ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 277.16 350.03 Td (Planý ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 307.65 350.03 Td (kaydet) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 343.56 350.03 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 346.76 350.03 Td (ile ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 361.46 350.03 Td (seçili ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 390.21 350.03 Td (stüdyoya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 439.43 350.03 Td (uygulayýn. ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 494.40 350.03 Td (Taslaðý ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 334.62 Td (geri ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 65.71 334.62 Td (al) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 75.19 334.62 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 78.39 334.62 Td (son ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 100.13 334.62 Td (kaydedilen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 158.29 334.62 Td (planý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 185.78 334.62 Td (geri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 208.14 334.62 Td (getirir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 243.29 334.62 Td (Grup ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 272.05 334.62 Td (kaldýrýldýðýnda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 344.90 334.62 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 372.39 334.62 Td (kapasite ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 418.41 334.62 Td (mevcut ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 458.67 334.62 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 499.58 334.62 Td (sayýsýnýn ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 319.21 Td (altýna ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 72.68 319.21 Td (indiðinde ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 121.90 319.21 Td (eski ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 145.55 319.21 Td (daðýlým ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 185.16 319.21 Td (korunur. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 230.54 319.21 Td (Yeni ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 256.75 319.21 Td (planýn ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 290.63 319.21 Td (uygulanmasý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 358.38 319.21 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 378.82 319.21 Td (sonraki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 419.08 319.21 Td (adýmda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 459.99 319.21 Td (yeniden ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 503.46 319.21 Td (daðýtýmý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 303.80 Td (onaylayýn.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 280.39 Td (Stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 81.00 280.39 Td (koordinatörü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 148.11 280.39 Td (ders ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 173.68 280.39 Td (bilgilerini, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 224.79 280.39 Td (ölçütleri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 267.61 280.39 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 282.95 280.39 Td (MÝAK ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 314.26 280.39 Td (eþlemesini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 371.77 280.39 Td (önceki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 408.21 280.39 Td (dönemden ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 465.74 280.39 Td (akademik ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 264.98 Td (taslaða ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 82.27 264.98 Td (kopyalayabilir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 158.32 264.98 Td (Ayný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 183.89 264.98 Td (dönemin ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 231.19 264.98 Td (boþ ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 252.92 264.98 Td (taslaðý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 289.35 264.98 Td (kesinleþtirmede ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 372.43 264.98 Td (kullanýlýr. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 420.35 264.98 Td (Taslak ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 457.41 264.98 Td (yoksa ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 490.65 264.98 Td (mevcut ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 249.57 Td (stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 79.08 249.57 Td (þablonu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 122.55 249.57 Td (kullanýlýr. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 170.47 249.57 Td (Öðrencisi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 222.23 249.57 Td (bulunan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 266.34 249.57 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 293.83 249.57 Td (kapalý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 327.06 249.57 Td (stüdyonun ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 383.32 249.57 Td (üzerine ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 424.23 249.57 Td (yeni ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 448.51 249.57 Td (daðýlým ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 488.13 249.57 Td (yazýlmaz.) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /R 3 0 R /B 4 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 20721 >>
+stream
+0.078 0.243 0.212 rg 0.00 744.00 595.00 98.00 re f
+0.906 0.698 0.376 rg 0.00 744.00 7.00 98.00 re f
+BT 0.969 0.804 0.518 rg /B 10 Tf 42.00 808.00 Td (MODULUS     /     v0.11) Tj ET
+BT 0.769 0.863 0.831 rg /R 10 Tf 475.76 808.00 Td (Kullaným kýlavuzu) Tj ET
+BT 1.000 1.000 1.000 rg /B 23 Tf 42.00 769.00 Td (Daðýtým ve kesin listeler) Tj ET
+0.710 0.796 0.765 RG 0.6 w 42.00 54.00 m 553.00 54.00 l S
+BT 0.282 0.396 0.365 rg /R 9 Tf 42.00 32.00 Td (MODULUS    /    Karne ve Dönem Planlama) Tj ET
+BT 0.078 0.345 0.278 rg /B 9 Tf 507.91 32.00 Td (03    /    03) Tj ET
+BT 0.078 0.345 0.278 rg /B 15 Tf 42.00 710.00 Td (3. Daðýtým) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 687.00 Td (Seçtiðiniz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 94.41 687.00 Td (stüdyoda ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 144.27 687.00 Td (Dengeli ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 188.98 687.00 Td (daðýt) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 215.41 687.00 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 218.61 687.00 Td (ile ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 233.30 687.00 Td (ilk ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 247.36 687.00 Td (daðýlýmý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 289.53 687.00 Td (oluþturun. ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 343.22 687.00 Td (Yeniden ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 391.34 687.00 Td (daðýt) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 417.76 687.00 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 420.96 687.00 Td (yalnýz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 453.55 687.00 Td (seçili ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 482.30 687.00 Td (stüdyoyu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 671.59 Td (etkiler. ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 79.06 671.59 Td (Tüm ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 106.83 671.59 Td (bölümü ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 150.19 671.59 Td (yeniden ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 196.27 671.59 Td (daðýt) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 222.70 671.59 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 225.90 671.59 Td (kesinleþmemiþ ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 304.49 671.59 Td (stüdyolarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 356.89 671.59 Td (birlikte ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 393.31 671.59 Td (iþler. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 420.79 671.59 Td (Uyarýda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 463.60 671.59 Td (kapsamý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 509.61 671.59 Td (kontrol ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 656.18 Td (edin. ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 70.13 656.18 Td (Vazgeç) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 110.78 656.18 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 113.98 656.18 Td (ile ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 128.68 656.18 Td (yerleþimi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 177.23 656.18 Td (deðiþtirmeden ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 252.65 656.18 Td (dönebilirsiniz.) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 632.77 Td (Daðýtým) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 83.31 632.77 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 86.51 632.77 Td (adýmýnda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 136.36 632.77 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 177.27 632.77 Td (sayýsý, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 212.41 632.77 Td (önceki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 248.84 632.77 Td (puanlarýn ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 299.34 632.77 Td (ortalamasý, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 358.77 632.77 Td (harf ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 381.78 632.77 Td (daðýlýmý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 423.95 632.77 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 439.29 632.77 Td (yürütücü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 486.59 632.77 Td (tekrarlarýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 617.36 Td (inceleyin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 93.13 617.36 Td (Uyarýlar ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 135.93 617.36 Td (ilgili ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 158.29 617.36 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 199.19 617.36 Td (listesine ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 243.93 617.36 Td (gider. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 275.89 617.36 Td (Bilinmeyen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 335.32 617.36 Td (puanlar ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 376.87 617.36 Td (ortalamaya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 436.94 617.36 Td (katýlmaz. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 485.51 617.36 Td (Geçmiþi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 601.95 Td (eksik ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 71.39 601.95 Td (öðrencilerde ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 137.86 601.95 Td (yalnýz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 170.46 601.95 Td (kayýtlý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 202.40 601.95 Td (hocalar ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 243.31 601.95 Td (kontrol ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 281.02 601.95 Td (edilebilir.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 578.54 Td (Öncelik ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 83.54 578.54 Td (doðru ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 116.14 578.54 Td (stüdyo, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 156.41 578.54 Td (tek ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 174.95 578.54 Td (kayýt, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 204.99 578.54 Td (üst ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 223.53 578.54 Td (kapasite ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 269.55 578.54 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 284.89 578.54 Td (sabitlerdedir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 353.91 578.54 Td (Sistem ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 392.26 578.54 Td (daha ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 421.03 578.54 Td (sonra ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 452.99 578.54 Td (yürütücü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 563.13 Td (tekrarlarýný, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 102.06 563.13 Td (grup ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 128.27 563.13 Td (büyüklüklerini, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 204.32 563.13 Td (tekrar ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 236.91 563.13 Td (alan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 261.85 563.13 Td (öðrencileri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 318.08 563.13 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 333.42 563.13 Td (harf ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 356.43 563.13 Td (daðýlýmýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 407.55 563.13 Td (dengeler. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 458.69 563.13 Td (Uygun ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 495.12 563.13 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 547.72 Td (deðiþimleriyle ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 114.84 547.72 Td (ortalama ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 162.77 547.72 Td (farkýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 196.64 547.72 Td (azaltýr. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 233.71 547.72 Td (Tüm ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 259.90 547.72 Td (hedeflerin ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 313.60 547.72 Td (ayný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 337.88 547.72 Td (anda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 366.66 547.72 Td (saðlanmasý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 428.01 547.72 Td (her ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 447.82 547.72 Td (zaman ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 485.53 547.72 Td (mümkün ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 532.31 Td (olmayabilir.) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 508.90 Td (Düzenle ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 90.10 508.90 Td (/ ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 96.88 508.90 Td (Geçmiþ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 138.19 508.90 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 141.39 508.90 Td (ile ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 156.09 508.90 Td (bir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 172.06 508.90 Td (öðrenciyi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 221.27 508.90 Td (taþýyýn, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 260.25 508.90 Td (baþka ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 294.13 508.90 Td (bir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 310.10 508.90 Td (öðrenciyle ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 365.71 508.90 Td (yer ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 384.88 508.90 Td (deðiþtirin ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 434.09 508.90 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 461.57 508.90 Td (sabitleyin. ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 493.49 Td (Yeniden ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 90.11 493.49 Td (daðýt) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 116.54 493.49 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 119.74 493.49 Td (sabitleri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 162.55 493.49 Td (korur. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 195.14 493.49 Td (Kontenjan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 250.13 493.49 Td (yetmiyorsa ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 308.91 493.49 Td (kapasiteyi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 363.24 493.49 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 390.72 493.49 Td (grup ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 416.93 493.49 Td (sayýsýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 457.83 493.49 Td (düzenleyin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 478.08 Td (Atanamayan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 109.76 478.08 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 150.66 478.08 Td (varken ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 188.37 478.08 Td (kesinleþtirme ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 258.66 478.08 Td (yapýlamaz.) Tj ET
+BT 0.078 0.345 0.278 rg /B 15 Tf 42.00 442.67 Td (4. Kesinleþtirme) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 419.67 Td (Tek ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 64.37 419.67 Td (stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 101.44 419.67 Td (için ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 121.89 419.67 Td (ilgili ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 144.25 419.67 Td (satýrý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 171.72 419.67 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 187.06 419.67 Td (stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 224.14 419.67 Td (adýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 251.62 419.67 Td (taþýyan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 291.25 419.67 Td (kesinleþtirme ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 361.54 419.67 Td (düðmesini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 417.14 419.67 Td (seçin. ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 450.38 419.67 Td (Tüm ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 478.15 419.67 Td (dönemi ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 404.26 Td (kesinleþtir) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 96.18 404.26 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 99.38 404.26 Td (kalan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 130.06 404.26 Td (stüdyolarýn ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 188.86 404.26 Td (hepsi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 219.55 404.26 Td (hazýr ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 247.66 404.26 Td (olduðunda ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 304.56 404.26 Td (kullanýlabilir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 370.38 404.26 Td (Etkilenecek ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 432.38 404.26 Td (stüdyo, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 472.65 404.26 Td (grup ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 498.86 404.26 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 388.85 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 82.91 388.85 Td (sayýlarýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 130.83 388.85 Td (inceleyip ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 178.76 388.85 Td (onaylayýn. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 233.73 388.85 Td (Daha ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 264.41 388.85 Td (önce ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 292.54 388.85 Td (kesinleþtirdiðiniz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 379.44 388.85 Td (stüdyolar ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 429.30 388.85 Td (bu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 445.28 388.85 Td (sayýlara ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 488.10 388.85 Td (dahil ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 373.44 Td (edilmez.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 350.03 Td (Stüdyolar, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 96.97 350.03 Td (gruplar, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 139.15 350.03 Td (yürütücüler ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 199.23 350.03 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 214.57 350.03 Td (öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 255.47 350.03 Td (baðlantýlarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 314.27 350.03 Td (birlikte ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 350.69 350.03 Td (kaydedilir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 405.65 350.03 Td (Dört ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 430.57 350.03 Td (teslim ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 463.80 350.03 Td (alaný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 491.28 350.03 Td (açýlýr. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 334.62 Td (Teslim ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 79.05 334.62 Td (tarihlerini ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 128.89 334.62 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 144.24 334.62 Td (baðýmsýz ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 192.80 334.62 Td (jüri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 211.33 334.62 Td (daðýtýmýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 263.09 334.62 Td (stüdyo ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 300.16 334.62 Td (koordinatörü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 367.28 334.62 Td (ayrýca ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 401.15 334.62 Td (belirler. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 442.04 334.62 Td (Geçici ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 477.18 334.62 Td (þifre ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 319.21 Td (yönteminde ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 104.64 319.21 Td (yeni ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 128.93 319.21 Td (þifreler ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 166.63 319.21 Td (bir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 182.60 319.21 Td (kez ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 203.69 319.21 Td (görüntülenir.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 295.80 Td (Kesinleþen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 101.44 295.80 Td (bir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 117.42 295.80 Td (stüdyonun ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 173.68 295.80 Td (satýrýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 210.10 295.80 Td (seçin. ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 243.33 295.80 Td (Yeni ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 271.11 295.80 Td (öðrenci ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 314.47 295.80 Td (ekle) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 336.83 295.80 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 340.02 295.80 Td (ile ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 354.72 295.80 Td (havuzdaki ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 409.69 295.80 Td (bir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 425.67 295.80 Td (öðrenciyi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 474.87 295.80 Td (seçin ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 504.91 295.80 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 280.39 Td (yeni ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 66.29 280.39 Td (numara ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 108.47 280.39 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 123.81 280.39 Td (ad ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 139.80 280.39 Td (girin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 167.91 280.39 Td (Öðrenci ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 211.37 280.39 Td (satýrýndan ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 264.42 280.39 Td (grubu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 297.02 280.39 Td (deðiþtirebilir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 361.56 280.39 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 389.05 280.39 Td (dönem ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 427.40 280.39 Td (kaydýný ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 264.98 Td (pasifleþtirebilirsiniz. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 144.24 264.98 Td (Grup ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 173.00 264.98 Td (satýrýndaki ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 227.96 264.98 Td (Düzenle) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 272.67 264.98 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 275.86 264.98 Td (ile ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 290.56 264.98 Td (yürütücüyü ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 350.01 264.98 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 365.35 264.98 Td (kapasiteyi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 419.67 264.98 Td (güncelleyin. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 483.59 264.98 Td (Teslim ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 249.57 Td (dosyalarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 91.21 249.57 Td (kayýtla ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 127.00 249.57 Td (birlikte ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 163.42 249.57 Td (korunur. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 208.80 249.57 Td (Not, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 233.08 249.57 Td (atama, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 271.44 249.57 Td (konuk ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 305.32 249.57 Td (giriþi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 332.15 249.57 Td (veya ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 359.63 249.57 Td (baðlý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 387.12 249.57 Td (kanýt ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 414.60 249.57 Td (varsa ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 445.91 249.57 Td (ekran ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 477.87 249.57 Td (etkilenen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 234.16 Td (kayýtlarý ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 84.17 234.16 Td (gösterir ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 125.71 234.16 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 141.05 234.16 Td (çeliþen ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 180.03 234.16 Td (iþlem ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 210.06 234.16 Td (engellenir.) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 42.00 210.75 Td (Öðrencilere ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 108.39 210.75 Td (yalnýzca ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 155.81 210.75 Td (Duyuru ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 198.48 210.75 Td (listeleri ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 239.79 210.75 Td (veya ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 268.93 210.75 Td (Sýnýf ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 296.03 210.75 Td (Excel ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 329.22 210.75 Td (/ ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 336.00 210.75 Td (PDF ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 363.77 210.75 Td (dosyalarýný ) Tj ET
+BT 0.078 0.345 0.278 rg /B 11.5 Tf 425.41 210.75 Td (iletin.) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 453.86 210.75 Td ( ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 457.06 210.75 Td (Komisyon ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 195.34 Td (Excel’i, ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 81.62 195.34 Td (denge ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 116.78 195.34 Td (raporu ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 153.22 195.34 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 168.56 195.34 Td (tekrar ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 201.15 195.34 Td (listeleri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 240.12 195.34 Td (akademik ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 292.53 195.34 Td (bilgi ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 316.17 195.34 Td (içerir. ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 347.47 195.34 Td (Görev ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 381.99 195.34 Td (deðiþiklikleri ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 447.16 195.34 Td (ve ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 462.50 195.34 Td (manuel ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 42.00 179.93 Td (düzenlemeler ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 114.22 179.93 Td (iþlem ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 144.25 179.93 Td (geçmiþinde ) Tj ET
+BT 0.125 0.204 0.192 rg /R 11.5 Tf 205.60 179.93 Td (izlenebilir.) Tj ET
+endstream
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000134 00000 n 
+0000000358 00000 n 
+0000000587 00000 n 
+0000000683 00000 n 
+0000000817 00000 n 
+0000024289 00000 n 
+0000024423 00000 n 
+0000044755 00000 n 
+0000044891 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R /Info 5 0 R >>
+startxref
+65666
+%%EOF

@@ -1,0 +1,28 @@
+{% extends "studios/base.html" %}
+{% block title %}Öğrenci geçmişi{% endblock %}
+{% block content %}
+<h1>Öğrenci geçmişi</h1>
+<p class="lead">Bir öğrencinin tüm stüdyolardaki görüşleri, notları ve ölçüt bazında gelişimi.</p>
+<form class="row no-print" style="margin-bottom:20px"><input name="no" type="search" value="{{ no }}" placeholder="Öğrenci numarası veya ad" aria-label="Öğrenci numarası veya ad" style="max-width:360px"><button>Ara</button></form>
+{% if hits is not None %}<div class="card"><h2>Eşleşenler</h2><ul>{% for h in hits %}<li><a href="?no={{ h.number|urlencode }}">{{ h.number }} · {{ h.name }}</a></li>{% empty %}<li>Kayıt bulunamadı.</li>{% endfor %}</ul></div>{% endif %}
+{% if st %}
+<div class="card"><h2 style="margin:0">{{ st.name|default:st.number }}</h2><span class="small">No {{ st.number }} · {{ count }} stüdyo</span></div>
+{% if blocked %}<p class="flash">{{ blocked }}</p>{% else %}
+{% if dev_blocked %}<p class="small">{{ dev_blocked }}</p>{% else %}{% include "studios/gelisim_section.html" %}{% endif %}
+<section class="card"><h2>MiAK yeterlilik karnesi</h2>
+<p class="small">Onaylı eşlemeler ve kesinleşmiş projeler gösterilir. Bölümün asgari düzeyi {{ threshold }}/4.</p>
+{% for label, items in card %}<p><b>{{ label }}</b></p><div class="row">
+{% for c, v, ok in items %}<span class="chip {% if ok %}Tamam{% else %}Hakemde{% endif %}">{{ c.term }} · Stüdyo {{ c.studio }} · {{ v }}/4</span>{% endfor %}</div>
+{% empty %}<p>Henüz onaylı ve kesinleşmiş ölçüm yok.</p>{% endfor %}</section>
+{% for s in sections %}
+<section class="card">
+<div class="row" style="justify-content:space-between"><div><div class="small">{{ s.h.course.term }}</div><h2 style="margin:2px 0">Stüdyo {{ s.h.course.studio }} · Grup {{ s.it.e.group_code }}</h2></div>
+<div style="text-align:right"><span class="chip {{ s.it.status }}">{{ s.it.status }}</span><div style="font:700 28px 'Space Grotesk',sans-serif">{{ s.it.final|default_if_none:"–" }}</div></div></div>
+<div class="tablebox" style="margin-top:10px"><table><thead><tr><th>Görüş</th>{% for l in s.h.labels %}<th class="num">{{ l }}</th>{% endfor %}<th class="num">Puan</th></tr></thead><tbody>
+{% for o in s.ops %}<tr><td>{{ o.role }}{% if o.panel %}<br><span class="small">{{ o.panel|join:" · " }}</span>{% endif %}</td>{% for v in o.levels %}<td class="num">{{ v }}</td>{% endfor %}<td class="num">{{ o.score }}</td></tr>{% endfor %}
+<tr style="background:#FAF8F3"><td><b>Ölçüt ortalaması</b></td>{% for v in s.per %}<td class="num"><b>{{ v }}</b></td>{% endfor %}<td class="num"><b>{{ s.it.mean|default_if_none:"–" }}</b></td></tr>
+</tbody></table></div>
+{% if s.it.decision %}<p class="small">Hakem kararı: {{ s.it.decision.final }} · {{ s.it.decision.reason }}</p>{% endif %}
+</section>
+{% endfor %}{% endif %}{% endif %}
+{% endblock %}

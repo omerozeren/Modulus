@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% block title %}{{ "Stüdyolar" if request.args.get("studios") else "Ana sayfa" }}{% endblock %}
+{% block body %}
+{% if not request.args.get('studios') %}
+<h1>Ana sayfa</h1><p class="lead">Genel durum ve bekleyen işlemler</p>
+<div class="grid admin-metrics">
+{% for value,label,link in [(opened,'Açık stüdyo',url_for('home',studios=1,open=1)),(pending.plans,'Açık dönem planı',url_for('karne')),(pending['Eksik'],'Eksik değerlendirme',url_for('home',durum='Eksik',_anchor='bekleyen')),(pending['Hakemde'],'Hakem bekleyen proje',url_for('home',durum='Hakemde',_anchor='bekleyen')),(pending.miak,'Onay bekleyen MiAK eşlemesi',url_for('miak_queue'))] %}
+<a class="card kpi" style="text-decoration:none" href="{{ link }}"><div class="n">{{ value }}</div><div class="l">{{ label }}</div></a>{% endfor %}</div>
+{% if status %}
+<section id="bekleyen" tabindex="-1" class="card pending-list">
+<div class="row k-between"><h2>{{ 'Eksik değerlendirmeler' if status=='Eksik' else 'Hakem bekleyen projeler' }} · {{ pending[status] }}</h2>
+<a href="{{ url_for('home') }}">Filtreyi kaldır</a></div>
+{% for c,students in matches %}
+<h3><a href="{{ url_for('course',cid=c.id,durum=status) }}#liste">Stüdyo {{ c.studio }} · {{ c.term }} · {{ students|length }} öğrenci →</a></h3>
+<ul>{% for e in students %}<li><span>{{ e.student_name or e.label }}</span> <small>{{ e.number }} · Grup {{ e.group_code }}</small></li>{% endfor %}</ul>
+{% else %}<p>Bu durumda bekleyen proje yok.</p>{% endfor %}
+</section>
+{% elif not has_courses %}<div class="card"><h2>Henüz stüdyo yok</h2><a href="{{ url_for('new_course') }}">Yeni stüdyo kur</a> · <a href="{{ url_for('karne') }}">Dönem planına başla</a></div>
+{% elif pending['Eksik'] or pending['Hakemde'] %}
+<div class="tablebox" style="margin-bottom:18px"><table><thead><tr><th>Bekleyen işlemler</th><th>Dönem</th><th>Eksik</th><th>Hakemde</th></tr></thead>
+<tbody>{% for c,s in cards if (s.count['Eksik'] or s.count['Hakemde']) %}
+<tr><td><a href="{{ url_for('course',cid=c.id) }}">Stüdyo {{ c.studio }}</a></td><td>{{ c.term }}</td>{% for key in ('Eksik','Hakemde') %}<td>{% if s.count[key] %}<a class="pending-count" aria-label="Stüdyo {{ c.studio }} · {{ c.term }} · {{ key }} · {{ s.count[key] }}" href="{{ url_for('course',cid=c.id,durum=key) }}#liste">{{ s.count[key] }}</a>{% else %}0{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</tbody></table></div>{% endif %}
+{% set sc = storage_card() %}{% if sc %}<a class="card storage-card" href="{{ url_for('student_accounts') }}#depolama" style="text-decoration:none;display:block">
+<div class="small">Depolama özeti</div>
+<div class="row" style="gap:28px;margin-top:6px"><div><span class="small">Toplam dosya</span><br><b>{{ '{:,}'.format(sc.count).replace(',', '.') }}</b></div><div><span class="small">Kullanılan alan</span><br><b>{{ hsize(sc.bytes) }}</b></div><div><span class="small">Boş alan</span><br><b>{{ hsize(sc.disk_free) }}</b></div></div></a>{% endif %}
+<div class="row k-between"><a class="btn clay" href="{{ url_for('home',studios=1) }}">Stüdyoları aç</a><a class="btn ghost" href="{{ url_for('karne') }}">Karne ve Dönem Planlama</a></div>
+{% else %}
+<div class="row" style="justify-content:space-between;margin-bottom:16px"><h1>Stüdyolar</h1>
+<a class="btn clay" href="{{ url_for('new_course') }}">Yeni stüdyo kur</a></div>
+<nav class="tabs" aria-label="Dönem durumu">
+<a class="{{ 'on' if open_only }}" href="{{ url_for('home',studios=1,open=1,s=request.args.get('s')) }}">Açık stüdyolar</a>
+<a class="{{ 'on' if not open_only }}" href="{{ url_for('home',studios=1,s=request.args.get('s')) }}">Tüm dönemler</a></nav>
+<nav class="tabs" aria-label="Stüdyo seçin"><a class="{{ 'on' if not request.args.get('s') }}" href="{{ url_for('home',studios=1,open=1 if open_only else None) }}">Tümü</a>
+{% for key in keys %}<a class="{{ 'on' if request.args.get('s')==key }}" href="{{ url_for('home',studios=1,s=key,open=1 if open_only else None) }}">STD {{ key }}</a>{% endfor %}</nav>
+{% if not has_courses %}<div class="card"><h2>Henüz stüdyo yok</h2><p>Dönem ve grup planını Karne üzerinden oluşturabilirsiniz.</p></div>{% endif %}
+<div class="grid">
+{% for c, s in cards %}
+<a class="card" href="{{ url_for('course', cid=c.id) }}" style="text-decoration:none;display:block">
+<div class="small">{{ c.term }}</div>
+<div class="small">MiAK · <b>{{ miak_states.get(c.id, 'Taslak') }}</b></div>
+<h2 style="margin:4px 0 10px">Stüdyo {{ c.studio }}</h2>{% if coords.get(c.studio) %}<p class="small" style="margin:-6px 0 8px">Koordinatör: {{ coords[c.studio].name }}</p>{% endif %}
+<div class="row small" style="gap:8px">
+<span class="chip Tamam">{{ s.count['Tamam'] + s.count['Hakem kararı'] }} tamam</span>
+<span class="chip Hakemde">{{ s.count['Hakemde'] }} hakemde</span>
+<span class="chip Eksik">{{ s.count['Eksik'] }} eksik</span>
+</div>
+<p class="small" style="margin:10px 0 0">{{ s.n }} öğrenci{% if s.avg is not none %} · ortalama {{ s.avg }}{% endif %}</p>
+</a>
+{% else %}{% if has_courses %}<p>{{ 'Bu seçimde açık stüdyo yok.' if open_only else 'Bu stüdyoda henüz dönem açılmadı.' }}</p>{% endif %}{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

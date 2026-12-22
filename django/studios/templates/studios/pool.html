@@ -1,0 +1,60 @@
+{% extends "studios/base.html" %}
+{% block title %}Öğrenci havuzu{% endblock %}
+{% block content %}
+<a href="{% url 'plans' %}">← Karne</a>
+<h1>Öğrenci havuzu ve başarı geçmişi</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if review %}
+<form method="post" class="card">{% csrf_token %}
+<h2>Aktarım önizlemesi · {{ review|length }} satır{% if errors %} · {{ errors }} hatalı{% endif %}</h2>
+<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="data" value="{{ raw }}">
+{% if matches %}<h3>Yürütücü eşleştirme</h3>
+{% for key,name,options in matches %}
+<label>{{ name }}<select name="{{ key }}" required><option value="">Hesap seçin</option>
+{% for uid,text in options %}<option value="{{ uid }}">{{ text }}</option>{% endfor %}
+<option value="unknown">Eksik olarak kaydet</option></select></label>
+{% endfor %}{% endif %}
+<div class="tablebox"><table>
+<tr><th>Satır</th><th>Öğrenci</th><th>Dönem</th><th>Stüdyo</th><th>Sonuç</th><th>Puan</th><th>Durum</th><th>Kontrol</th></tr>
+{% for r in review %}<tr>
+<td>{{ r.line }}</td><td>{{ r.number }} · {{ r.name }}</td><td>{{ r.term }}</td><td>{{ r.studio }}</td>
+<td>{{ r.grade }} {{ r.result }}</td><td>{{ r.score|default_if_none:"" }}</td><td>{{ r.status }}</td>
+<td>{% for e in r.errors %}<strong>{{ e }}</strong><br>{% endfor %}{% for w in r.warnings %}{{ w }}<br>{% endfor %}{% if not r.errors and not r.warnings %}Hazır{% endif %}</td>
+</tr>{% endfor %}</table></div>
+{% if errors %}<p>İşaretli satırları kaynak dosyada düzeltip yeniden önizleyin. Hiçbir kayıt değişmedi.</p>
+{% else %}<button name="act" value="import">{{ review|length }} kaydı aktar</button>{% endif %}
+<a href="{% url 'pool' %}">Vazgeç</a>
+</form>
+{% endif %}
+<details class="card" {% if not rows %}open{% endif %}><summary>Excel veya OBS aktarımı</summary>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<label>Aktarım türü<select name="kind">
+<option value="pool">Öğrenci havuzu</option><option value="history">Başarı geçmişi (yürütücülü)</option><option value="obs">OBS dönem sonucu</option></select></label>
+<label>Excel veya CSV dosyası<input type="file" name="file" accept=".xlsx,.xlsm,.csv,.txt"></label>
+<label>Veya tabloyu yapıştırın<textarea name="text" rows="4"></textarea></label>
+<button name="act" value="preview">Önizle</button>
+</form>
+<p>Şablonlar: {% for key,cols in headers.items %}<a href="{% url 'pool_template' key %}">{{ key }}</a> <small>({{ cols|join:", " }})</small>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+</details>
+<details class="card"><summary>Öğrenci ekle</summary>
+<form method="post">{% csrf_token %}
+<label>Öğrenci numarası<input name="number" required maxlength="40"></label>
+<label>Ad soyad<input name="name" required maxlength="100"></label>
+<label>Öğrenci durumu<select name="status">{% for key,text in statuses.items %}<option value="{{ key }}" {% if key == "new" %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+<label><input type="checkbox" name="active" value="1" checked> Etkin</label>
+<button name="act" value="student">Ekle</button></form></details>
+<section class="card"><h2>{{ rows|length }} öğrenci</h2>
+{% for row in rows %}
+<div class="assignment">
+<div><b>{{ row.name }}</b>{% if not row.active %} · <strong>Pasif</strong>{% endif %}<br>
+<small>{{ row.number }} · {{ row.status_label }}{% if row.last_text %} · Son: {{ row.last_text }}{% endif %}{% if row.staff %} · {{ row.staff }}{% endif %}</small><br>
+<small>{% if row.suggested %}Önerilen stüdyo: STD {{ row.suggested }}{% else %}{{ row.reason }}{% endif %}{% if row.missing %} · Geçmiş eksik{% endif %}</small></div>
+<details><summary>Düzenle</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="sid" value="{{ row.sid }}">
+<label>Ad soyad<input name="name" value="{{ row.name }}" required maxlength="100"></label>
+<label>Öğrenci durumu<select name="status">{% for key,text in statuses.items %}<option value="{{ key }}" {% if key == row.status %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+<label><input type="checkbox" name="active" value="1" {% if row.active %}checked{% endif %}> Etkin</label>
+<button name="act" value="student">Kaydet</button></form></details>
+</div>{% empty %}<p>Havuzda öğrenci yok.</p>{% endfor %}
+</section>
+{% endblock %}

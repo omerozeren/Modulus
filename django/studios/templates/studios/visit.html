@@ -1,0 +1,29 @@
+{% extends "studios/base.html" %}
+{% block title %}MiAK · Ziyaret ve kanıtlar{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between"><h1>Ziyaret ve kanıtlar</h1><a class="btn ghost no-print" href="{% url 'miak_report' %}{% if term %}?donem={{ term|urlencode }}{% endif %}">MiAK raporu</a></div>
+<p class="lead">Yalnızca onaylı stüdyolar gösterilir. Bir yeterlilik seçerek bağlı ölçütleri, işaretlenmiş paftaları ve sınav örneklerini inceleyin.</p>
+<form class="row no-print" method="get">
+<select name="donem" aria-label="Dönem" style="flex:1 1 180px"><option value="">Tüm dönemler</option>{% for t in terms %}<option {% if t == term %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+<select name="kod" aria-label="Yeterlilik" style="flex:2 1 250px"><option value="">Tüm yeterlilikler</option>{% for k, label in outcomes %}<option value="{{ k }}" {% if code == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<button>Göster</button><button type="button" class="ghost" onclick="window.print()">Yazdır</button></form>
+{% if code %}<h2>{{ code_label }}</h2>{% endif %}
+{% for plan in plans %}
+<section class="card"><div class="row"><h2>{{ plan.c.term }} · Stüdyo {{ plan.c.studio }} · {{ plan.crit.topic }}</h2>
+<span class="chip {% if plan.gaps %}Hakemde{% else %}Tamam{% endif %}">{{ plan.gaps|length }} eksik</span>
+<a class="btn ghost small" href="{% url 'course_pdf' plan.c.pk %}">EK 3 · PDF</a><a class="btn ghost small" href="{% url 'course_files' plan.c.pk %}">Dosyalar</a></div>
+{% if plan.gaps %}<details><summary>Eksikleri incele</summary><ul>{% for gap in plan.gaps %}<li>{{ gap }}</li>{% endfor %}</ul></details>{% endif %}
+{% for x in plan.stats %}<div class="small">{{ x }}</div>{% endfor %}
+{% if plan.fields.feedback %}<p>{{ plan.fields.feedback }}</p>{% endif %}
+<h3>Ölçüt ve beklenen kanıt</h3>
+{% for lab, codes, ev in plan.rows %}<div><b>{{ lab }}</b> · {{ codes }} · {{ ev }}</div>{% endfor %}
+<h3>Sınav örnekleri</h3>
+{% if code %}<p class="small">Etiketsiz çalışmalar genel örnek olarak gösterilir. Bu yeterliliğe bağlanan dosyalar ayrıca işaretlidir.</p>{% endif %}
+<div class="tablebox"><table><thead><tr><th>Şube</th><th>Sınav</th><th>Düzey</th><th>Puan</th><th>Çalışma</th><th>Seçim ve jüri açıklamaları</th></tr></thead><tbody>
+{% for p in plan.picks %}<tr><td>{{ p.sec.group.code }}</td><td>{{ p.sec.title }}</td><td>{{ p.levels }}</td><td>{{ p.score|floatformat:"-1"|default:"–" }}</td>
+<td>{% for f in p.files %}{% if f.available %}<a href="{% if f.source == 'teslim' %}{% url 'download' f.eid f.kind %}{% else %}{% url 'file_get' f.id %}{% endif %}" target="_blank" rel="noopener">{{ f.title|default:f.filename }}</a> · {{ f.evidence_code|default:"Genel örnek" }}<br>{% else %}Dosya eksik{% endif %}{% empty %}Kanıt bekleniyor{% endfor %}</td>
+<td>{% for x in p.notes %}{{ x }}<br>{% endfor %}</td></tr>
+{% empty %}<tr><td colspan="6">Henüz örnek seçilmedi.</td></tr>{% endfor %}</tbody></table></div>
+{% for unit, cat, rows in plan.docs %}<p><b>{{ unit }} · {{ cat }}</b> {% for f in rows %}<a href="{% url 'file_get' f.id %}" target="_blank" rel="noopener">{{ f.title|default:f.filename }}</a> {% endfor %}</p>{% endfor %}
+</section>{% empty %}<p class="card">Seçiminize uygun onaylı stüdyo bulunamadı.</p>{% endfor %}
+{% endblock %}

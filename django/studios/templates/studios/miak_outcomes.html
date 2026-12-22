@@ -1,0 +1,6 @@
+<h3 style="margin-top:18px">{{ area }} · {{ area_name }}</h3>
+<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Stüdyolar</th><th class="num">Proje</th><th class="num">Tekil öğrenci</th><th class="num">Ortalama düzey</th><th class="num" title="Düzeyi 2 (asgari yeterli) ve üstü olan öğrencilerin oranı">Yeterli öğrenci</th></tr></thead><tbody>
+{% for r in list %}<tr><td><a href="{% url 'miak_visit' %}?kod={{ r.code|urlencode }}{% if term %}&amp;donem={{ term|urlencode }}{% endif %}"><b>{{ r.code }}</b> {{ r.name }}</a></td><td class="small">{{ r.level }}</td><td class="small">{{ r.studios|join:", "|default:"–" }}</td>
+<td class="num">{{ r.n|default:"–" }}</td><td class="num">{{ r.unique|default:"–" }}</td><td class="num">{{ r.mean|default_if_none:"–" }}</td>
+<td class="num">{% if r.pct == None %}<span class="small">{% if r.studios %}Kesinleşmiş not yok{% else %}Stüdyoda ölçülmüyor{% endif %}</span>{% else %}<span class="chip {% if r.ok %}Tamam{% else %}Hakemde{% endif %}">%{{ r.pct }}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>

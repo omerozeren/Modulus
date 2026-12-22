@@ -1,0 +1,263 @@
+"""Karne yazmaları aynı stüdyonun satır kilidi altında yapılır."""
+import secrets
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
+from django.db.models import Count, F, Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+
+from modulus import balance
+from modulus.db import academic_key
+from modulus.karne_pool import EXCLUDE
+from .models import Course, Enrollment, Student, StudioChoice, StudioGroup
+from .pool import population
+
+
+class Conflict(ValueError):
+    pass
+
+
+CORRECTIONS = ("add", "move", "disable", "enable", "group")
+ACTIVE_SIZE = Count("enrollments", filter=Q(enrollments__inactive=False))
+
+
+def _enroll(course, numbers):
+    requested = numbers.replace(",", " ").split()
+    if not requested or len(set(requested)) != len(requested):
+        raise ValueError("Öğrenci numaralarını tekrarlamadan girin.")
+    students = Student.objects.in_bulk(requested, field_name="number")
+    unknown = [n for n in requested if n not in students]
+    if unknown:
+        raise ValueError("Havuzda bulunamayan numaralar: " + ", ".join(unknown))
+    period = academic_key(course.term)
+    entries = [Enrollment(student=student, course=course, period=period)
+               for student in sorted(students.values(), key=lambda s: s.pk)]
+    try:
+        with transaction.atomic():
+            Enrollment.objects.bulk_create(entries)
+    except IntegrityError as exc:
+        if exc.__cause__.diag.constraint_name != "unique_student_period":
+            raise
+        raise ValueError("Bir öğrenci bu dönemde zaten kayıtlı. Liste eklenmedi.") from exc
+    # Elle ekleme dönem önerisinde elle seçim sayılır. Öneriler yeniden uygulanınca kaybolmaz.
+    for entry in entries:
+        StudioChoice.objects.update_or_create(student=entry.student, period=period, defaults={"studio": course.studio})
+
+
+def _group(course, data):
+    number = int(data.get("capacity") or 0)
+    if not 1 <= number <= 5000:
+        raise ValueError("Kapasite 1 ile 5000 arasında olmalı.")
+    if data.get("group"):
+        group = get_object_or_404(course.groups, pk=int(data["group"]))
+        if number < group.enrollments.count():
+            raise ValueError("Kapasite mevcut öğrenci sayısından küçük olamaz.")
+    else:
+        code = data.get("code", "").strip().upper()
+        if not code or len(code) > 20 or course.groups.filter(code=code).exists():
+            raise ValueError("En fazla 20 karakterlik farklı bir grup kodu girin.")
+        group = StudioGroup(course=course, code=code)
+    teachers = {int(uid) for uid in data.getlist("teachers")}
+    if get_user_model().objects.filter(pk__in=teachers, is_active=True, student__isnull=True).count() != len(teachers):
+        raise ValueError("Etkin yürütücü hesaplarını seçin.")
+    if course.groups.exclude(pk=group.pk).filter(teachers__in=teachers).exists():
+        raise ValueError("Yürütücü bu stüdyoda başka bir gruba atanmış.")
+    group.capacity = number
+    group.save()
+    group.teachers.set(teachers)
+
+
+def _distribute(course, entries, groups):
+    if not entries or not groups:
+        raise ValueError("Önce öğrencileri ve grupları ekleyin.")
+    # Flask karne.run: havuz satırı (MODULUS ve OBS geçmişi) ile; tekrar bu stüdyoya göre (karne.override).
+    info = {r["sid"]: r for r in population(course.term)}
+    rows = []
+    for e in entries:
+        r = info[e.student_id]
+        fails = sum(x["studio"] == course.studio and x["result"] == "fail" for x in r["history"])
+        rows.append(dict(sid=e.student_id, number=e.student.number, group=e.group.code if e.group else "",
+                         pin=e.pinned, past=r["past"], last=r["last"], failed=r["failed"], fails=fails,
+                         grade=r["grade"], score=r["score"],
+                         repeat=bool(fails or (r["status"] == "repeat" and not r["history"]))))
+    by_code = {g.code: g for g in groups}
+    config = [dict(code=g.code, max=g.capacity, teachers=[t.pk for t in g.teachers.all()]) for g in groups]
+    balance.distribute(rows, config, secrets.randbits(64))
+    for entry, row in zip(entries, rows):
+        entry.group = by_code.get(row["group"])
+    Enrollment.objects.bulk_update(entries, ["group"])
+
+
+def _publish(course, actor, entries, groups, data):
+    if data.get("confirm") != "yes":
+        raise ValueError("Kesinleştirme onayını işaretleyin.")
+    if not entries or not groups or any(not e.group_id for e in entries):
+        raise ValueError("Kesinleştirme için bütün öğrencileri gruplara yerleştirin.")
+    seen = set()
+    for group in groups:
+        teachers = {t.pk for t in group.teachers.all() if t.is_active}
+        if not teachers or teachers & seen or len(teachers) != len(group.teachers.all()):
+            raise ValueError("Her gruba etkin bir yürütücü atayın. Aynı yürütücü iki grupta olamaz.")
+        seen.update(teachers)
+    course.published_at = timezone.now()
+    course.published_by = actor
+    from .accounts import auto_issue
+    from .jury import ensure_panels
+    ensure_panels(course)
+    return auto_issue([e.student for e in entries])
+
+
+def impact(entry):
+    """Flask karne.impact: akademik kaydı olan dönem kaydı otomatik taşınmaz veya pasifleşmez."""
+    from .models import GuestDraft, Jury, ReviewReopen, ScoreDraft
+    blockers = []
+    panel = Jury.objects.filter(entry=entry).first()
+    if panel and (panel.midterm1 is not None or panel.midterm2 is not None or panel.midterm1_state or panel.midterm2_state):
+        blockers.append("Vize notu veya katılım")
+    if entry.absent or (panel and panel.manual_flag):
+        blockers.append("Devam veya inceleme kaydı")
+    if panel:
+        tests = {"Jüri ataması veya notu": panel.reviews.filter(Q(reviewer__isnull=False) | Q(score__isnull=False)
+                                                                | Q(locked__isnull=False) | ~Q(levels=[])),
+                 "Jüri taslağı": GuestDraft.objects.filter(jury=panel),
+                 "Kişisel jüri taslağı": ScoreDraft.objects.filter(review__jury=panel),
+                 "Düzeltme geçmişi": ReviewReopen.objects.filter(review__jury=panel),
+                 "Konuk girişi": panel.guest_entries.all()}
+        blockers += [f"{title} ({n})" for title, q in tests.items() if (n := q.count())]
+        if panel.panel is not None:
+            blockers.append("Ekip puanı")
+        if panel.final is not None:
+            blockers.append("Hakem kararı")
+    return blockers
+
+
+def _free(entry):
+    blocked = impact(entry)
+    if blocked:
+        raise ValueError("Önce akademik düzeltme gerekli. " + " · ".join(blocked))
+
+
+def _correct_group(course, data):
+    from .models import JuryGuest, Review
+    group = get_object_or_404(course.groups, pk=int(data.get("group") or 0))
+    old = {t.pk for t in group.teachers.all()}
+    new = {int(uid) for uid in data.getlist("teachers")}
+    if not new:
+        raise ValueError("Kesinleşmiş grupta en az bir etkin yürütücü olmalı.")
+    if new != old:
+        issues = [f"{e.student.number} · {', '.join(hits)}"
+                  for e in group.enrollments.select_related("student") if (hits := impact(e))]
+        if JuryGuest.objects.filter(group=group, active=True).exists():
+            issues.append("Etkin konuk jüri")
+        if Review.objects.filter(jury__entry__course=course, reviewer__in=new - old).exists():
+            issues.append("Yeni yürütücünün mevcut jüri görevi")
+        if issues:
+            raise ValueError("Önce akademik düzeltme gerekli. " + " / ".join(issues[:6]))
+    _group(course, data)
+    course.external_raters.remove(*(new - old))
+
+
+def _correct(course, actor, action, data):
+    """Kesinleşmiş stüdyoda düzeltme (Flask karne.correct ve change_group)."""
+    from .jury import ensure_panels
+    from .pool import set_student
+    if action == "group":
+        return _correct_group(course, data)
+    if action == "add":
+        number = " ".join(str(data.get("number", "")).split())
+        student = Student.objects.filter(number__iexact=number).first()
+        if not student:
+            set_student(None, number, " ".join(str(data.get("name", "")).split()), "active", True)
+            student = Student.objects.get(number=number)
+        row = next(r for r in population(course.term) if r["sid"] == student.pk)
+        if not row["active"] or row["status"] in EXCLUDE:
+            raise ValueError("Öğrenciyi havuzda aktifleştirin.")
+        if Enrollment.everything.filter(student=student, period=academic_key(course.term)).exists():
+            raise ValueError("Öğrencinin bu dönemde bir kaydı var. Mevcut kaydı düzeltin.")
+        group = course.groups.filter(pk=int(data.get("group") or 0)).first()
+        if not group:
+            raise ValueError("Seçilen grup stüdyoya ait değil.")
+        Enrollment.objects.create(student=student, course=course, group=group)
+        StudioChoice.objects.update_or_create(student=student, period=academic_key(course.term),
+                                              defaults={"studio": course.studio})
+        ensure_panels(course)
+        from .accounts import auto_issue
+        return auto_issue([Student.objects.select_related("user").get(pk=student.pk)])
+    entry = get_object_or_404(Enrollment.everything.select_related("student"), course=course,
+                              pk=int(data.get("entry") or 0))
+    if action == "move" and not entry.inactive:
+        group = course.groups.filter(pk=int(data.get("group") or 0)).exclude(pk=entry.group_id).first()
+        if not group:
+            raise ValueError("Aynı stüdyodan başka bir grup seçin.")
+        _free(entry)
+        entry.group = group
+        entry.save(update_fields=["group"])
+    elif action == "disable" and not entry.inactive:
+        _free(entry)
+        entry.inactive = True
+        entry.save(update_fields=["inactive"])
+        # Etki denetimi jüri kaydının boş olduğunu gösterdi; yeniden etkinleşince yeniden açılır.
+        if hasattr(entry, "jury"):
+            entry.jury.delete()
+    elif action == "enable" and entry.inactive:
+        if not entry.student.active:
+            raise ValueError("Önce öğrenci hesabını etkinleştirin.")
+        entry.inactive = False
+        entry.save(update_fields=["inactive"])
+        ensure_panels(course)
+    else:
+        raise ValueError("Geçersiz işlem.")
+
+
+@transaction.atomic
+def apply_change(pk, actor, data):
+    if not actor.has_perm("studios.manage_karne"):
+        raise PermissionDenied
+    course = get_object_or_404(Course.objects.select_for_update(), pk=pk)
+    action = data.get("action")
+    if course.closed or (course.published_at and action not in CORRECTIONS):
+        raise ValueError("Bu stüdyonun planı değişikliğe kapalı.")
+    if str(data.get("revision")) != str(course.revision):
+        raise Conflict("Plan değişti. İşleminiz kaydedilmedi. Güncel listeyi kontrol edin.")
+    creds = []
+    if course.published_at:
+        creds = _correct(course, actor, action, data) or []
+    elif action == "enroll":
+        _enroll(course, data.get("numbers", ""))
+    elif action == "group":
+        _group(course, data)
+    elif action == "delete_group":
+        group = get_object_or_404(course.groups, pk=int(data.get("group") or 0))
+        if group.enrollments.exists():
+            raise ValueError("Grubu kaldırmadan önce öğrencilerini başka gruplara taşıyın.")
+        group.delete()
+    elif action in ("remove", "place"):
+        entry = get_object_or_404(course.enrollments, pk=int(data.get("entry") or 0))
+        if action == "remove":
+            entry.delete()
+            StudioChoice.objects.update_or_create(student_id=entry.student_id, period=entry.period,
+                                                  defaults={"studio": ""})
+        else:
+            entry.group = course.groups.filter(pk=int(data.get("group") or 0)).first()
+            if data.get("group") and not entry.group:
+                raise ValueError("Grup bu stüdyoya ait değil.")
+            entry.pinned = data.get("pinned") == "yes"
+            if entry.pinned and not entry.group:
+                raise ValueError("Sabitlemek için grup seçin.")
+            entry.save()
+    elif action in ("distribute", "publish"):
+        entries = list(course.enrollments.select_related("student", "group"))
+        groups = list(course.groups.prefetch_related("teachers"))
+        if action == "distribute":
+            _distribute(course, entries, groups)
+        else:
+            creds = _publish(course, actor, entries, groups, data)
+    else:
+        raise ValueError("İşlem seçin.")
+    if course.groups.annotate(size=ACTIVE_SIZE).filter(size__gt=F("capacity")).exists():
+        raise ValueError("Grup kapasitesi aşıldı. Başka bir grup seçin.")
+    course.revision += 1
+    course.save(update_fields=["revision", "published_at", "published_by"])
+    return creds

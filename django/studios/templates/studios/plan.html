@@ -1,0 +1,94 @@
+{% extends "studios/base.html" %}
+{% block title %}Karne · {{ course }}{% endblock %}
+{% block content %}<div class="karne">
+<a href="{% url 'plans' %}">← Karne</a>
+<h1>{{ course }}</h1>
+<nav class="tabs k-steps" aria-label="Karne adımları">{% for key, label, done in steps %}<a href="#{{ key }}" class="{% if next.2 == key %}on{% endif %} {% if done %}done{% endif %}"><span>{% if done %}✓{% else %}{{ forloop.counter }}{% endif %}</span>{{ label }}</a>{% endfor %}</nav>
+<section class="card k-next {% if next.4 %}ok{% endif %}"><div><div class="small">Stüdyo {{ course.studio }} · {% if next.4 %}durum{% else %}sıradaki adım{% endif %}</div><b>{{ next.0 }}</b><div class="small">{{ next.1 }}</div></div>
+{% if next.2 %}<a class="btn clay" href="#{{ next.2 }}">{{ next.3 }} →</a>{% endif %}</section>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<p>{{ entries|length }} öğrenci · {{ capacity }} kontenjan · {{ pending }} yerleşmeyen</p>
+{% if entries and not pending %}{% url 'karne_export' course.pk 'class' as x_class %}{% url 'karne_export' course.pk 'lists' as x_lists %}
+<details class="k-download"><summary class="btn ghost small">İndir ▾</summary><div class="k-menu">
+<b>STD {{ course.studio }} · öğrencilere duyurulabilir</b>
+<a href="{{ x_class }}">Sınıf listesi · Excel</a><a href="{{ x_lists }}">Sınıf listesi · PDF</a>
+{% for g in groups %}<a href="{{ x_class }}?group={{ g.code|urlencode }}">Grup {{ g.code }} · Excel</a><a href="{{ x_lists }}?group={{ g.code|urlencode }}">Grup {{ g.code }} · PDF</a>{% endfor %}
+<b>STD {{ course.studio }} · yalnız komisyon için</b><span class="small">Önceki notları ve geçmişi içerir.</span>
+<a href="{% url 'karne_export' course.pk 'excel' %}">Komisyon listesi · Excel</a><a href="{% url 'karne_export' course.pk 'balance' %}">Denge raporu · PDF</a>
+<b>Tüm dönem · taslaklar dahil</b>
+<a href="{{ x_class }}?tum=1">Duyuru listeleri · Excel</a><a href="{{ x_lists }}?tum=1">Duyuru listeleri · PDF</a>
+<span class="small">Aşağıdakiler yalnız komisyon içindir.</span>
+<a href="{% url 'karne_export' course.pk 'excel' %}?tum=1">Komisyon listesi · Excel</a><a href="{% url 'karne_export' course.pk 'plan' %}?tum=1">Dönem planı · PDF</a><a href="{% url 'karne_export' course.pk 'staff' %}?tum=1">Görevlendirme · PDF</a><a href="{% url 'karne_export' course.pk 'balance' %}?tum=1">Denge raporu · PDF</a>
+</div></details>{% endif %}
+{% if locked %}<p class="card">{% if course.published_at %}Kesinleşti · {{ course.published_at|date:"d.m.Y H:i" }}{% else %}Dönem kapalı{% endif %}</p>
+{% if correcting %}
+<details class="card"><summary>Kesin listeye öğrenci ekle</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}">
+<label>Öğrenci numarası <input name="number" required maxlength="40"></label>
+<label>Ad soyad (havuzda yoksa) <input name="name" maxlength="100"></label>
+<label>Grup <select name="group" required>{% for group in groups %}<option value="{{ group.pk }}">Grup {{ group.code }} · {{ group.size }}/{{ group.capacity }}</option>{% endfor %}</select></label>
+<button name="action" value="add">Ekle</button></form>
+<p><small>Jüri görevleri koordinatörün dağıtımıyla atanır.</small></p></details>
+{% endif %}
+{% else %}
+<details class="card" id="ogrenciler" {% if not entries %}open{% endif %}>
+<summary>Havuzdan öğrenci ekle</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}">
+<label>Öğrenci numaraları <textarea name="numbers" rows="3" required placeholder="Numaraları boşluk, virgül veya yeni satırla ayırın"></textarea></label>
+<button name="action" value="enroll">Listeyi ekle</button></form></details>
+{% endif %}
+<div class="grid" id="gruplar">
+{% for group in groups %}
+<section class="card">
+<h2>Grup {{ group.code }} · {{ group.size }}/{{ group.capacity }}</h2>
+<p>{% for person in group.teachers.all %}{{ person.get_full_name|default:person.username }}{% if not forloop.last %}, {% endif %}{% empty %}Yürütücü gerekli{% endfor %}</p>
+{% if correcting %}<details><summary>Yürütücü ve kapasiteyi düzelt</summary><form method="post">{% include "studios/group_fields.html" %}</form>
+<p><small>Yürütücü değişikliği, gruptaki öğrencilerin jüri kaydı varsa yapılamaz.</small></p></details>
+{% elif not locked %}<details><summary>Grubu düzenle</summary><form method="post">{% include "studios/group_fields.html" %}</form>
+{% if not group.size %}<form method="post">{% csrf_token %}
+<input type="hidden" name="revision" value="{{ course.revision }}"><input type="hidden" name="group" value="{{ group.pk }}">
+<button name="action" value="delete_group">Boş grubu kaldır</button></form>{% endif %}
+</details>{% endif %}
+</section>
+{% endfor %}
+{% if not locked %}<details class="card"><summary>Yeni grup ekle</summary><form method="post">{% include "studios/group_fields.html" %}</form></details>{% endif %}
+</div>
+{% if not locked and entries and groups %}
+<form class="card" id="dagitim" method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}">
+<p>Sabit öğrenciler yerlerinde kalır. Diğer öğrencilerin grubu değişebilir.</p>
+<button name="action" value="distribute">Öğrencileri dağıt</button></form>
+{% endif %}
+<section class="card"><h2>Öğrenci listesi</h2>
+{% for entry in entries %}
+<div class="assignment">
+<div><b>{{ entry.student.name }}</b><br><small>{{ entry.student.number }} · {% if entry.group %}Grup {{ entry.group.code }}{% else %}Yerleşmedi{% endif %}{% if entry.pinned %} · Sabit{% endif %}</small></div>
+{% if not locked %}
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}"><input type="hidden" name="entry" value="{{ entry.pk }}">
+<select name="group" aria-label="{{ entry.student.number }} grup"><option value="">Grupsuz</option>
+{% for group in groups %}<option value="{{ group.pk }}" {% if group.pk == entry.group_id %}selected{% endif %}>Grup {{ group.code }}</option>{% endfor %}</select>
+<label><input type="checkbox" name="pinned" value="yes" {% if entry.pinned %}checked{% endif %}> Sabitle</label>
+<button name="action" value="place">Kaydet</button>
+<details><summary>Çıkar</summary><button name="action" value="remove">Plandan çıkar</button></details>
+</form>{% elif correcting %}
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}"><input type="hidden" name="entry" value="{{ entry.pk }}">
+<select name="group" aria-label="{{ entry.student.number }} yeni grup">{% for group in groups %}{% if group.pk != entry.group_id %}<option value="{{ group.pk }}">Grup {{ group.code }}</option>{% endif %}{% endfor %}</select>
+<button name="action" value="move">Taşı</button>
+<details><summary>Pasifleştir</summary><p><small>Teslimler korunur. Jüri kaydı varsa önce akademik düzeltme gerekir.</small></p>
+<button name="action" value="disable">Kaydı pasifleştir</button></details>
+</form>{% endif %}
+</div>{% empty %}<p>Henüz öğrenci eklenmedi.</p>{% endfor %}
+</section>
+{% if inactive %}<section class="card"><h2>Pasif kayıtlar</h2>
+{% for entry in inactive %}<div class="assignment">
+<div><b>{{ entry.student.name }}</b><br><small>{{ entry.student.number }} · Grup {{ entry.group.code }}</small></div>
+{% if correcting %}<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}"><input type="hidden" name="entry" value="{{ entry.pk }}">
+<button name="action" value="enable">Yeniden etkinleştir</button></form>{% endif %}
+</div>{% endfor %}</section>{% endif %}
+{% if not locked %}
+<form method="post" class="card" id="kesin">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}">
+<h2>Kesinleştirme</h2>
+{% if ready %}<label><input type="checkbox" name="confirm" value="yes" required> Listeyi kontrol ettim. Plan kilitlenecek ve öğrenciler yürütücülere görünecek.</label>
+<button name="action" value="publish">Stüdyoyu kesinleştir</button>
+{% else %}<p>Öğrencileri gruplara yerleştirin ve her gruba yürütücü atayın.</p>{% endif %}
+</form>{% endif %}
+</div>{% endblock %}

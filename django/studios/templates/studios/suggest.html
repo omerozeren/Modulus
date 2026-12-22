@@ -1,0 +1,36 @@
+{% extends "studios/base.html" %}
+{% block title %}Dönem önerisi · {{ term }}{% endblock %}
+{% block content %}
+<a href="{% url 'plans' %}">← Karne</a>
+<h1>{{ term }} · Stüdyo önerisi</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<div class="grid">
+{% for t in totals %}<section class="card"><h2>STD {{ t.studio }}</h2>
+<p>{{ t.target }} hedef · {{ t.current }} planda{% if t.course.published_at %} · Kesinleşti{% elif not t.course %} · Stüdyo kaydı açılacak{% endif %}</p>
+{% if t.course %}<a href="{% url 'plan' t.course.pk %}">Planı aç</a>{% endif %}</section>{% endfor %}
+</div>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="source" value="{{ source }}">
+<h2>{{ changes|length }} değişiklik</h2>
+{% if changes %}
+<div class="tablebox"><table class="fit"><tr><th>Öğrenci</th><th>Şimdi</th><th>Öneri</th></tr>
+{% for r in changes %}<tr><td>{{ r.number }} · {{ r.name }}{% if r.pinned %} · <strong>Sabit</strong>{% endif %}</td>
+<td>{% if r.current %}STD {{ r.current }}{% else %}–{% endif %}</td><td>{% if r.target %}STD {{ r.target }}{% else %}Dahil değil{% endif %}</td></tr>{% endfor %}
+</table></div>
+<p>Kesinleşmiş stüdyolar değişmez. Stüdyosu değişen öğrencinin grubu boşalır.</p>
+<button name="act" value="apply">Önerileri taslak planlara uygula</button>
+{% else %}<p>Taslak planlar öneriyle uyumlu.</p>{% endif %}
+</form>
+<section class="card"><h2>{{ rows|length }} öğrenci</h2>
+{% for r in rows %}
+<div class="assignment">
+<div><b>{{ r.name }}</b><br><small>{{ r.number }} · {{ r.status_label }}{% if r.last_text %} · Son: {{ r.last_text }}{% endif %}</small><br>
+<small>{% if r.target %}STD {{ r.target }}{% else %}{{ r.reason|default:"Dahil değil" }}{% endif %}{% if r.manual %} · Elle seçildi{% endif %}{% if r.fixed %} · Kesinleşti{% elif r.current != r.target %} · Planda: {% if r.current %}STD {{ r.current }}{% else %}yok{% endif %}{% endif %}{% if r.missing %} · Geçmiş eksik{% endif %}</small></div>
+{% if not r.fixed and r.eligible %}
+<form method="post">{% csrf_token %}<input type="hidden" name="sid" value="{{ r.sid }}">
+<select name="desired" aria-label="{{ r.number }} stüdyo"><option value="auto">Öneri{% if r.suggested %} (STD {{ r.suggested }}){% endif %}</option>
+{% for s in studios %}<option value="{{ s }}" {% if r.manual and r.target == s %}selected{% endif %}>STD {{ s }}</option>{% endfor %}
+<option value="-" {% if r.manual and not r.target %}selected{% endif %}>Dahil değil</option></select>
+<button name="act" value="choose">Kaydet</button></form>{% endif %}
+</div>{% endfor %}
+</section>
+{% endblock %}

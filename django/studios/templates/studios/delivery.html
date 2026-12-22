@@ -1,0 +1,42 @@
+{% extends "studios/base.html" %}
+{% load static %}{% block title %}PDF teslimleri{% endblock %}
+{% block head %}<script src="{% static 'teslim.js' %}" defer></script>{% endblock %}
+{% block content %}
+<a href="/">← Öğrenci paneli</a>
+<h1>{{ entry.course }} · PDF teslimleri</h1>
+<nav class="tabs">{% for key,label in kinds.items %}
+<a href="{% url 'delivery' entry.pk key %}" {% if key == kind %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}</nav>
+<section class="card">
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<div class="small">{{ state }}</div>
+{% if due %}<h2>Son teslim · {{ due|date:"d.m.Y H:i" }}</h2>
+{% if due > slot.due %}<p>Ek süre dahil</p>{% endif %}
+{% if slot.opens %}Açılış · {{ slot.opens|date:"d.m.Y H:i" }}{% endif %}
+<p>Türkiye saati</p>{% endif %}
+{% if work.pdf %}<p><a href="{% url 'download' entry.pk kind %}">Teslimi indir</a> · {{ work.uploaded|date:"d.m.Y H:i" }}</p>
+{% else %}<p>Henüz dosya yüklemediniz.</p>{% endif %}
+{% if state == "Açık" %}
+<strong id="remaining"></strong>
+<form method="post" enctype="multipart/form-data" action="{{ request.path }}" data-upload data-max="100">{% csrf_token %}
+<input type="hidden" name="version" value="{{ work.version }}">
+<label class="btn {% if work.pdf %}ghost{% else %}clay{% endif %} filepick">{% if work.pdf %}Dosyayı değiştir{% else %}PDF yükle{% endif %}<input type="file" name="pdf" accept="application/pdf,.pdf" required></label>
+<noscript><button>Gönder</button></noscript>
+<p class="small">En fazla 100 MB. {% if work.pdf %}Yeni dosya önceki teslimin yerini alır.{% endif %}</p>
+<div class="progress" hidden><div class="bar"></div><span class="pct">0%</span></div>
+<p class="small upmsg" aria-live="polite"></p>
+</form>
+<script>
+const deadline = Date.parse("{{ due|date:'c' }}");
+function tick() {
+  const left = Math.ceil((deadline - Date.now()) / 1000);
+  document.getElementById('remaining').textContent = left > 0
+    ? Math.floor(left/86400)+' gün '+Math.floor(left/3600%24)+' sa '+Math.floor(left/60%60)+' dk '+left%60+' sn kaldı'
+    : 'Süre doldu';
+}
+tick();
+setInterval(tick, 1000);
+</script>
+{% endif %}
+</section>
+{% endblock %}

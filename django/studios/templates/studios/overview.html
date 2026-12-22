@@ -1,0 +1,25 @@
+{% extends "studios/base.html" %}
+{% block title %}Genel bakış{% endblock %}
+{% block content %}
+<h1>Genel bakış</h1>
+<p class="lead">Kurulan stüdyoların durumunu ve dönemlerini burada karşılaştırabilirsiniz. Bu ekran yalnızca izleme ve raporlama içindir. Grup ortalamaları eşitlenmez.</p>
+<div class="tablebox"><table><thead><tr><th>Stüdyo</th><th>Dönem</th><th>Koordinatör</th><th class="num">Öğrenci</th><th class="num">Kesinleşen</th><th class="num">Hakemde</th><th class="num">Hakem kararı</th><th class="num">Geçen</th><th class="num">Final ort.</th><th class="num" title="Aynı projedeki en yüksek ve en düşük ana görüş arasındaki ortalama fark">Görüş farkı ort.</th><th class="num" title="Hakeme gönderme puan farkını aşan proje">Eşik üstü</th><th class="num" title="Bir kritik ölçütte en az bir ana görüşün 2'nin altında olduğu kesinleşmiş proje">Kritik eksik</th><th class="num">Atanmamış bağımsız jüri</th><th>Kural</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr>
+<td><b>Stüdyo {{ r.c.studio }}</b></td><td>{{ r.c.term }}{% if r.c.closed %} <span class="small">· kapalı</span>{% endif %}</td><td class="small">{% if r.c.coordinator %}{{ r.c.coordinator.get_full_name|default:r.c.coordinator.username }}{% else %}–{% endif %}</td>
+{% if r.hidden %}<td colspan="10" class="small">Bu stüdyoda kilitlemediğiniz {{ r.hidden }} bağımsız jüri görevi var; puanlar gizli.</td>{% else %}
+<td class="num">{{ r.s.n }}</td><td class="num">{{ r.s.graded }}</td><td class="num">{{ r.held }}</td><td class="num">{{ r.decided }}</td>
+<td class="num">{{ r.s.passed }}{% if r.s.with_term %} / {{ r.s.with_term }}{% endif %}</td><td class="num">{{ r.s.avg|default_if_none:"–" }}</td>
+<td class="num">{{ r.spread|default_if_none:"–" }}</td><td class="num">{{ r.big }}</td><td class="num">{{ r.crit_low }}</td><td class="num">{{ r.unassigned }}</td>{% endif %}
+<td class="small">v2 (%50/%25/%25)</td>
+<td class="small"><a href="{% url 'course' r.c.pk %}">Aç</a>{% if not r.hidden %} · <a href="{% url 'miak_zip' r.c.pk %}">MiAK arşivi</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="15">Henüz stüdyo yok.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if rows %}<p class="small">Henüz dönemi kurulmamış stüdyolar: {% for st in missing %}Stüdyo {{ st }}{% if not forloop.last %}, {% endif %}{% empty %}yok{% endfor %}.</p>{% endif %}
+<h2 style="margin-top:24px">Son hakem kararları</h2>
+<div class="tablebox"><table><thead><tr><th>Stüdyo</th><th>Öğrenci</th><th class="num">Hakem öncesi jüri notu</th><th class="num">Hakem görüşü</th><th class="num">Nihai not</th><th>Hakem · gerekçe</th></tr></thead><tbody>
+{% for c, it, mod in decisions %}<tr><td>Stüdyo {{ c.studio }}<br><span class="small">{{ c.term }}</span></td><td>{{ it.e.number }}</td>
+<td class="num">{{ it.mean|default_if_none:"–" }}</td><td class="num">{% if mod.locked_at %}{{ mod.score|floatformat:"-1" }}{% else %}–{% endif %}</td><td class="num"><b>{{ it.decision.final }}</b></td><td class="small">{{ it.decision.moderator }}: {{ it.decision.reason }}</td></tr>
+{% empty %}<tr><td colspan="6">Henüz hakem kararı yok.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small" style="margin-top:16px">Yeterlilik sağlanma oranları ve dönemler arası iyileştirme notları için <a href="{% url 'miak_report' %}">MiAK raporu</a> ve stüdyo sayfalarındaki MiAK bölümü.</p>
+{% endblock %}

@@ -1,0 +1,19 @@
+{# Sergi/bülten tek tık seçimi + önizleme durumu + kapak sayfası. Bağlam: eid, s (states satırı ya da None), compact, next #}
+<div class="sc" data-eid="{{ eid }}">
+<div class="row sc-buttons">
+<form method="post" action="{% url 'showcase_toggle' eid 'sergi' %}" class="sc-form">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+<button class="small sc-btn {% if s.exhibit %}on{% else %}ghost{% endif %}" data-off="Sergiye gönder" data-on="Sergiye gönderildi ✓" aria-pressed="{% if s.exhibit %}true{% else %}false{% endif %}">{% if s.exhibit %}Sergiye gönderildi ✓{% else %}Sergiye gönder{% endif %}</button></form>
+<form method="post" action="{% url 'showcase_toggle' eid 'bulten' %}" class="sc-form">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+<button class="small sc-btn {% if s.bulletin %}on{% else %}ghost{% endif %}" data-off="Bültene gönder" data-on="Bültene gönderildi ✓" aria-pressed="{% if s.bulletin %}true{% else %}false{% endif %}">{% if s.bulletin %}Bültene gönderildi ✓{% else %}Bültene gönder{% endif %}</button></form></div>
+{% with picked=s.exhibit|default:s.bulletin pstate=s.pstate|default:"yok" %}
+<div class="sc-preview small" data-state="{% if picked %}{{ pstate }}{% else %}secilmedi{% endif %}" data-status-url="{% url 'preview_status' eid %}" {% if not picked %}hidden{% endif %}>
+{% if pstate == 'yok' %}Final PDF yüklenmemiş; görsel oluşturulamaz.
+{% elif pstate == 'hazir' %}<span class="sc-ok">Önizleme hazır · {{ s.pages }} sayfa</span>{% if s.p_warning %}<br><span class="sc-warn">{{ s.p_warning }}</span>{% endif %}
+<form method="post" action="{% url 'showcase_cover' eid %}" class="row sc-cover">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+<img src="{% if s.cover <= s.pages %}{% url 'preview_image' eid s.cover 'k' %}{% else %}{% url 'preview_image' eid 1 'k' %}{% endif %}" alt="Kapak önizlemesi" loading="lazy" class="sc-thumb">
+<label class="small">Kapak <select name="page" class="sc-page">{% for p in s.pages_list %}<option value="{{ p }}" {% if p == s.cover %}selected{% endif %}>{{ p }}. sayfa</option>{% endfor %}</select></label><noscript><button class="small ghost">Kaydet</button></noscript></form>
+{% if not compact and s.pages > 1 %}<details class="sc-pages"><summary>Sayfalar</summary><div class="sc-strip">{% for p in s.pages_list %}<a href="{% url 'preview_image' eid p 'b' %}" target="_blank" rel="noopener"><img src="{% url 'preview_image' eid p 'k' %}" alt="{{ p }}. sayfa" loading="lazy"></a>{% endfor %}</div></details>{% endif %}
+{% elif pstate == 'hata' %}<span class="sc-warn">Önizleme oluşturulamadı: {{ s.p_error }}</span> <button type="button" class="small ghost sc-retry">Yeniden dene</button>
+{% else %}<span class="sc-wait">Önizleme bu sayfa açıkken otomatik oluşturulur…</span>{% endif %}
+</div>{% endwith %}
+</div>

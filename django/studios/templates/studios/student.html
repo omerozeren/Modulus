@@ -1,0 +1,26 @@
+{% extends 'studios/base.html' %}
+{% block title %}Öğrenci paneli{% endblock %}
+{% block content %}
+<div class="small">Öğrenci paneli · {{ student.number }}</div>
+<h1>{{ student.name }}</h1>
+<h2>Aktif stüdyolarım</h2>
+<div class="grid">
+{% for entry in entries %}
+<article class="card">
+    <small>{{ entry.course.term }}</small>
+    <h2>Stüdyo {{ entry.course.studio }} · {{ entry.group.code }} Grubu</h2>
+    <div class="small">Yürütücüler</div>
+    {% for teacher in entry.group.teachers.all %}
+    <div>{{ teacher.get_full_name|default:teacher.username }}</div>
+    {% empty %}Yürütücü bilgisi bekleniyor.{% endfor %}
+    <p><a href="{% url 'delivery' entry.pk 'final' %}">PDF teslimleri →</a></p>
+</article>
+{% empty %}
+<section class="card">
+    <strong>Henüz kesinleşmiş bir stüdyo kaydınız yok.</strong>
+    <p>Grubunuz kesinleştiğinde burada görünecek. Kaydınızın eksik olduğunu düşünüyorsanız stüdyo koordinatörünüzle iletişime geçin.</p>
+</section>
+{% endfor %}
+</div>
+<p><a href="{% url 'student_past' %}">Geçmiş stüdyolarım →</a></p>
+{% endblock %}

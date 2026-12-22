@@ -1,0 +1,94 @@
+{% extends "studios/base.html" %}
+{% load course_tabs %}
+{% block title %}MİAK · {{ course }}{% endblock %}
+{% block content %}
+<a href="{% url 'home' %}{% if course.closed %}?arsiv=1{% endif %}">← Stüdyolar</a>
+<h1>{{ course }}</h1>
+{% course_tabs course %}
+{% if msum %}<section class="card" id="miak-ozet">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">MİAK dosyası{% if not msum.blocked %} · {{ msum.done }}/4 tamam{% endif %}</h2>
+<div class="row no-print">{% if msum.blocked %}<span class="small">İndirme kapalı</span>{% endif %}<a class="btn ghost small" href="{% url 'course_files' course.pk %}">Örnekleri ve dosyaları düzenle</a></div></div>
+{% if msum.blocked %}<div class="flash">{{ msum.blocked }}</div>
+{% else %}<ol class="miak-steps">{% for s in msum.steps %}
+<li class="{% if s.ok %}ok{% else %}todo{% endif %}"><span class="mark" aria-hidden="true">{% if s.ok %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+<div class="body"><b>{{ s.title }}</b><div class="small">{{ s.state }}</div>
+{% if s.gaps or s.wait %}<details class="small"><summary>{{ s.gaps|length }} eksik{% if s.wait %} · {{ s.wait|length }} not bekliyor{% endif %}</summary>
+{% for x, link in s.gaps %}<a href="{{ link }}">{{ x }}</a><br>{% endfor %}{% for x in s.wait %}<span style="color:var(--muted)">{{ x }}</span><br>{% endfor %}</details>{% endif %}</div>
+<div class="act no-print">{% if s.download %}<a class="btn {% if s.ok %}clay{% else %}ghost{% endif %} small" href="{% url 'miak_zip' course.pk %}">Arşivi indir (ZIP)</a><a class="btn ghost small" href="{% url 'course_pdf' course.pk %}">Ders dosyası PDF</a>
+{% elif s.review and can_review %}<a class="btn clay small" href="{% url 'miak_review' course.pk %}">Başvuruyu incele</a>
+{% elif not s.ok and s.link %}<a class="btn clay small" href="{{ s.link }}">{{ s.button }}</a>{% endif %}</div></li>
+{% endfor %}</ol>
+<details class="small"><summary>Sınav ve grup bazında ayrıntı</summary>
+<div class="tablebox"><table><thead><tr><th>Bölüm</th><th>Durum</th><th>Eksik ya da bekleyen</th></tr></thead><tbody>
+{% for p in msum.parts %}<tr><td><b>{{ p.label }}</b></td><td><span class="chip {{ p.chip }}">{{ p.text }}</span></td>
+<td class="small">{% if p.hint %}<span style="color:var(--muted)">{{ p.hint }}</span><br>{% endif %}{% for x, link in p.gaps %}<a href="{{ link }}">{{ x }}</a><br>{% endfor %}{% if not p.ok and not p.gaps and p.link and not p.sample %}<a href="{{ p.link }}">Kayda git</a><br>{% endif %}{% for x in p.wait %}<span style="color:var(--muted)">{{ x }}</span><br>{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">Örnek projeler (İyi, Orta, Sınırda geçer) notlara göre kendiliğinden seçilir ve öğrencinin yüklediği PDF'e bağlanır. Notu henüz girilmemiş alanlar eksik sayılmaz, gri yazılır.</p></details>
+{% endif %}</section>{% endif %}
+<section class="card" id="miak">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">MiAK yeterlilikleri</h2>{% if report_link %}<a class="small no-print" href="{% url 'miak_report' %}">Program raporu →</a>{% endif %}</div>
+<div class="row">{% include "studios/miak_badge.html" with action=state name=state_name %}<span class="small">{{ crit.labels|length }} ölçüt · {{ codes|length }} yeterlilik</span></div>
+{% if state == "approve" %}
+<p><b>{{ last.actor_name }}</b> · {{ last_mode }} · {{ last.at|date:"d.m.Y H:i" }}</p>
+<p class="minimum">{{ last.reason }}</p><p class="small">Eşleme ve ölçütler bu dönem için kilitlendi. Sonuçlar program raporuna dahil edilir.</p>
+{% elif state == "submit" %}
+<p>{{ last.actor_name }} eşlemeyi {{ last.at|date:"d.m.Y H:i" }} tarihinde onaya gönderdi. Karar verilene kadar eşleme ve ölçütler kilitli.</p>
+{% if can_review %}<a class="btn clay small" href="{% url 'miak_review' course.pk %}">Başvuruyu incele</a>{% endif %}
+{% if manage %}<form method="post" class="no-print" onsubmit="return confirm('Başvuru geri çekilsin mi?')">{% csrf_token %}<input type="hidden" name="revision" value="{{ last.pk }}"><button class="ghost small" name="act" value="miak_withdraw">Başvuruyu geri çek</button></form>{% endif %}
+{% elif state == "return" %}<p class="flash"><b>{{ last.actor_name }} düzeltme istedi</b><br>{{ last.reason }}</p>
+{% else %}<p>Önerilen ilişkileri kontrol edin. Sistem yöneticisi veya genel koordinatör başvuruyu inceleyebilir.</p>{% endif %}
+{% if state != "approve" %}<p class="small"><b>Ön izleme</b> · Onaylanana kadar bu dönem program raporuna girmez.</p>{% endif %}
+{% if manage and state != "approve" and not has_reviewer %}<p class="flash">Bu başvuruyu inceleyecek ayrı bir yetkili bulunmuyor. {% if user.is_superuser %}<a href="{% url 'studios_admin' %}">Stüdyo yönetimi</a> sayfasından bir genel koordinatör atayın.{% else %}Sistem yöneticisinden genel koordinatör atamasını isteyin.{% endif %}</p>{% endif %}
+<p class="small">MiAK hesabı final notunu değiştirmez. Eşlenen ölçütlerde üç ana görüşün ortalaması alınır. Hedef, öğrencilerin en az %{{ bench|stringformat:"g" }}’inin 2 veya üzeri düzeye ulaşmasıdır.</p>
+{% if warn %}<div class="flash">{{ warn }}</div>{% endif %}
+{% if prev_notes %}<div class="minimum small"><b>Önceki dönemden iyileştirme notları</b>{% for code, n, term in prev_notes %}<br><b>{{ code }}</b> ({{ term }}) · {{ n.note }} · {{ n.owner }} {{ n.due }} {{ n.proof }}{% endfor %}</div>{% endif %}
+{% if blind %}<p class="flash">Size atanmış {{ blind }} bağımsız jüri görevi kilitlenmeden MiAK sonuçları açılmaz (kör değerlendirme).</p>
+{% elif rep_rows %}<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Ölçütler</th><th class="num">Öğrenci</th><th class="num">Ort.</th><th class="num" title="Düzeyi 2 (asgari yeterli) ve üstü olan öğrencilerin oranı">Yeterli öğrenci</th><th>İyileştirme notu (sonraki döneme)</th></tr></thead><tbody>
+{% for x in rep_rows %}<tr><td><b>{{ x.code }}</b> {{ x.o.name }}</td><td class="small">{{ x.o.level }}</td><td class="small">{{ x.labels|join:", " }}</td>
+<td class="num">{{ x.r.n }}</td><td class="num">{{ x.r.mean|default_if_none:"–" }}</td>
+<td class="num">{% if x.r.pct == None %}–{% else %}<span class="chip {% if x.r.ok %}Tamam{% else %}Hakemde{% endif %}">%{{ x.r.pct }}</span>{% if x.prior and x.prior.pct != None %}<br><span class="small">önceki %{{ x.prior.pct }}</span>{% endif %}{% endif %}</td>
+<td class="small">{% if x.r.ok == False or x.note %}{% if manage or can_review %}<form method="post" class="row" style="gap:4px">{% csrf_token %}<input type="hidden" name="code" value="{{ x.code }}"><input name="note" maxlength="600" value="{{ x.note.note }}" placeholder="Kısa iyileştirme notu" aria-label="{{ x.code }} iyileştirme notu" style="min-width:160px">
+<input name="owner" value="{{ x.note.owner }}" placeholder="Sorumlu" maxlength="100" aria-label="Sorumlu"><input type="date" name="due" aria-label="Hedef tarih" value="{{ x.note.due }}"><input name="proof" value="{{ x.note.proof }}" placeholder="Uygulama kanıtı / sonuç" maxlength="300" aria-label="Uygulama kanıtı">
+<button class="ghost small" name="act" value="note">Kaydet</button></form>{% else %}{{ x.note.note }}{% endif %}{% else %}–{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% if manage and not frozen %}
+<details class="miak-log no-print" {% if state == "return" or warn %}open{% endif %}><summary>Eşlemeyi düzenle ve onaya gönder</summary>
+<p class="small">Stüdyo için 1–5 temel yeterlilik seçin. Beşinin de seçilmesi gerekmez. Birden fazla ölçüt aynı yeterliliğe bağlanabilir. Bir stüdyoda toplam en fazla {{ limit }} farklı yeterlilik seçebilirsiniz.</p>
+<form method="post" id="miak-editor" data-limit="{{ limit }}">{% csrf_token %}<input type="hidden" name="revision" value="{% if last %}{{ last.pk }}{% else %}0{% endif %}">
+{% for row in editor %}<details class="miak-criterion"><summary>{{ row.label }} <span class="small" data-selected>{{ row.selected|join:", "|default:"Eşlenmedi" }}</span></summary>
+{% for area, area_name, items in row.areas %}<fieldset class="miak-options"><legend>{{ area }} · {{ area_name }}</legend>
+{% for code, name, level in items %}<label><input type="checkbox" name="miak{{ row.i }}" value="{{ code }}" {% if code in row.selected %}checked{% endif %}> <b>{{ code }}</b> {{ name }} <span class="small">· {{ level }}</span></label>{% endfor %}</fieldset>{% endfor %}
+</details>{% endfor %}
+<label class="small"><input type="checkbox" name="partial" value="1" {% if crit.miak_partial %}checked{% endif %}> Boş bıraktığım ölçütler yalnızca jüri puanına katılsın.</label>
+<p class="small" role="status" data-progress></p>
+<label>Akademik açıklama <span class="small">isteğe bağlı</span><textarea name="reason" maxlength="600" rows="2" placeholder="Seçtiğiniz ilişkileri destekleyen proje kanıtları veya yaptığınız düzeltmeler"></textarea></label>
+<p class="small">Onaya gönderdiğinizde ölçütler ve eşleme kilitlenir. Karar verilmeden önce başvurunuzu geri çekebilirsiniz.</p>
+<div class="row"><button class="ghost small" name="act" value="miak_map">Taslağı kaydet</button><button class="clay small" name="act" value="miak_submit">Onaya gönder</button></div>
+</form></details>
+<script>
+(() => {
+  const form = document.getElementById('miak-editor');
+  const rows = [...form.querySelectorAll('.miak-criterion')];
+  const summary = form.querySelector('[data-progress]');
+  function update() {
+    let filled = 0;
+    const used = new Set();
+    for (const row of rows) {
+      const codes = [...row.querySelectorAll('input:checked')].map(box => box.value);
+      if (codes.length) filled++;
+      codes.forEach(code => used.add(code));
+      row.querySelector('[data-selected]').textContent = codes.join(', ') || 'Eşlenmedi';
+    }
+    const ready = (filled === rows.length || form.elements.partial.checked) && used.size > 0 && used.size <= Number(form.dataset.limit);
+    summary.textContent = filled + '/' + rows.length + ' ölçüt eşlendi · ' + used.size + '/' + form.dataset.limit +
+      ' farklı yeterlilik' + (ready ? '' : ' · Onaya göndermek için seçimleri kontrol edin.');
+    form.querySelector('[value="miak_submit"]').disabled = !ready;
+  }
+  form.addEventListener('change', update);
+  update();
+})();
+</script>
+{% else %}<details class="miak-log"><summary>Ölçütleri ve eşlemeleri göster</summary>{% include "studios/miak_mapping.html" with rows=mapping %}</details>{% endif %}
+{% include "studios/miak_timeline.html" %}
+</section>
+{% endblock %}
