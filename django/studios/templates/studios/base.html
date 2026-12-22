@@ -24,12 +24,23 @@
 {% include "studios/side_link.html" with label="Stüdyolar" url="home" icon="M3 4H10V11H3ZM14 4H21V11H14ZM3 15H10V21H3ZM14 15H21V21H14Z" on="home course roster vize guests guest_form jury_manage" %}
 {% if perms.studios.manage_karne %}{% include "studios/side_link.html" with label="Karne" url="plans" icon="M5 4H19V21H5ZM9 2V6M15 2V6M8 11H16M8 15H13" on="plans plan pool suggest" %}{% endif %}
 {% include "studios/side_link.html" with label="Görevlerim" url="jury_tasks" icon="M9 6H20M9 12H20M9 18H20M4 6H4.01M4 12H4.01M4 18H4.01" on="jury_tasks jury_vote" %}
-{% if user.is_superuser %}{% include "studios/side_link.html" with label="Stüdyo yönetimi" url="studios_admin" icon="M4 20H20M6 20V9L12 4L18 9V20M10 20V14H14V20" on="studios_admin" %}{% include "studios/side_link.html" with label="Personel hesapları" url="staff_accounts" icon="M12 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21V20a8 8 0 0 1 16 0V21" on="staff_accounts" %}{% include "studios/side_link.html" with label="İşlem kayıtları" url="audit" icon="M4 4H20V20H4ZM8 9H16M8 13H16M8 17H12" on="audit" %}{% endif %}
-{% if miak_reviewer %}{% include "studios/side_link.html" with label="Genel bakış" url="overview" icon="M3 12H7L10 4L14 20L17 12H21" on="overview" %}{% endif %}
-{% if miak_reviewer %}{% include "studios/side_link.html" with label="MiAK onayları" url="miak_queue" icon="M5 12L10 17L19 7" on="miak_queue miak_review" %}{% include "studios/side_link.html" with label="MiAK raporu" url="miak_report" icon="M4 20V10M10 20V4M16 20V13M22 20H2" on="miak_report" %}{% endif %}
-{% if analysis_reader %}{% include "studios/side_link.html" with label="Öğrenci geçmişi" url="student_history" icon="M12 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21V20a8 8 0 0 1 16 0V21" on="student_history development" %}{% include "studios/side_link.html" with label="Değerlendirme analizi" url="analysis" icon="M4 20V14M10 20V8M16 20V11M22 20H2" on="analysis" %}{% endif %}
-{% if sergi_manager %}{% include "studios/side_link.html" with label="Sergi ve bülten" url="showcase_admin" icon="M4 5H20V19H4ZM4 15L9 10L13 14L16 11L20 15" on="showcase_admin" %}{% endif %}
-{% if user.is_superuser %}{% include "studios/side_link.html" with label="Öğrenci hesapları" url="student_accounts" icon="M9 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M3 21V20a6 6 0 0 1 12 0V21M16 3.5a4 4 0 0 1 0 7.5M21 21V20a6 6 0 0 0-4-5.6" on="student_accounts" %}{% endif %}
+{% if miak_reviewer %}{% with grp="miak_queue miak_review miak_report miak_visit" %}<details {% if page in grp.split %}open{% endif %}><summary class="side-item" title="MiAK işlemleri" aria-label="MiAK işlemleri"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 12L10 17L19 7"/></svg><span>MiAK işlemleri</span></summary>
+{% include "studios/side_sub.html" with label="MiAK onayları" url="miak_queue" on="miak_queue miak_review" %}
+{% include "studios/side_sub.html" with label="MiAK raporu" url="miak_report" on="miak_report" %}
+{% include "studios/side_sub.html" with label="Ziyaret ve kanıtlar" url="miak_visit" on="miak_visit" %}
+</details>{% endwith %}{% endif %}
+{% if analysis_reader or miak_reviewer or sergi_manager %}{% with grp="overview analysis student_history development showcase_admin" %}<details {% if page in grp.split %}open{% endif %}><summary class="side-item" title="Raporlar" aria-label="Raporlar"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20V14M10 20V8M16 20V11M22 20H2"/></svg><span>Raporlar</span></summary>
+{% if miak_reviewer %}{% include "studios/side_sub.html" with label="Genel bakış" url="overview" on="overview" %}{% endif %}
+{% if analysis_reader %}{% include "studios/side_sub.html" with label="Değerlendirme analizi" url="analysis" on="analysis" %}{% endif %}
+{% if analysis_reader %}{% include "studios/side_sub.html" with label="Öğrenci geçmişi" url="student_history" on="student_history development" %}{% endif %}
+{% if sergi_manager %}{% include "studios/side_sub.html" with label="Sergi ve bülten" url="showcase_admin" on="showcase_admin" %}{% endif %}
+</details>{% endwith %}{% endif %}
+{% if user.is_superuser %}{% with grp="studios_admin staff_accounts student_accounts audit" %}<details {% if page in grp.split %}open{% endif %}><summary class="side-item" title="Yönetim" aria-label="Yönetim"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 7H8M12 7H21M3 17H13M17 17H21M8 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M13 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></svg><span>Yönetim</span></summary>
+{% include "studios/side_sub.html" with label="Stüdyo yönetimi" url="studios_admin" on="studios_admin" %}
+{% include "studios/side_sub.html" with label="Personel hesapları" url="staff_accounts" on="staff_accounts" %}
+{% include "studios/side_sub.html" with label="Öğrenci hesapları" url="student_accounts" on="student_accounts" %}
+{% include "studios/side_sub.html" with label="İşlem kayıtları" url="audit" on="audit" %}
+</details>{% endwith %}{% endif %}
 {% include "studios/side_link.html" with label="Parola" url="password" icon="M5 11H19V21H5ZM8 11V7a4 4 0 0 1 8 0V11" on="password" %}
 {% endif %}
 </nav></aside>
