@@ -59,7 +59,7 @@ services:
     depends_on:
       - web
     ports:
-      - "${MODULUS_PORT:-8000}:443"
+      - "${MODULUS_PORT:-8071}:443"
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./ssl:/etc/nginx/ssl:ro

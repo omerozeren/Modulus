@@ -2,7 +2,7 @@
 {% block title %}Karne{% endblock %}
 {% block content %}
 <h1>Karne ve dönem planlama</h1>
-<div class="k-actions"><a class="btn clay" href="{% url 'pool' %}#ekle">+ Öğrenci ekle</a><a class="btn ghost" href="{% url 'pool' %}#aktar">Excel'den toplu aktar</a><a class="btn ghost" href="{% url 'pool' %}">Öğrenci havuzu ve başarı geçmişi</a></div>
+<div class="k-actions"><a class="btn clay" href="{% if user.is_superuser %}{% url 'student_accounts' %}{% else %}{% url 'pool' %}{% endif %}#ekle">+ Öğrenci ekle</a><a class="btn ghost" href="{% url 'pool' %}#aktar">Excel'den toplu aktar</a><a class="btn ghost" href="{% url 'pool' %}">Öğrenci havuzu ve başarı geçmişi</a></div>
 <p class="small">Sıra: öğrencileri havuza ekleyin → dönem önerisini açın ya da stüdyo planında numaraları ekleyin → dağıtıp kesinleştirin.</p>
 <form class="card" method="get" action="{% url 'suggest' %}">
 <h2>Dönem önerisi</h2>

@@ -19,6 +19,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
+from modulus.karne_pool import STATUSES
 from modulus.submissions import MIN_PW, PW_MODES, ascii_key, name_key, name_matches, new_temp_password
 from .models import Setting, StaffFirstLogin, Student
 
@@ -211,6 +212,19 @@ def student_accounts(request):
                 else:
                     Setting.objects.update_or_create(key=MODE_KEY, defaults={"value": mode})
                     messages.success(request, "Öğrenci giriş ayarı kaydedildi.")
+            elif act == "add":
+                from modulus import sheet
+                from .pool import set_student
+                number = sheet.clean(request.POST.get("number"))
+                try:
+                    set_student(None, number, sheet.clean(request.POST.get("name")),
+                                request.POST.get("status"), bool(request.POST.get("active")))
+                except ValueError as exc:
+                    transaction.set_rollback(True)
+                    messages.error(request, str(exc))
+                    return redirect(reverse("student_accounts") + "#ekle")
+                messages.success(request, f"{number} öğrenci havuzuna eklendi. Stüdyo planından stüdyoya ekleyebilirsiniz.")
+                return redirect(reverse("student_accounts") + "?q=" + number)
             else:
                 student = get_object_or_404(Student.objects.select_for_update(of=("self",)).select_related("user"),
                                             pk=request.POST.get("sid") or 0)
@@ -232,4 +246,4 @@ def student_accounts(request):
     counts = Student.objects.aggregate(total=Count("pk"), active=Count("pk", filter=Q(active=True)),
                                        ready=Count("pk", filter=Q(must_change=False)))
     return render(request, "studios/student_accounts.html", {
-        "q": q, "found": found, "counts": counts, "modes": PW_MODES, "mode": pw_mode()})
+        "q": q, "found": found, "counts": counts, "modes": PW_MODES, "mode": pw_mode(), "statuses": STATUSES})

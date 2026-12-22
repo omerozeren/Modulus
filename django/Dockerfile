@@ -10,10 +10,11 @@ COPY flask/modulus /opt/modulus/flask/modulus
 COPY flask/static /opt/modulus/flask/static
 COPY django /opt/modulus/django
 RUN DJANGO_SECRET_KEY=derleme python manage.py collectstatic --noinput \
-    && useradd -r -m modulus && mkdir -p /data/dosyalar && chown -R modulus /data
+    && useradd -r -m modulus && mkdir -p /data/dosyalar && chown -R modulus /data /opt/modulus/static
 USER modulus
 EXPOSE 8000
 VOLUME ["/data"]
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/giris/', timeout=3).close()"
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py ensure_admin && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-4} --timeout 60 --access-logfile -"]
+# collectstatic her açılışta: kaynak klasörü bağlıyken CSS/JS değişikliği yeniden başlatmayla gelir.
+CMD ["sh", "-c", "python manage.py collectstatic --noinput -v0 && python manage.py migrate --noinput && python manage.py ensure_admin && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-4} --timeout 60 --access-logfile -"]

@@ -56,6 +56,24 @@
   }
   function init(){ set(!narrow.matches); try{if(!narrow.matches)set(localStorage.getItem(key)!=="small")}catch{} }
   init();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>body.classList.add("ready")));
+  // Mobil: dışarı dokununca ya da Esc ile menüyü kapat; kaydırma yönüne göre üst çubuğu gizle/göster.
+  const close=()=>{ if(narrow.matches && !body.classList.contains("side-small")) set(false); };
+  document.addEventListener("click",e=>{ if(!e.target.closest(".admin-side")) close(); });
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape") close(); });
+  let lastY=scrollY, ticking=false;
+  addEventListener("scroll",()=>{
+    if(ticking) return; ticking=true;
+    requestAnimationFrame(()=>{
+      const y=scrollY;
+      if(narrow.matches && body.classList.contains("side-small")){
+        if(y>lastY+6 && y>90) body.classList.add("nav-hidden");
+        else if(y<lastY-6 || y<90) body.classList.remove("nav-hidden");
+      } else body.classList.remove("nav-hidden");
+      body.classList.toggle("scrolled", y>4);
+      lastY=y; ticking=false;
+    });
+  },{passive:true});
   narrow.addEventListener("change",init);
   toggle.onclick=()=>{
     const open=body.classList.contains("side-small");

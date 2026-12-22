@@ -30,10 +30,48 @@ details[open]::details-content{block-size:auto;opacity:1}
 summary{transition:color .15s ease,background-color .15s ease}
 .btn,button,.side-item,.admin-side details a,.tabs a,a.card.studio{transition:background-color .15s ease,color .15s ease,border-color .15s ease,filter .15s ease,box-shadow .15s ease,transform .15s ease}
 a.card.studio:hover{transform:translateY(-2px);box-shadow:0 6px 18px #16181d14}
-.admin-shell{transition:padding-left .25s ease}
-.admin-side{transition:width .25s ease}
+/* Menü daralma geçişi yalnızca kullanıcı tıklayınca: sayfa açılışında menü yerine oturur, kaymaz. */
+body.ready.admin-shell{transition:padding-left .25s ease}
+body.ready .admin-side{transition:width .25s ease}
 .flash,[role=alert],.messages li{animation:modulus-in .3s ease}
 @keyframes modulus-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 details:target>summary,details.flash-target>summary{color:var(--clay-ink)}
 .k-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 18px}
+/* Sayfadan sayfaya geçiş: menü ve üst çubuk sabit kalır, içerik yumuşakça değişir (Chrome/Edge 126+, Safari 18.2+). */
+@view-transition{navigation:auto}
+.admin-side{view-transition-name:side}
+header.top{view-transition-name:top}
+main{view-transition-name:page}
+::view-transition-old(side),::view-transition-new(side),::view-transition-old(top),::view-transition-new(top){animation:none}
+::view-transition-old(page){animation:.16s ease-in both modulus-out}
+::view-transition-new(page){animation:.3s cubic-bezier(.2,.7,.2,1) both modulus-page}
+@keyframes modulus-out{to{opacity:0;transform:translateY(-4px)}}
+@keyframes modulus-page{from{opacity:0;transform:translateY(8px)}}
+@supports not (view-transition-name:a){main{animation:modulus-page .3s cubic-bezier(.2,.7,.2,1) both}}
+/* Kartlar, tablolar, alanlar */
+.card{transition:box-shadow .2s ease,border-color .2s ease}
+.card:has(details[open]),.card:focus-within{box-shadow:0 4px 16px #16181d0d}
+input,select,textarea{transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px #b8430e26}
+tbody tr{transition:background-color .12s ease}
+tbody tr:hover{background:#faf8f3}
+.btn:active,button:active{transform:scale(.97)}
+.chip{transition:background-color .2s ease,color .2s ease}
+.tabs a:hover{transform:translateY(-1px)}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}html{scroll-behavior:auto}}
+/* Mobil: menü düğmesi üst çubukla birlikte durur; aşağı kaydırınca ikisi birlikte gizlenir, yukarı kaydırınca
+   geri gelir. Menü açılınca soldan kayan çekmece ve karartılmış arka plan. */
+@media(max-width:760px){
+.admin-shell .top{position:sticky;top:0;z-index:24}
+.admin-shell .top .in{min-height:58px}
+body.ready.admin-shell .top,body.ready .admin-side{transition:transform .32s cubic-bezier(.2,.7,.2,1),width .25s ease,box-shadow .25s ease}
+body.nav-hidden .top,body.nav-hidden.side-small .admin-side{transform:translateY(-100%)}
+body.scrolled .top{box-shadow:0 2px 14px #0000002e}
+body.admin-shell:not(.side-small){overflow:hidden}
+body.admin-shell:not(.side-small) .admin-side{width:min(82vw,300px);animation:modulus-drawer .3s cubic-bezier(.2,.7,.2,1)}
+body.admin-shell:not(.side-small)::after{content:"";position:fixed;inset:0;z-index:24;background:#16181d70;backdrop-filter:blur(2px);animation:modulus-fade .25s ease}
+}
+@keyframes modulus-drawer{from{transform:translateX(-100%)}}
+@keyframes modulus-fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,details::details-content{transition:none!important;animation:none!important}}

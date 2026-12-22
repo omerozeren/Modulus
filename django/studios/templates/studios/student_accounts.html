@@ -3,6 +3,15 @@
 {% block content %}
 <h1>Öğrenci hesapları</h1>
 <p>{{ counts.total }} öğrenci · {{ counts.active }} etkin · {{ counts.ready }} kendi şifresini belirledi</p>
+<div class="k-actions"><a class="btn clay" href="#ekle">+ Öğrenci ekle</a><a class="btn ghost" href="{% url 'pool' %}#aktar">Excel'den toplu aktar</a></div>
+<details class="card" id="ekle" open><summary>Öğrenci ekle</summary>
+<form method="post">{% csrf_token %}
+<div class="grid"><label>Öğrenci numarası<input name="number" required maxlength="40"></label>
+<label>Ad soyad <span class="small">kayıttaki tam ad; "ad soyad" ilk giriş yönteminde şifre olur</span><input name="name" required maxlength="100"></label>
+<label>Öğrenci durumu<select name="status">{% for key, text in statuses.items %}<option value="{{ key }}" {% if key == "new" %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label></div>
+<label><input type="checkbox" name="active" value="1" checked> Etkin</label>
+<button class="clay" name="act" value="add">Ekle</button></form>
+<p class="small">Eklenen öğrenci havuza girer; stüdyoya Karne'deki dönem önerisi ya da stüdyo planından yerleştirilir. Giriş hesabı stüdyo kesinleşince açılır.</p></details>
 <section class="card"><h2>Yedek</h2><div class="row"><a class="btn clay" href="{% url 'files_backup' %}">Dosya yedeği indir (ZIP)</a></div>
 <p class="small">Dosya yedeği ZIP'i sunucuda geçici dosya oluşturmadan parça parça indirilir. Notlar, hesaplar ve kayıtlar veritabanındadır; PostgreSQL yedeğini (pg_dump) ayrıca alın.</p></section>
 <form method="post" class="card">{% csrf_token %}

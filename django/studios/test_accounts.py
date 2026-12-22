@@ -93,3 +93,16 @@ class StudentLoginTests(TestCase):
         self.client.post("/ogrenci-hesaplari/", {"act": "toggle", "sid": self.can.pk})
         self.can.refresh_from_db()
         self.assertFalse(self.can.active or self.can.user.is_active)
+
+
+class AddStudent(__import__("django.test").test.TestCase):
+    def test_admin_adds_student_from_accounts(self):
+        from django.contrib.auth import get_user_model
+        from .models import Student
+        self.client.force_login(get_user_model().objects.create_superuser("y"))
+        self.client.post("/ogrenci-hesaplari/", {"act": "add", "number": "2701", "name": "Ayşe Nur Yılmaz",
+                                                 "status": "new", "active": "1"})
+        self.assertEqual(Student.objects.get(number="2701").name, "Ayşe Nur Yılmaz")
+        r = self.client.post("/ogrenci-hesaplari/", {"act": "add", "number": "2701", "name": "X", "status": "new"},
+                             follow=True)
+        self.assertContains(r, "Bu numara kayıtlı")

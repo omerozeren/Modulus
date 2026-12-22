@@ -72,8 +72,8 @@
 <details><summary>Çıkar</summary><button name="action" value="remove">Plandan çıkar</button></details>
 </form>{% elif correcting %}
 <form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}"><input type="hidden" name="entry" value="{{ entry.pk }}">
-<select name="group" aria-label="{{ entry.student.number }} yeni grup">{% for group in groups %}{% if group.pk != entry.group_id %}<option value="{{ group.pk }}">Grup {{ group.code }}</option>{% endif %}{% endfor %}</select>
-<button name="action" value="move">Taşı</button>
+{% if groups|length > 1 %}<select name="group" aria-label="{{ entry.student.number }} yeni grup"><option value="" disabled selected>Başka gruba taşı</option>{% for group in groups %}{% if group.pk != entry.group_id %}<option value="{{ group.pk }}">Grup {{ group.code }}</option>{% endif %}{% endfor %}</select>
+<button name="action" value="move">Taşı</button>{% endif %}
 <details><summary>Pasifleştir</summary><p><small>Teslimler korunur. Jüri kaydı varsa önce akademik düzeltme gerekir.</small></p>
 <button name="action" value="disable">Kaydı pasifleştir</button></details>
 </form>{% endif %}
