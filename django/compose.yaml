@@ -46,6 +46,10 @@ services:
       GUNICORN_WORKERS: "${GUNICORN_WORKERS:-4}"
     volumes:
       - files:/data
+      # Kaynak kod: değişiklik için build gerekmez, konteyneri yeniden başlatmak yeterli.
+      - ./:/opt/modulus/django:ro
+      - ../flask/modulus:/opt/modulus/flask/modulus:ro
+      - ../flask/static:/opt/modulus/flask/static:ro
     restart: unless-stopped
 
   nginx:
