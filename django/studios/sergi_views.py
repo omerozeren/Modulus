@@ -62,7 +62,8 @@ def selectable(user, eid):
 
 
 def manager(user):
-    if not manage_courses(user):
+    # Yönetici ve genel koordinatör stüdyo yokken de ekranı açar (Flask); koordinatör kendi stüdyosu varsa.
+    if not can_review(user) and not manage_courses(user):
         raise PermissionDenied
 
 

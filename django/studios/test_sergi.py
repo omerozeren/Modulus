@@ -97,3 +97,9 @@ class SergiFlow(TestCase):
         self.client.post("/sergi-yonetimi/", {"act": "remove", "kind": "sergi", "eid": eid})
         self.assertFalse(ExhibitionItem.objects.exists())
         self.assertEqual(public.get(f"/sergi/g/{token}/1-k.jpg").status_code, 404)
+
+
+class EmptyAdmin(TestCase):
+    def test_admin_opens_without_courses(self):
+        self.client.force_login(get_user_model().objects.create_superuser("bos"))
+        self.assertEqual(self.client.get("/sergi-yonetimi/").status_code, 200)
