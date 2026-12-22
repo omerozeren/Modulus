@@ -3,6 +3,7 @@
 {% block content %}
 <a href="{% url 'plans' %}">← Karne</a>
 <h1>Öğrenci havuzu ve başarı geçmişi</h1>
+<div class="k-actions"><a class="btn clay" href="#ekle">+ Öğrenci ekle</a><a class="btn ghost" href="#aktar">Excel'den toplu aktar</a></div>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if review %}
 <form method="post" class="card">{% csrf_token %}
@@ -26,7 +27,7 @@
 <a href="{% url 'pool' %}">Vazgeç</a>
 </form>
 {% endif %}
-<details class="card" {% if not rows %}open{% endif %}><summary>Excel veya OBS aktarımı</summary>
+<details class="card" id="aktar" {% if not rows %}open{% endif %}><summary>Excel veya OBS aktarımı</summary>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
 <label>Aktarım türü<select name="kind">
 <option value="pool">Öğrenci havuzu</option><option value="history">Başarı geçmişi (yürütücülü)</option><option value="obs">OBS dönem sonucu</option></select></label>
@@ -36,7 +37,7 @@
 </form>
 <p>Şablonlar: {% for key,cols in headers.items %}<a href="{% url 'pool_template' key %}">{{ key }}</a> <small>({{ cols|join:", " }})</small>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
 </details>
-<details class="card"><summary>Öğrenci ekle</summary>
+<details class="card" id="ekle"><summary>Öğrenci ekle</summary>
 <form method="post">{% csrf_token %}
 <label>Öğrenci numarası<input name="number" required maxlength="40"></label>
 <label>Ad soyad<input name="name" required maxlength="100"></label>

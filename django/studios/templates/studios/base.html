@@ -76,6 +76,16 @@
 {% for message in messages %}<div class="flash" role="status">{{ message }}</div>{% endfor %}
 {% block content %}{% endblock %}
 </main>
+<script>
+// Adres #bölüm ile açılınca o açılır bölümü aç ve göster (ör. Karne → "Öğrenci ekle").
+(() => {
+  function openTarget() {
+    const el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView({behavior: "smooth", block: "start"}); el.querySelector("input:not([type=hidden]),textarea,select")?.focus({preventScroll: true}); }
+  }
+  addEventListener("hashchange", openTarget); openTarget();
+})();
+</script>
 </body>
 {% endwith %}
 </html>

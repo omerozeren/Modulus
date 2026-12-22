@@ -106,7 +106,7 @@ def first_login_hint(d, st: sqlite3.Row) -> str:
     if st["pw_hash"]:
         return ""
     if pw_mode(d) == "ad" and st["name"]:
-        return "İlk girişte şifreniz adınız ve soyadınızdır."
+        return "İlk girişte şifreniz kayıttaki bütün adınız ve soyadınızdır (ör. Ayşe Nur Yılmaz); boşluk, büyük/küçük harf ve Türkçe karakter fark etmez."
     return "Geçici şifrenizi yürütücünüzden alın."
 
 

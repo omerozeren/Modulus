@@ -44,7 +44,7 @@ def first_login_hint(student):
     if has_password(student):
         return ""
     if pw_mode() == "ad" and student.name:
-        return "İlk girişte şifreniz adınız ve soyadınızdır."
+        return "İlk girişte şifreniz kayıttaki bütün adınız ve soyadınızdır (ör. Ayşe Nur Yılmaz); boşluk, büyük/küçük harf ve Türkçe karakter fark etmez."
     return "Geçici şifrenizi yürütücünüzden alın."
 
 

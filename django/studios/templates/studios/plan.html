@@ -35,7 +35,8 @@
 <summary>Havuzdan öğrenci ekle</summary>
 <form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}">
 <label>Öğrenci numaraları <textarea name="numbers" rows="3" required placeholder="Numaraları boşluk, virgül veya yeni satırla ayırın"></textarea></label>
-<button name="action" value="enroll">Listeyi ekle</button></form></details>
+<button name="action" value="enroll">Listeyi ekle</button></form>
+<p class="small">Numara havuzda yoksa önce <a href="{% url 'pool' %}#ekle">öğrenci havuzuna ekleyin</a>.</p></details>
 {% endif %}
 <div class="grid" id="gruplar">
 {% for group in groups %}

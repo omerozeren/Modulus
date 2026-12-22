@@ -23,3 +23,17 @@ input:not([type]),input[type=email],input[type=file]{font:inherit;font-size:16px
 .login button{width:100%}
 form button+button,form .btn+button{margin-left:8px}
 [role=status]:empty{display:none}
+/* Yumuşak geçişler: açılır bölümler, menü, düğmeler. Destekleyen tarayıcılarda (Chrome/Edge 131+, Safari 18.4+). */
+:root{interpolate-size:allow-keywords}
+details::details-content{block-size:0;overflow:clip;opacity:0;transition:block-size .28s ease,opacity .22s ease,content-visibility .28s allow-discrete}
+details[open]::details-content{block-size:auto;opacity:1}
+summary{transition:color .15s ease,background-color .15s ease}
+.btn,button,.side-item,.admin-side details a,.tabs a,a.card.studio{transition:background-color .15s ease,color .15s ease,border-color .15s ease,filter .15s ease,box-shadow .15s ease,transform .15s ease}
+a.card.studio:hover{transform:translateY(-2px);box-shadow:0 6px 18px #16181d14}
+.admin-shell{transition:padding-left .25s ease}
+.admin-side{transition:width .25s ease}
+.flash,[role=alert],.messages li{animation:modulus-in .3s ease}
+@keyframes modulus-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+details:target>summary,details.flash-target>summary{color:var(--clay-ink)}
+.k-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after,details::details-content{transition:none!important;animation:none!important}}
