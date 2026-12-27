@@ -1,14 +1,21 @@
 {% extends "studios/base.html" %}
-{% block title %}Jüri görevlerim{% endblock %}
+{% block title %}Görevlerim{% endblock %}
 {% block content %}
-<h1>Jüri görevlerim</h1>
+<h1>Görevlerim</h1>
+{% for g in groups %}<section class="card">
+<h2>{{ g.course }} · Grup {{ g.group.code }}</h2>
 <div class="grid">
-{% for r in tasks %}
-<a class="card studio" href="{% url 'jury_vote' r.jury.entry_id %}">
-<small>{{ r.jury.entry.course }}</small>
-<h2>K-{{ r.jury.entry_id|stringformat:"03d" }} · {{ r.get_role_display }}</h2>
-{% if r.role == "referee" and r.locked and r.jury.final == None %}Karar bekleniyor{% elif r.locked %}Kilitli{% elif r.version %}Taslak{% else %}Başlamadı{% endif %}
-</a>
-{% empty %}<p>Şu anda açık bir jüri göreviniz yok.</p>{% endfor %}
-</div>
+<a class="card studio" href="{% url 'vize' g.course.pk %}?sinav=vize1"><b>1. Vize</b><br>{{ g.vize1 }} / {{ g.total }} öğrenci işlendi</a>
+<a class="card studio" href="{% url 'vize' g.course.pk %}?sinav=vize2"><b>2. Vize</b><br>{{ g.vize2 }} / {{ g.total }} öğrenci işlendi</a>
+<a class="card studio" href="{% url 'team_finals' g.course.pk %}"><b>Final</b><br>{{ g.final }} / {{ g.total }} not kilitlendi</a>
+</div></section>{% endfor %}
+{% if independent %}<h2>Bağımsız değerlendirme</h2><div class="grid">
+{% for r in independent %}<a class="card studio" href="{% url 'jury_vote' r.jury.entry_id %}">
+<small>{{ r.jury.entry.course }}</small><h3>K-{{ r.jury.entry_id|stringformat:"03d" }} · {{ r.get_role_display }}</h3>
+{% if r.locked %}Kilitli{% elif r.version %}Taslak{% else %}Başlamadı{% endif %}</a>{% endfor %}</div>{% endif %}
+{% if referees %}<h2>Hakemlik</h2><div class="grid">
+{% for r in referees %}<a class="card studio" href="{% url 'jury_vote' r.jury.entry_id %}">
+<small>{{ r.jury.entry.course }}</small><h3>K-{{ r.jury.entry_id|stringformat:"03d" }}</h3>
+{% if r.jury.final != None %}Karar verildi{% elif r.locked %}Karar bekleniyor{% elif r.version %}Taslak{% else %}Başlamadı{% endif %}</a>{% endfor %}</div>{% endif %}
+{% if not groups and not independent and not referees %}<p>Şu anda açık bir göreviniz yok.</p>{% endif %}
 {% endblock %}

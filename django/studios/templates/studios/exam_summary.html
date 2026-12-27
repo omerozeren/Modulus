@@ -1,0 +1,21 @@
+{% extends "studios/base.html" %}
+{% load course_tabs %}
+{% block title %}{{ exam_label }} · Konuk jüri{% endblock %}
+{% block content %}
+<h1>{{ course }} · {{ exam_label }}</h1>
+{% course_tabs course %}
+<h2>Konuk jüri ve not hesabı</h2>
+<p>Her grubun yürütücüsü kendi konuklarını, oranlarını ve notlarını ilgili sınavda düzenler.</p>
+{% if blind %}<p role="alert">Bağımsız değerlendirmeleriniz tamamlanana kadar puanlar gizlidir.</p>{% endif %}
+{% for row in groups %}
+<section class="card">
+<h2>Grup {{ row.group.code }}</h2>
+<p>{% for t in row.group.teachers.all %}{{ t.get_full_name|default:t.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+{% include "studios/weight.html" with teacher_weight=row.teacher_weight guest_weight=row.guest_weight %}
+{% if row.guests %}<div class="tablebox"><table class="fit">
+<thead><tr><th>Konuk jüri</th><th>Puan verdiği proje</th>{% if not blind %}<th>Ortalama</th>{% endif %}</tr></thead>
+<tbody>{% for r in row.guests %}<tr><td>{{ r.guest.name }}{% if not r.guest.active %} (listeden çıkarıldı){% endif %}</td><td>{{ r.n }}</td>
+{% if not blind %}<td>{{ r.average|default_if_none:"–" }}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+{% else %}<p>Bu sınava konuk eklenmedi.</p>{% endif %}
+</section>{% endfor %}
+{% endblock %}

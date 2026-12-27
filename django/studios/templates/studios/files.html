@@ -11,13 +11,11 @@
 <p>İyi, en yüksek notu alan çalışmadır. Orta, geçenlerin ortancasıdır. Sınırda geçer, {{ course.pass_mark|floatformat:"-1" }} ve üzerindeki en düşük nottur. Geçen yoksa orta örnek tüm notlardan seçilir. Orta örneği eklemek isteğe bağlıdır. Notlar girildikçe öneriler değişir. Süreç dosyası finalde seçilen öğrencilerden gelir. Gerekirse ek dosyayı elle yükleyebilirsiniz; aynı çalışma iki düzeye denk gelirse bir kez yükleyin. En çok {{ max_mb }} MB · {{ allowed }}</p></details>
 {% if course.closed %}<div class="flash">Bu dönem kapatıldı. Dosyalar yalnızca görüntülenebilir.</div>{% endif %}
 {% if blind %}<p class="flash">Bağımsız görüşleriniz kilitlenene kadar diğer birimlerin örnekleri gizlidir.</p>{% endif %}
+{% if common %}<section class="card"><h2>Dönem başı dosyaları</h2>{% include "studios/file_list.html" with items=common %}</section>{% endif %}
 {% if report %}<section class="card">
 <details {% if gaps %}open{% endif %}><summary><b>{% if gaps %}Eksikler · {{ gaps|length }}{% else %}Eksik yok{% endif %}</b></summary>
 <ul>{% for msg in gaps %}<li>{{ msg }}</li>{% empty %}<li>Kontrol listesindeki alanlar dolu. Dosya içeriğini ayrıca inceleyin.</li>{% endfor %}</ul></details>
-<details id="ders-dosyasi" style="margin-top:14px"><summary><b>Ders dosyası · EK 3</b></summary>
-<form method="post" action="{% url 'save_dossier' course.pk %}">{% csrf_token %}
-<div class="grid">{% for k, label, value in fields %}<label>{{ label }}<textarea rows="{% if k == 'plan' or k == 'outputs' %}5{% else %}3{% endif %}" maxlength="5000" name="{{ k }}" {% if not manager or course.closed %}readonly{% endif %}>{{ value }}</textarea></label>{% endfor %}</div>
-{% if manager and not course.closed %}<button>Kaydet</button>{% endif %}</form></details></section>{% endif %}
+{% include "studios/dossier_fields.html" %}</section>{% endif %}
 <div class="row" id="miak">{% for b in blocks %}<a class="btn ghost small" href="#u-{{ b.unit }}">{{ b.name }}</a>{% endfor %}</div>
 {% for b in blocks %}
 <section class="card" id="u-{{ b.unit }}">

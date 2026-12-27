@@ -21,7 +21,7 @@ class Conflict(ValueError):
     pass
 
 
-CORRECTIONS = ("add", "move", "disable", "enable", "group")
+CORRECTIONS = ("add", "move", "disable", "enable", "group", "swap_teachers")
 ACTIVE_SIZE = Count("enrollments", filter=Q(enrollments__inactive=False))
 
 
@@ -120,7 +120,7 @@ def _distribute(course, entries, groups):
     if not entries or not groups:
         raise ValueError("Önce öğrencileri ve grupları ekleyin.")
     # Flask karne.run: havuz satırı (MODULUS ve OBS geçmişi) ile; tekrar bu stüdyoya göre (karne.override).
-    info = {r["sid"]: r for r in population(course.term)}
+    info = {r["sid"]: r for r in population(course.term, finalized=True)}
     rows = []
     for e in entries:
         r = info[e.student_id]
@@ -156,18 +156,22 @@ def _publish(course, actor, entries, groups, data):
     return auto_issue([e.student for e in entries])
 
 
-def impact(entry):
+def impact(entry, *, reassign=False, keep_midterms=False):
     """Flask karne.impact: akademik kaydı olan dönem kaydı otomatik taşınmaz veya pasifleşmez."""
     from .models import GuestDraft, Jury, ReviewReopen, ScoreDraft
     blockers = []
     panel = Jury.objects.filter(entry=entry).first()
-    if panel and (panel.midterm1 is not None or panel.midterm2 is not None or panel.midterm1_state or panel.midterm2_state):
+    if panel and not keep_midterms and (panel.midterm1 is not None or panel.midterm2 is not None
+                                         or panel.midterm1_state or panel.midterm2_state):
         blockers.append("Vize notu veya katılım")
     if entry.absent or (panel and panel.manual_flag):
         blockers.append("Devam veya inceleme kaydı")
     if panel:
-        tests = {"Jüri ataması veya notu": panel.reviews.filter(Q(reviewer__isnull=False) | Q(score__isnull=False)
-                                                                | Q(locked__isnull=False) | ~Q(levels=[])),
+        assigned = Q(reviewer__isnull=False)
+        if reassign:
+            assigned &= ~Q(role__in=("first", "second"))
+        tests = {"Jüri ataması veya notu": panel.reviews.filter(assigned | Q(score__isnull=False)
+                                                                | Q(locked__isnull=False) | ~Q(levels=[]) | ~Q(note="")),
                  "Jüri taslağı": GuestDraft.objects.filter(jury=panel),
                  "Kişisel jüri taslağı": ScoreDraft.objects.filter(review__jury=panel),
                  "Düzeltme geçmişi": ReviewReopen.objects.filter(review__jury=panel),
@@ -186,32 +190,87 @@ def _free(entry):
         raise ValueError("Önce akademik düzeltme gerekli. " + " · ".join(blocked))
 
 
-def _correct_group(course, data):
-    from .models import JuryGuest, Review
-    group = get_object_or_404(course.groups, pk=int(data.get("group") or 0))
-    old = {t.pk for t in group.teachers.all()}
-    new = {int(uid) for uid in data.getlist("teachers")}
+def group_suggestion(count, groups):
+    if not count:
+        return None
+    needed = balance.recommend(count)
+    sizes = Counter(balance.size_pattern(count, needed))
+    return dict(students=count, count=needed, sizes=" + ".join(f"{n} × {size} kişi" for size, n in sizes.items()),
+                missing=max(0, needed - len(groups)), short=max(0, count - sum(g.capacity for g in groups)),
+                teachers=max(0, needed - sum(any(t.is_active for t in g.teachers.all()) for g in groups)))
+
+
+def _suggest_groups(course):
+    codes = set(course.groups.values_list("code", flat=True))
+    missing = balance.recommend(course.enrollments.count()) - len(codes)
+    if missing <= 0:
+        raise ValueError("Yeni grup gerekmiyor. Mevcut grupları kontrol edin.")
+    i, added = 0, []
+    while len(added) < missing:
+        code = chr(65 + i) if i < 26 else f"G{i+1}"
+        i += 1
+        if code not in codes:
+            added.append(StudioGroup(course=course, code=code, capacity=12))
+    StudioGroup.objects.bulk_create(added)
+
+
+def _check_teachers(course, group, old, new, swapping):
+    from .models import Review, GuestDraft
     if not new:
         raise ValueError("Kesinleşmiş grupta en az bir etkin yürütücü olmalı.")
+    if old == new:
+        return
+    reviews = Review.objects.filter(jury__entry__course=course)
+    unit = [g for g in course.groups.all() if g.unit_key == group.unit_key]
+    # Yeni yürütücü aynı birimde bağımsız değerlendirme veya hakemlik yapamaz.
+    conflicts = reviews.filter(jury__entry__group__in=unit, reviewer__in=new - old).exclude(role="team")
+    started = Q(locked__isnull=False) | Q(score__isnull=False) | ~Q(levels=[]) | ~Q(note="") | Q(drafts__isnull=False)
+    if conflicts.filter(started | Q(reopens__isnull=False)).exists():
+        raise ValueError("Yeni yürütücünün bu birimde başlamış bağımsız değerlendirmesi veya hakemliği var.")
+    if (reviews.filter(jury__entry__group=group, role="team", locked__isnull=True).filter(started).exists()
+            or GuestDraft.objects.filter(jury__entry__group=group, user__in=old - new).exists()):
+        raise ValueError("Önce akademik düzeltme gerekli. Açık yürütücü veya konuk taslağını tamamlayın.")
+    if not swapping:
+        outgoing = reviews.filter(role__in=("first", "second"), reviewer__in=old - new, locked__isnull=True)
+        if outgoing.filter(started | Q(reopens__isnull=False)).exists():
+            raise ValueError("Ayrılacak yürütücünün başlamış bağımsız değerlendirmesini önce tamamlayın.")
+
+
+def _correct_group(course, actor, data):
+    from .models import log
+    from .jury import release_invalid, assign_referees
+    group = get_object_or_404(course.groups, pk=int(data.get("group") or 0))
+    old = {t.pk for t in group.teachers.all()}
+    swap = data["action"] == "swap_teachers"
+    if swap:
+        other = get_object_or_404(course.groups.exclude(pk=group.pk), pk=int(data.get("other") or 0))
+        new = {t.pk for t in other.teachers.all()}
+        if get_user_model().objects.filter(pk__in=old | new, is_active=True, student__isnull=True).count() != len(old | new):
+            raise ValueError("Takas için her iki grupta da etkin yürütücü hesapları olmalı.")
+        _check_teachers(course, other, new, old, True)
+    else:
+        new = {int(uid) for uid in data.getlist("teachers")}
+    _check_teachers(course, group, old, new, swap)
+    if swap:
+        group.teachers.set(new)
+        other.teachers.set(old)
+    else:
+        _group(course, data)
     if new != old:
-        issues = [f"{e.student.number} · {', '.join(hits)}"
-                  for e in group.enrollments.select_related("student") if (hits := impact(e))]
-        if JuryGuest.objects.filter(group=group, active=True).exists():
-            issues.append("Etkin konuk jüri")
-        if Review.objects.filter(jury__entry__course=course, reviewer__in=new - old).exists():
-            issues.append("Yeni yürütücünün mevcut jüri görevi")
-        if issues:
-            raise ValueError("Önce akademik düzeltme gerekli. " + " / ".join(issues[:6]))
-    _group(course, data)
-    course.external_raters.remove(*(new - old))
+        course.external_raters.remove(*(new - old))
+        released = release_invalid(course)
+        assign_referees(course)
+        label = f"{group.code} ↔ {other.code}" if swap else group.code
+        log(actor, "Yürütücü değişikliği", f"{course} · {label} · {sorted(old)} → {sorted(new)} · "
+            f"{released} bağımsız görev dağıtım bekliyor")
 
 
 def _correct(course, actor, action, data):
     """Kesinleşmiş stüdyoda düzeltme (Flask karne.correct ve change_group)."""
     from .jury import ensure_panels
     from .pool import set_student
-    if action == "group":
-        return _correct_group(course, data)
+    if action in ("group", "swap_teachers"):
+        return _correct_group(course, actor, data)
     if action == "add":
         number = " ".join(str(data.get("number", "")).split())
         name = " ".join(str(data.get("name", "")).split())
@@ -220,7 +279,7 @@ def _correct(course, actor, action, data):
             set_student(None, number, name, "active", True)
             student = Student.objects.get(number=number)
         _check_name(student, name)
-        row = next(r for r in population(course.term) if r["sid"] == student.pk)
+        row = next(r for r in population(course.term, finalized=True) if r["sid"] == student.pk)
         if not row["active"] or row["status"] in EXCLUDE:
             raise ValueError("Öğrenciyi havuzda aktifleştirin.")
         if Enrollment.everything.filter(student=student, period=academic_key(course.term)).exists():
@@ -240,9 +299,21 @@ def _correct(course, actor, action, data):
         group = course.groups.filter(pk=int(data.get("group") or 0)).exclude(pk=entry.group_id).first()
         if not group:
             raise ValueError("Aynı stüdyodan başka bir grup seçin.")
-        _free(entry)
+        # Tekil vize puanları öğrencide kalır. Birime bağlı konuk ve jüri kayıtları taşınmaz.
+        from .jury import distribute
+        from .models import JuryGuest, log
+        reassign = data.get("reassign") == "yes"
+        guests = JuryGuest.objects.filter(group_id__in=(entry.group_id, group.pk),
+                                         exam__in=("vize1", "vize2"), active=True)
+        blockers = impact(entry, reassign=reassign, keep_midterms=not guests.exists())
+        if blockers:
+            raise ValueError("Önce akademik düzeltme gerekli. " + " · ".join(blockers))
+        old = entry.group
         entry.group = group
         entry.save(update_fields=["group"])
+        if reassign and hasattr(entry, "jury") and entry.jury.reviews.filter(reviewer__isnull=False).exists():
+            distribute(course, only=[entry.pk])
+        log(actor, "Öğrencinin grubu değişti", f"{course} · kayıt {entry.pk} · {old.code} → {group.code}")
     elif action == "disable" and not entry.inactive:
         _free(entry)
         entry.inactive = True
@@ -279,6 +350,8 @@ def apply_change(pk, actor, data, *, upload=None):
         _enroll(course, rows)
     elif action == "group":
         _group(course, data)
+    elif action == "suggest_groups":
+        _suggest_groups(course)
     elif action == "delete_group":
         group = get_object_or_404(course.groups, pk=int(data.get("group") or 0))
         if group.enrollments.exists():

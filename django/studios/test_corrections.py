@@ -39,6 +39,41 @@ class CorrectionTests(TestCase):
         self.entries[1].jury.reviews.filter(role="first").update(reviewer=self.spare)
         page = self.post("move", 422, entry=self.entries[1].pk, group=self.b.pk)
         self.assertContains(page, "Jüri ataması veya notu (1)", status_code=422)
+        self.assertContains(page, "Başlamamış bağımsız görevleri", status_code=422)
+        self.post("move", entry=self.entries[1].pk, group=self.b.pk, reassign="yes")
+        self.entries[1].refresh_from_db()
+        self.assertEqual(self.entries[1].group, self.b)
+        self.assertFalse(self.entries[1].jury.reviews.filter(reviewer=self.other).exists())
+
+    def test_swap_and_move_after_publish_preserve_grades_and_authorship(self):
+        from .jury import distribute
+        entry = self.entries[0]
+        entry.jury.midterm1 = 66
+        entry.jury.save()
+        entry.jury.reviews.filter(role="team").update(locked=timezone.now(), reviewer=self.teacher, score=75)
+        entry.jury.reviews.filter(role="first").update(reviewer=self.other)
+        self.post("swap_teachers", group=self.a.pk, other=self.b.pk)
+        self.assertEqual(list(self.a.teachers.all()), [self.other])
+        self.assertEqual(list(self.b.teachers.all()), [self.teacher])
+        self.assertFalse(active(self.teacher).filter(jury=entry.jury).exists())
+        self.assertTrue(active(self.other).filter(jury=entry.jury).exists())
+        self.assertIsNone(entry.jury.reviews.get(role="first").reviewer)
+        distribute(self.course)
+        team = entry.jury.reviews.get(role="team")
+        self.assertEqual((team.score, team.reviewer), (75, self.teacher))
+        self.assertFalse(entry.jury.reviews.exclude(role="team").filter(reviewer=self.teacher).exists())
+        self.post("move", 422, entry=entry.pk, group=self.b.pk, reassign="yes")
+
+    def test_move_with_plain_midterm_and_block_conflicting_reviewer(self):
+        entry = self.entries[0]
+        entry.jury.midterm1 = 66
+        entry.jury.save()
+        self.post("move", entry=entry.pk, group=self.b.pk)
+        entry.refresh_from_db()
+        self.assertEqual((entry.group, entry.jury.midterm1), (self.b, 66))
+        entry.jury.reviews.filter(role="first").update(reviewer=self.spare, locked=timezone.now(), score=75)
+        self.post("group", 422, group=self.b.pk, teachers=[self.spare.pk], capacity=2)
+        self.assertEqual(list(self.b.teachers.all()), [self.other])
 
     def test_disable_hides_entry_and_enable_restores_panel(self):
         entry = self.entries[0]

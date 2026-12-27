@@ -20,13 +20,15 @@ from django.shortcuts import redirect, render
 from django.utils.formats import number_format
 from django.views.decorators.http import require_http_methods
 
-from modulus import rules, service, sheet, xlsx
+from modulus import service, sheet, xlsx
 from modulus.balance import STUDIOS
 from modulus.db import academic_key, term_parts
-from modulus.karne_pool import (EXCLUDE, HEADERS, OUTCOME, RESULTS, STAT_LABELS, STATUSES, norm, parse,
+from modulus.karne_pool import (EXCLUDE, HEADERS, OUTCOME, RESULTS, STAT_LABELS, STATUSES, column, norm, parse,
                                 studio, valid_term)
-from .models import Course, Enrollment, ObsRecord, Student
+from . import initial_history
+from .models import Course, Enrollment, ObsRecord, Student, log
 
+IMPORT_HEADERS = {**HEADERS, "initial": initial_history.COLUMNS}
 LOCK = 7310  # Havuz yazmaları Flask'taki "begin immediate" gibi sırayla yapılır.
 
 
@@ -62,7 +64,7 @@ def preview(rows, kind, choices=None):
             if key:
                 unique[key.casefold()].add(uid)
     counts = Counter((r["number"].casefold(), academic_key(r["term"])) for r in rows)
-    suggestions = {}
+    suggestions, grades = {}, {}
     out = []
     for i, src in enumerate(rows):
         r = dict(src, errors=[], warnings=[], pick=[], teachers=[], unresolved=[], period="", state="")
@@ -74,8 +76,10 @@ def preview(rows, kind, choices=None):
             r["errors"].append("Mükerrer öğrenci ve dönem.")
         if not re.fullmatch(r"[\w-]{1,40}", num):
             r["errors"].append("Öğrenci numarasını kontrol edin.")
-        if not st and kind != "pool":
-            r["errors"].append("Önce öğrenci havuzuna ekleyin.")
+        if not st and kind not in ("pool", "initial") and not (kind == "history" and r["name"]):
+            r["errors"].append("Önce öğrenci havuzuna ekleyin veya ad soyad ile ilk aktarımı kullanın.")
+        if kind == "initial" and not st and not r["name"]:
+            r["errors"].append("Yeni öğrenci için ad soyad gerekli.")
         if kind == "pool" and not r["name"]:
             r["errors"].append("Ad soyad gerekli.")
         if len(r["name"]) > 100 or len(r["grade"]) > 16:
@@ -92,6 +96,13 @@ def preview(rows, kind, choices=None):
             if not r["studio"] and (kind != "pool" or r["grade"] or r["result"] or r["score"] or r["staff"]):
                 raise ValueError("Sonuç için stüdyo gerekli.")
             r["grade"] = r["grade"].upper()
+            if kind == "initial" and not r["result"] and r["grade"]:
+                key = grades.setdefault(r["grade"], f"grade_{len(grades)}")
+                r["grade_key"] = key
+                if choices is not None:
+                    r["result"] = choices.get(key, "")
+                    if r["result"] not in RESULTS.values():
+                        raise ValueError(f"{r['grade']} harf notunun sonucunu seçin.")
             r["outcome"] = OUTCOME.get(norm(r["result"]))
             if not r["outcome"]:
                 raise ValueError("Sonuç geçti, kaldı veya bekliyor olmalı.")
@@ -113,12 +124,17 @@ def preview(rows, kind, choices=None):
                 r["state"] = "active" if r["studio"] else "new"
             prev = old.get((r["sid"], r["period"]))
             if prev and r["studio"]:
+                r["previous"] = [prev.studio, prev.grade, prev.result, prev.score, prev.teachers, prev.unresolved]
                 r["warnings"].append(f"Mevcut OBS kaydı · STD {prev.studio} {prev.grade} {RESULTS[prev.result]}")
                 if not r["staff"]:
                     r["teachers"] = list(prev.teachers)
                     r["unresolved"] = list(prev.unresolved)
-            if r["studio"] and r["outcome"] == "pending":
-                r["warnings"].append("Sonuç bekleniyor. Harf notundan başarı çıkarılmaz.")
+            if r.get("calculated"):
+                r["warnings"].append(f"Geçme sınırı {r['calculated']} ile hesaplandı.")
+            if r["studio"] and r["outcome"] == "pending" and not r.get("grade_key"):
+                r["warnings"].append("Sonuç bekleniyor. Otomatik stüdyo önerisi yapılmaz.")
+            if kind == "initial" and not r["staff"] and not r["teachers"]:
+                r["warnings"].append("Yürütücü eksik. Bu dönem için hoca tekrarı denetlenemez.")
         except ValueError as e:
             r["errors"].append(str(e))
         for j, name in enumerate(r["staff"]):
@@ -126,8 +142,8 @@ def preview(rows, kind, choices=None):
             # Önce benzersiz kullanıcı adı veya e-posta.
             exact = unique[name.casefold()]
             byname = named[norm(name)]
-            if len(exact) == 1 and not (byname - exact):
-                uid = next(iter(exact))
+            if len(exact | byname) == 1:
+                uid = next(iter(exact | byname))
             else:
                 if name not in suggestions:
                     suggestions[name] = sorted(byname) or [uid for uid, u in people.items()
@@ -174,20 +190,28 @@ def set_student(sid, number, name, status, enabled):
 def apply_import(records):
     if not records or any(r["errors"] for r in records):
         raise ValueError("İşaretli satırları düzeltin. Hiçbir kayıt değişmedi.")
+    students = Student.objects.in_bulk([r["number"] for r in records], field_name="number")
+    missing = {r["number"]: r["name"] for r in records if r["number"] not in students}
+    added = Student.objects.bulk_create([Student(number=n, name=name) for n, name in missing.items()])
+    students.update({s.number: s for s in added})
+    updates, previous = {}, []
     for r in records:
-        student, _ = Student.objects.get_or_create(number=r["number"], defaults={"name": r["name"]})
+        student = students[r["number"]]
         if r["name"] and not student.name:
             student.name = r["name"]
         if r["state"]:
             student.status = r["state"]
-        student.save(update_fields=["name", "status"])
+        updates[student.pk] = student
         if r["studio"]:
-            ObsRecord.objects.update_or_create(student=student, period=r["period"], defaults=dict(
-                term=r["term"], studio=r["studio"], grade=r["grade"], result=r["outcome"], score=r["score"],
-                teachers=r["teachers"], unresolved=r["unresolved"]))
+            previous.append(ObsRecord(student=student, period=r["period"], term=r["term"], studio=r["studio"],
+                                      grade=r["grade"], result=r["outcome"], score=r["score"],
+                                      teachers=r["teachers"], unresolved=r["unresolved"]))
+    Student.objects.bulk_update(list(updates.values()), ["name", "status"], batch_size=400)
+    ObsRecord.objects.bulk_create(previous, update_conflicts=True, unique_fields=["student", "period"],
+                                  update_fields=["term", "studio", "grade", "result", "score", "teachers", "unresolved"])
 
 
-def histories(before=""):
+def histories(before="", *, finalized=False):
     """Her dönemi tek kez say. OBS başarı kaydı aynı dönem için önceliklidir."""
     from .jury import result
     history = defaultdict(dict)
@@ -195,17 +219,17 @@ def histories(before=""):
     for c in Course.objects.filter(published_at__isnull=False, studio__in=STUDIOS).order_by("pk"):
         if limit and term_parts(c.term)["sort"][:2] >= limit:
             continue
-        # Flask course_results gibi: gruplu her kayıt sayılır; jüri sonucu yoksa "bekliyor".
-        entries = Enrollment.objects.filter(course=c, group__isnull=False).select_related("jury__entry__course").prefetch_related(
-            "jury__reviews", "group__teachers").order_by("pk")
+        entries = (Enrollment.objects.filter(course=c, group__isnull=False).select_related("course", "jury")
+                   .prefetch_related("jury__reviews", "jury__guest_entries__guest", "group__guests", "group__teachers")
+                   .order_by("pk"))
         for e in entries:
-            it = result(e.jury) if hasattr(e, "jury") else None
+            waiting_close = finalized and not c.closed
+            it = result(e.jury) if not waiting_close and hasattr(e, "jury") else None
             outcome = "pending"
             if it and it["grade"] is not None and it["status"] in ("Tamam", "Hakem kararı"):
-                passed = rules.success(it["final"], it["grade"], it["below_min"], 50) == "Geçti"
-                outcome = "pass" if passed else "fail"
+                outcome = "pass" if it["success"] == "Geçti" else "fail"
             history[e.student_id][academic_key(c.term)] = dict(
-                studio=c.studio, term=c.term, result=outcome, grade="", source="MODULUS",
+                studio=c.studio, term=c.term, result=outcome, grade="", source="MODULUS", waiting_close=waiting_close,
                 score=it["grade"] if outcome != "pending" else None,
                 teachers=sorted(t.pk for t in e.group.teachers.all()), unresolved=[])
     for r in ObsRecord.objects.order_by("period", "pk"):
@@ -230,8 +254,8 @@ def histories(before=""):
     return ordered
 
 
-def population(before=""):
-    histories_by_id = histories(before)
+def population(before="", *, finalized=False):
+    histories_by_id = histories(before, finalized=finalized)
     rows = []
     for s in Student.objects.order_by("number"):
         h = histories_by_id.get(s.pk, [])
@@ -242,6 +266,8 @@ def population(before=""):
             reason = "Pasif hesap"
         elif status in EXCLUDE:
             reason = STATUSES[status]
+        elif prev.get("waiting_close"):
+            reason = "Dönem kapanışı bekleniyor"
         elif status == "pending" or outcome == "pending":
             reason = "İnceleme bekliyor"
         elif outcome in ("pass", "fail"):
@@ -273,9 +299,14 @@ def review_context(review, kind, rows, people):
     for r in review:
         for key, name, options in r["pick"]:
             matches.setdefault(name, (key, options))
-    return dict(review=review, kind=kind, raw=json.dumps(rows, ensure_ascii=False),
+        r["matched"] = [label(people[uid]) for uid in r["teachers"] if uid in people]
+    grades = {r["grade_key"]: r["grade"] for r in review if r.get("grade_key")}
+    return dict(review=review, kind=kind, raw=json.dumps(rows, ensure_ascii=False, separators=(",", ":")), grades=grades,
+                new_students=len({r["number"] for r in review if not r["sid"]}),
+                student_count=len({r["number"] for r in review}),
+                staff_options=[(uid, label(u), u.username) for uid, u in people.items()],
                 errors=sum(bool(r["errors"]) for r in review),
-                matches=[(key, name, [(uid, label(people[uid])) for uid in options])
+                matches=[(key, name, [(uid, f"{label(people[uid])} · {people[uid].username}") for uid in options])
                          for name, (key, options) in matches.items()])
 
 
@@ -288,9 +319,28 @@ def read_upload(upload):
         raise ValueError("Dosya okunamadı. Excel'de yeni bir .xlsx veya .csv dosyası olarak kaydedip tekrar deneyin.") from exc
 
 
+def resolve_teacher(name, selected):
+    if not name or not selected.isdecimal() or int(selected) not in teachers():
+        raise ValueError("Geçmişteki yürütücü için bir hesap seçin.")
+    records = list(ObsRecord.objects.select_for_update().filter(unresolved__contains=[name]))
+    if not records:
+        raise ValueError("Bu ad daha önce eşleştirildi. Listeyi kontrol edin.")
+    for record in records:
+        record.teachers = list(dict.fromkeys([*record.teachers, int(selected)]))
+        record.unresolved = [other for other in record.unresolved if other != name]
+    ObsRecord.objects.bulk_update(records, ["teachers", "unresolved"], batch_size=400)
+    return len(records)
+
+
 def _post(request, context):
     f, session = request.POST, request.session
     act = f.get("act")
+    if act == "resolve_teacher":
+        uid = f.get("teacher", "")
+        count = resolve_teacher(f.get("name", ""), uid)
+        log(request.user, "Geçmiş yürütücü eşleştirmesi", f"Hesap {uid} · {count} dönem kaydı")
+        messages.success(request, f"{count} dönem kaydı yürütücü hesabıyla eşleştirildi.")
+        return redirect("pool")
     if act == "student":
         sid = f.get("sid", "")
         set_student(int(sid) if sid.isdigit() else None, sheet.clean(f.get("number")), sheet.clean(f.get("name")),
@@ -298,12 +348,20 @@ def _post(request, context):
         messages.success(request, "Öğrenci bilgileri kaydedildi.")
         return redirect("pool")
     kind = f.get("kind")
-    if act not in ("preview", "import") or kind not in HEADERS:
+    if act not in ("preview", "import") or kind not in IMPORT_HEADERS:
         raise ValueError("Aktarım türünü seçin.")
     if act == "preview":
         upload = request.FILES.get("file")
-        grid = read_upload(upload) if upload else sheet.parse_text(f.get("text", ""))
-        rows = parse(grid, kind)
+        text = f.get("text", "")
+        if upload and text.strip():
+            raise ValueError("Tek kaynak seçin. Dosya yükleyecekseniz yapıştırılan metni temizleyin.")
+        grid = read_upload(upload) if upload else sheet.parse_text(text)
+        if kind == "initial":
+            rows = initial_history.parse_initial(grid, f.get("threshold", ""))
+        elif kind == "history" and grid and any(column(c) in ("name", "first") for c in grid[0]):
+            rows = initial_history.parse_initial(grid)
+        else:
+            rows = parse(grid, kind)
         review = preview(rows, kind)
         session["karne_payload"] = fingerprint([kind, rows])
         session["karne_preview"] = fingerprint([kind, rows, review])
@@ -325,15 +383,17 @@ def _post(request, context):
         for key, name, _ in r["pick"]:
             pending.setdefault(name, key)
     choices = {key: f.get(pending[name], "") for r in review for key, name, _ in r["pick"]}
+    choices.update({r["grade_key"]: f.get(r["grade_key"], "") for r in review if r.get("grade_key")})
     reviewed = preview(rows, kind, choices)
     if any(r["errors"] for r in reviewed):
         context.update(review_context(reviewed, kind, rows, teachers()), status=422)
         return None
     apply_import(reviewed)
+    log(request.user, "Karne aktarımı", f"{kind} · {len(reviewed)} satır")
     session.pop("karne_payload", None)
     session.pop("karne_preview", None)
     messages.success(request, f"{len(rows)} kayıt aktarıldı.")
-    return redirect("pool")
+    return redirect("plans" if kind == "initial" else "pool")
 
 
 @login_required
@@ -352,24 +412,32 @@ def page(request):
         except ValueError as exc:
             context.update(error=str(exc), status=422)
     people = teachers()
-    rows = population()
+    rows = population(finalized=True)
     for row in rows:
+        for record in row["history"]:
+            record["names"] = [label(people[uid]) for uid in record["teachers"] if uid in people]
+            record["outcome"] = RESULTS[record["result"]]
         last = row["history"][-1] if row["history"] else None
         row["last_text"] = last and " · ".join(x for x in (
             "STD " + last["studio"], last["term"], RESULTS[last["result"]], last["grade"],
             number_format(last["score"], 1) if last["score"] is not None else "", last["source"]) if x)
         row["status_label"] = STATUSES[row["status"]]
         row["staff"] = ", ".join(label(people[u]) for u in dict.fromkeys(row["last"]) if u in people)
-    context.update(rows=rows, statuses=STATUSES, headers=HEADERS)
+    unresolved = Counter(name for names in ObsRecord.objects.exclude(unresolved=[]).values_list("unresolved", flat=True)
+                         for name in set(names))
+    context.update(rows=rows, statuses=STATUSES, headers=HEADERS, unresolved=sorted(unresolved.items()),
+                   staff_accounts=[(uid, label(u), u.username) for uid, u in people.items()] if unresolved else [],
+                   initial=request.GET.get("ilk") == "1" or request.POST.get("kind") == "initial")
     return render(request, "studios/pool.html", context, status=context.pop("status", 200))
 
 
 @login_required
 @permission_required("studios.manage_karne", raise_exception=True)
 def template(request, kind):
-    if kind not in HEADERS:
+    if kind not in IMPORT_HEADERS:
         raise Http404
-    data = xlsx.make_book([("Aktarım", [HEADERS[kind]])], text_cols={0}, formatted=True)
+    data = (initial_history.workbook() if kind == "initial" else
+            xlsx.make_book([("Aktarım", [HEADERS[kind]])], text_cols={0}, formatted=True))
     response = HttpResponse(data, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response["Content-Disposition"] = f'attachment; filename="Karne_{kind}.xlsx"'
     return response

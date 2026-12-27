@@ -3,23 +3,31 @@
 {% block content %}
 <a href="{% url 'plans' %}">← Karne</a>
 <h1>Öğrenci havuzu ve başarı geçmişi</h1>
-<div class="k-actions"><a class="btn clay" href="#ekle">+ Öğrenci ekle</a><a class="btn ghost" href="#aktar">Excel'den toplu aktar</a></div>
+<div class="k-actions"><a class="btn clay" href="#ekle">+ Öğrenci ekle</a><a class="btn ghost" href="#aktar">Excel'den toplu aktar</a><a class="btn ghost" href="?ilk=1#gecmis">Geçmiş dönemleri aktar</a></div>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if review %}
-<form method="post" class="card">{% csrf_token %}
+<form method="post" class="card" enctype="multipart/form-data">{% csrf_token %}
 <h2>Aktarım önizlemesi · {{ review|length }} satır{% if errors %} · {{ errors }} hatalı{% endif %}</h2>
 <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="data" value="{{ raw }}">
+<p>{{ student_count }} öğrenci · {{ new_students }} yeni öğrenci. Kayıtlar onayınızdan sonra işlenecek.</p>
+{% if grades %}<h3>Sonucu boş olan harf notları</h3>
+<p>Her harf için bir kez seçin. Bu seçim yalnızca sonucu boş olan satırlara uygulanır.</p>
+<div class="row">{% for key, grade in grades.items %}<label>{{ grade }}<select name="{{ key }}" required>
+<option value="">Sonuç seçin</option><option>Geçti</option><option>Kaldı</option><option>Bekliyor</option>
+</select></label>{% endfor %}</div>{% endif %}
 {% if matches %}<h3>Yürütücü eşleştirme</h3>
 {% for key,name,options in matches %}
 <label>{{ name }}<select name="{{ key }}" required><option value="">Hesap seçin</option>
-{% for uid,text in options %}<option value="{{ uid }}">{{ text }}</option>{% endfor %}
-<option value="unknown">Eksik olarak kaydet</option></select></label>
+{% if options %}<optgroup label="Önerilen hesaplar">{% for uid,text in options %}<option value="{{ uid }}">{{ text }}</option>{% endfor %}</optgroup>{% endif %}
+<optgroup label="Tüm yürütücüler">{% for uid,text,username in staff_options %}<option value="{{ uid }}">{{ text }} · {{ username }}</option>{% endfor %}</optgroup>
+<option value="unknown">Sadece adı sakla · dağıtımda hesaba katma</option></select></label>
 {% endfor %}{% endif %}
 <div class="tablebox"><table>
-<tr><th>Satır</th><th>Öğrenci</th><th>Dönem</th><th>Stüdyo</th><th>Sonuç</th><th>Puan</th><th>Durum</th><th>Kontrol</th></tr>
+<tr><th>Satır</th><th>Öğrenci</th><th>Dönem</th><th>Stüdyo</th><th>Yürütücüler</th><th>Sonuç</th><th>Puan</th><th>Durum</th><th>Kontrol</th></tr>
 {% for r in review %}<tr>
 <td>{{ r.line }}</td><td>{{ r.number }} · {{ r.name }}</td><td>{{ r.term }}</td><td>{{ r.studio }}</td>
-<td>{{ r.grade }} {{ r.result }}</td><td>{{ r.score|default_if_none:"" }}</td><td>{{ r.status }}</td>
+<td>{{ r.matched|join:", " }}{% for key,name,options in r.pick %}<br>{{ name }} · hesap seçin{% endfor %}</td>
+<td>{{ r.grade }} {% if r.grade_key %}· yukarıdan seçin{% else %}{{ r.result }}{% endif %}</td><td>{{ r.score|default_if_none:"" }}</td><td>{{ r.status }}</td>
 <td>{% for e in r.errors %}<strong>{{ e }}</strong><br>{% endfor %}{% for w in r.warnings %}{{ w }}<br>{% endfor %}{% if not r.errors and not r.warnings %}Hazır{% endif %}</td>
 </tr>{% endfor %}</table></div>
 {% if errors %}<p>İşaretli satırları kaynak dosyada düzeltip yeniden önizleyin. Hiçbir kayıt değişmedi.</p>
@@ -27,7 +35,23 @@
 <a href="{% url 'pool' %}">Vazgeç</a>
 </form>
 {% endif %}
-<details class="card" id="aktar" {% if not rows %}open{% endif %}><summary>Excel veya OBS aktarımı</summary>
+<details class="card" id="gecmis" {% if initial and not review %}open{% endif %}>
+<summary>İlk kurulum · Öğrenciler ve geçmiş stüdyoları</summary>
+<p>Her satıra bir öğrencinin bir dönemdeki stüdyosunu yazın. Havuzda olmayan öğrenciler ad soyadlarıyla eklenir. Bu işlem giriş hesabı açmaz.</p>
+<p><a class="btn ghost" href="{% url 'pool_template' 'initial' %}">Örnekli Excel şablonunu indir</a></p>
+<div class="tablebox"><table class="fit"><thead><tr><th>Öğrenci no</th><th>Ad soyad</th><th>Dönem</th><th>Stüdyo</th><th>Yürütücü</th><th>Harf notu</th><th>Puan</th><th>Sonuç</th></tr></thead>
+<tbody><tr><td>00001</td><td>Örnek Öğrenci</td><td>2025 Güz</td><td>STD III</td><td>hoca2</td><td>BB</td><td>82</td><td>Geçti</td></tr></tbody></table></div>
+<p class="small">Yürütücü için ad soyad, kullanıcı adı veya e-posta yazın. Birlikte yürüten hocalar için “Yürütücü 2” ve “Yürütücü 3” sütunları kullanılabilir. Sonuç alanına Geçti, Kaldı veya Bekliyor yazabilirsiniz.</p>
+<form method="post" enctype="multipart/form-data" action="?ilk=1">{% csrf_token %}
+<input type="hidden" name="kind" value="initial">
+<label>Geçmiş dönem dosyası<input type="file" name="file" accept=".xlsx,.xlsm,.csv,.txt"></label>
+<label>Veya Excel tablosunu yapıştırın<textarea rows="5" name="text" placeholder="Öğrenci no&#9;Ad soyad&#9;Dönem&#9;Stüdyo&#9;Yürütücü&#9;Harf notu&#9;Puan&#9;Sonuç">{% if initial and not review %}{{ request.POST.text }}{% endif %}</textarea></label>
+<details><summary>Sonucu boş satırlar için sayısal geçme sınırı kullan</summary>
+<p class="small">Yalnızca geçme kuralı tüm dönemlerde aynıysa kullanın. Puan sınıra eşit veya üzerindeyse geçti kabul edilir. Yazılmış sonuçlar korunur.</p>
+<label>Geçme sınırı (isteğe bağlı)<input name="threshold" type="number" min="0" max="100" step="0.01" value="{{ request.POST.threshold }}"></label></details>
+<button name="act" value="preview">Geçmişi önizle</button></form>
+</details>
+<details class="card" id="aktar" {% if not rows and not initial %}open{% endif %}><summary>Excel veya OBS aktarımı</summary>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
 <label>Aktarım türü<select name="kind">
 <option value="pool">Öğrenci havuzu</option><option value="history">Başarı geçmişi (yürütücülü)</option><option value="obs">OBS dönem sonucu</option></select></label>
@@ -44,12 +68,23 @@
 <label>Öğrenci durumu<select name="status">{% for key,text in statuses.items %}<option value="{{ key }}" {% if key == "new" %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
 <label><input type="checkbox" name="active" value="1" checked> Etkin</label>
 <button name="act" value="student">Ekle</button></form></details>
+{% if unresolved %}<section class="card" id="eslesme">
+<h2>Hesabı eşleşmemiş yürütücüler</h2>
+<p>Bir hesabı seçtiğinizde bu adın geçtiği tüm eksik kayıtlar eşleşir. Sonraki dağıtımda bu hoca da dikkate alınır. Adı aynı olan farklı kişiler için dosyada kullanıcı adı kullanarak ilgili satırları yeniden aktarın.</p>
+{% for name,count in unresolved %}<form method="post" class="assignment">{% csrf_token %}
+<input type="hidden" name="name" value="{{ name }}"><b>{{ name }} · {{ count }} kayıt</b>
+<select name="teacher" required aria-label="{{ name }} için hesap"><option value="">Yürütücü hesabı seçin</option>
+{% for uid,full,username in staff_accounts %}<option value="{{ uid }}">{{ full }} · {{ username }}</option>{% endfor %}</select>
+<button name="act" value="resolve_teacher">Hesapla eşleştir</button></form>{% endfor %}</section>{% endif %}
 <section class="card"><h2>{{ rows|length }} öğrenci</h2>
 {% for row in rows %}
 <div class="assignment">
 <div><b>{{ row.name }}</b>{% if not row.active %} · <strong>Pasif</strong>{% endif %}<br>
 <small>{{ row.number }} · {{ row.status_label }}{% if row.last_text %} · Son: {{ row.last_text }}{% endif %}{% if row.staff %} · {{ row.staff }}{% endif %}</small><br>
 <small>{% if row.suggested %}Önerilen stüdyo: STD {{ row.suggested }}{% else %}{{ row.reason }}{% endif %}{% if row.missing %} · Geçmiş eksik{% endif %}</small></div>
+{% if row.history %}<details><summary>Geçmiş · {{ row.history|length }} kayıt</summary>
+{% for h in row.history %}<p><b>{{ h.term|default:"Başlangıç" }} · STD {{ h.studio }}</b> · {{ h.outcome }} {{ h.grade }}{% if h.score != None %} · {{ h.score }} puan{% endif %} · {{ h.source }}<br>
+{{ h.names|join:", "|default:"Yürütücü eşleşmedi" }}{% if h.unresolved %} · Eşleşmeyen {{ h.unresolved|join:", " }}{% endif %}</p>{% endfor %}</details>{% endif %}
 <details><summary>Düzenle</summary>
 <form method="post">{% csrf_token %}<input type="hidden" name="sid" value="{{ row.sid }}">
 <label>Ad soyad<input name="name" value="{{ row.name }}" required maxlength="100"></label>

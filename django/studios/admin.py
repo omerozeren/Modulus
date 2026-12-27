@@ -11,6 +11,10 @@ class CourseAdmin(admin.ModelAdmin):
     list_filter = ("closed", "term")
     search_fields = ("studio", "term")
 
+    def has_delete_permission(self, request, obj=None):
+        # Akademik kayıt ve sürüm kontrolleri yalnızca stüdyo yönetimindeki silme formunda yapılır.
+        return False
+
     def save_model(self, request, obj, form, change):
         if change:
             # Açık kalan bir yönetim formu Karne sürümünü veya kesinleştirmeyi geri alamaz.

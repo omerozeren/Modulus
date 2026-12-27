@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 
@@ -100,6 +100,9 @@ class StudioChoice(models.Model):
         constraints = [models.UniqueConstraint(fields=["student", "period"], name="unique_choice_period")]
 
 
+EXAMS = {"vize1": "1. Vize", "vize2": "2. Vize", "final": "Final"}
+
+
 class StudioGroup(models.Model):
     course = models.ForeignKey(Course, related_name="groups", verbose_name="Stüdyo", on_delete=models.CASCADE)
     code = models.CharField("Grup kodu", max_length=20)
@@ -107,6 +110,12 @@ class StudioGroup(models.Model):
     capacity = models.PositiveIntegerField("Kapasite", default=12, validators=[MinValueValidator(1)])
     # Ortak yürüyen gruplar tek birimdir (ör. "A+B"); boşsa grubun kendi kodu.
     unit = models.CharField(max_length=200, blank=True, default="")
+    vize1_weight = models.PositiveSmallIntegerField(default=80, validators=[MaxValueValidator(100)])
+    vize2_weight = models.PositiveSmallIntegerField(default=80, validators=[MaxValueValidator(100)])
+    final_weight = models.PositiveSmallIntegerField(default=80, validators=[MaxValueValidator(100)])
+
+    def teacher_weight(self, exam):
+        return getattr(self, f"{exam}_weight")
 
     class Meta:
         verbose_name = "Grup"
@@ -160,7 +169,7 @@ class Enrollment(models.Model):
         super().save(*args, **kwargs)
 
 
-KINDS = {"vize1": "1. Vize", "vize2": "2. Vize", "final": "Final", "surec": "Süreç dosyası"}
+KINDS = {**EXAMS, "surec": "Süreç dosyası"}
 
 
 class Deadline(models.Model):
@@ -200,21 +209,21 @@ class Jury(models.Model):
     # Koordinatörün gerekçeyle hakeme gönderdiği proje.
     manual_flag = models.BooleanField(default=False)
     manual_reason = models.CharField(max_length=400, blank=True)
-    # Kilitli fiziksel jüri dökümü: [{"guest": 0 (yürütücü) ya da konuk, "levels": [...], "score": puan}]
+    # Kilitlenen finalin ekip dökümü: [{"guest": 0 (yürütücü) ya da konuk, "levels": [...], "score": puan}]
     panel = models.JSONField(null=True)
     final = models.FloatField(null=True)
     reason = models.TextField(blank=True)
 
 
 class Review(models.Model):
-    ROLES = {"team": "Fiziksel jüri", "first": "Bağımsız jüri 1",
+    ROLES = {"team": "Final yürütücü değerlendirmesi", "first": "Bağımsız jüri 1",
              "second": "Bağımsız jüri 2", "referee": "Hakem"}
     jury = models.ForeignKey(Jury, related_name="reviews", on_delete=models.CASCADE)
     role = models.CharField(max_length=10, choices=ROLES)
-    # Bağımsız görevde atanmamışsa boş; fiziksel jüride kilitleyen yürütücü.
+    # Bağımsız görevde atanmamışsa boş; ekipte kilitleyen yürütücü.
     reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
     levels = models.JSONField(default=list)
-    # Kilitlenince yazılır. Fiziksel jüride yürütücü ve konuk puanlarının eşit ortalamasıdır, düzeyler ortalamadır.
+    # Kilitlenince yazılır. Ekip puanı ve düzeyler sınav ağırlığını içerir.
     score = models.FloatField(null=True)
     note = models.TextField(blank=True)
     version = models.PositiveIntegerField(default=0)
@@ -252,6 +261,7 @@ class JuryGuest(models.Model):
     """Grubun yürütücüsünün davet ettiği konuk jüri üyesi. Hesabı yoktur; notunu yürütücü girer."""
     course = models.ForeignKey(Course, on_delete=models.CASCADE)
     group = models.ForeignKey(StudioGroup, related_name="guests", on_delete=models.CASCADE)
+    exam = models.CharField(max_length=8, choices=EXAMS, default="final")
     name = models.CharField(max_length=100)
     institution = models.CharField(max_length=150, blank=True)
     invited_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="+", null=True, on_delete=models.SET_NULL)

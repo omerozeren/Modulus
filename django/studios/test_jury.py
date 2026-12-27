@@ -150,7 +150,7 @@ class JuryTests(TestCase):
 
     def test_home_cards(self):
         self.vote(self.team, 3)
-        self.assertContains(self.client.get("/"), "Grubum · 1/1 fiziksel jüri kilitli")
+        self.assertContains(self.client.get("/"), "Final · 1/1 not kilitlendi")
         self.client.force_login(self.coord)
         self.assertContains(self.client.get("/"), "1 eksik")
         self.client.force_login(self.a)
@@ -405,7 +405,95 @@ class GuestJuryTests(TestCase):
             data["seen"] = json.dumps(seen)
         return self.client.post(self.vote_url, data)
 
-    def test_guest_flow_and_equal_average(self):
+    def test_exam_scope_and_weighted_midterm(self):
+        from .evidence_views import guest_report
+        from .guests import contributions
+        first, second = "?sinav=vize1", "?sinav=vize2"
+        vize = f"/studyo/{self.course.pk}/vize/"
+        for name in ("Selin Konuk", "Oya Konuk"):
+            self.client.post(self.list + first, dict(action="add", name=name))
+        g1, g2 = self.entry.group.guests.filter(exam="vize1").order_by("pk")
+        page = self.client.get(self.form + first)
+        self.assertContains(page, 'type="radio"', count=70)
+        self.assertNotContains(page, "Mert Misafir")
+        self.assertNotContains(self.client.get(self.form + second), "Selin Konuk")
+        self.assertEqual(self.client.post(self.form + second, self.guest(g1, 3)).status_code, 404)
+        self.assertEqual(self.client.post(self.list + second, dict(action="toggle", guest=g1.pk)).status_code, 404)
+        self.assertEqual(self.client.post(self.list + second, dict(action="weight", weight=66,
+                                                                  sinav="vize1")).status_code, 404)
+        v1, v2 = f"v1_{self.entry.pk}", f"v2_{self.entry.pk}"
+        self.client.post(vize + first, {v1: "70", v2: "55"})
+        self.panel.refresh_from_db()
+        self.assertEqual((self.panel.midterm1, self.panel.midterm2), (70, None))
+        self.assertIsNone(result(self.panel)["exams"][0]["value"])
+        self.client.post(vize + second, {v2: "80"})
+        self.client.post(self.form, dict(self.guest(self.g1, 2), action="draft"))
+        data = dict(self.guest(g1, 4), **self.guest(g2, 2), action="confirm_final")
+        self.assertRedirects(self.client.post(self.form + first, data), vize + first)
+        from .models import GuestDraft
+        self.assertTrue(GuestDraft.objects.filter(guest=self.g1).exists())
+        self.panel.refresh_from_db()
+        self.assertEqual(result(self.panel)["exams"][0]["value"], 71)
+        self.client.post(self.list + first, dict(action="weight", weight=60, previous=80))
+        self.client.post(self.list + first, dict(action="weight", weight=50, previous=80))
+        self.client.post(self.list + first, dict(action="weight", weight=101))
+        self.panel.refresh_from_db()
+        self.assertEqual(result(self.panel)["vize"], 76)
+        self.assertEqual(self.panel.midterm1, 70)
+        self.assertEqual(self.panel.entry.group.final_weight, 80)
+        self.assertContains(self.client.get(vize + first), "Yürütücü %60")
+        self.assertContains(self.client.get(vize + second), "Yürütücü %80")
+        self.assertEqual([row["diff"] for row in contributions(self.course)], [None, None, 30, -20])
+        self.assertEqual(list(guest_report(self.course))[-1][3], "1. Vize")
+        self.client.force_login(self.coord)
+        summary = f"/studyo/{self.course.pk}/juri/" + first
+        overview = self.client.get(summary)
+        self.assertContains(overview, "Yürütücü %60")
+        self.assertContains(overview, "Oya Konuk")
+        self.assertNotContains(overview, "Mert Misafir")
+        self.assertEqual(self.client.post(summary, dict(action="distribute")).status_code, 403)
+        self.client.force_login(self.team)
+        self.assertEqual(self.client.post(self.form + first, dict(action="clear:" + str(g1.pk),
+                                                                 **self.guest(g1, version=1))).status_code, 302)
+        self.assertIsNone(result(self.panel)["exams"][0]["value"])
+        self.client.force_login(self.a)
+        self.assertEqual(self.client.post(self.list + first, dict(action="weight", weight=0)).status_code, 404)
+
+    def test_final_lock_and_midterm_independence(self):
+        self.client.post(self.list, dict(action="weight", weight=60))
+        self.client.post(self.form, dict(self.guest(self.g1, 4), **self.guest(self.g2, 2), action="confirm"))
+        self.assertEqual(self.lock(self.team, level=2).status_code, 302)
+        self.panel.refresh_from_db()
+        self.assertEqual(self.panel.reviews.get(role="team").score, 60)
+        self.assertEqual([r["weight"] for r in self.panel.panel], [60, 20, 20])
+        self.client.post(self.list, dict(action="weight", weight=20))
+        self.assertContains(self.client.get(self.list), "Yürütücü %60")
+        self.client.post(self.list + "?sinav=vize2", dict(action="add", name="Son Konuk"))
+        g = self.entry.group.guests.get(exam="vize2")
+        self.client.post(self.form + "?sinav=vize2", dict(self.guest(g, absent=True), action="confirm"))
+        self.panel.midterm2 = 50
+        self.panel.save()
+        self.assertEqual(result(self.panel)["exams"][1]["value"], 50)
+        self.assertTrue(self.panel.guest_entries.filter(guest=g, status="katilmadi").exists())
+
+    def test_task_cards_and_step_links(self):
+        from .jury import ensure_panels
+        Enrollment.objects.create(course=self.course, group=self.entry.group,
+                                  student=Student.objects.create(number="6", name="Başka Öğrenci"))
+        ensure_panels(self.course)
+        page = self.client.get("/juri/")
+        for label in ("1. Vize", "2. Vize", "Final"):
+            self.assertContains(page, f"<b>{label}</b>", count=1)
+        self.assertNotContains(page, "<h2>Bağımsız değerlendirme</h2>")
+        self.assertNotContains(page, "<h2>Hakemlik</h2>")
+        root = f"/studyo/{self.course.pk}/"
+        page = self.client.get(root + "final/")
+        for title in ("Final teslim tarihi", "Süreç teslim tarihi", "Konuk jüri not girişi", "Yürütücü not girişi"):
+            self.assertContains(page, title)
+        self.assertContains(self.client.get(root + "devamsizlik/"), "Dönem devamsızlığı")
+        self.assertContains(self.client.get(root + "vize/?sinav=vize2"), "2. vize not girişi")
+
+    def test_guest_flow_and_weighted_average(self):
         self.assertRedirects(self.client.get(self.vote_url), self.form)
         self.assertEqual(self.lock(self.team).status_code, 409)  # bekleyen konuk varken kilitlenmez
         partial = {**self.guest(self.g1, 4), f"g{self.g2.pk}_v": 0}
@@ -427,7 +515,7 @@ class GuestJuryTests(TestCase):
         seen = {str(e.guest_id): str(e.version) for e in self.panel.guest_entries.all()}
         self.assertEqual(self.lock(self.team, seen=seen).status_code, 302)
         team = self.panel.reviews.get(role="team")
-        self.assertEqual((team.score, team.levels[0], team.reviewer), (87.5, 3.5, self.team))
+        self.assertEqual((team.score, team.levels[0], team.reviewer), (80, 3.2, self.team))
         self.assertIn("Konuk Selin Konuk: Güçlü kesit", team.note)
         self.panel.refresh_from_db()
         self.assertEqual([row["guest"] for row in self.panel.panel], [0, self.g1.pk])
@@ -436,7 +524,7 @@ class GuestJuryTests(TestCase):
         for user in (self.a, self.b):
             self.client.force_login(user)
             self.client.post(self.vote_url, dict(action="lock", version=0, **{f"k{i}": 3 for i in range(7)}))
-        self.assertEqual(result(Jury.objects.get(pk=self.panel.pk))["mean"], 81.3)  # 87,5×0,5 + 75×0,25 + 75×0,25
+        self.assertEqual(result(Jury.objects.get(pk=self.panel.pk))["mean"], 77.5)  # 80×0,5 + 75×0,25 + 75×0,25
         self.client.force_login(self.coord)
         self.assertContains(self.client.get(f"/studyo/{self.course.pk}/juri/"), "+25,0")
 
@@ -450,7 +538,7 @@ class GuestJuryTests(TestCase):
         self.client.force_login(self.coord)
         self.client.post(f"/studyo/{self.course.pk}/juri/", dict(action="reopen", review=team.pk, reason="Ekip notu hatalı"))
         log = team.reopens.get()
-        self.assertEqual((log.old_score, len(log.old_panel)), (87.5, 2))
+        self.assertEqual((log.old_score, len(log.old_panel)), (80, 2))
         statuses = dict(self.panel.guest_entries.values_list("guest__name", "status"))
         self.assertEqual(statuses, {"Selin Konuk": "puan", "Mert Misafir": "katilmadi", "Yeni Konuk": "katilmadi"})
         self.client.force_login(self.team)
@@ -458,4 +546,4 @@ class GuestJuryTests(TestCase):
         seen = {str(e.guest_id): str(e.version) for e in self.panel.guest_entries.all()}
         self.assertEqual(self.lock(self.co, level=2, seen=seen, version=2).status_code, 302)
         log.refresh_from_db()
-        self.assertEqual((log.new_score, log.relocked_by), (75, self.co))  # (50 + 100) / 2
+        self.assertEqual((log.new_score, log.relocked_by), (60, self.co))  # 50 × %80 + 100 × %20

@@ -18,14 +18,16 @@ LOCKED = "Puanlama başladığı için geçme sınırı, ağırlıklar, baraj, f
 
 
 def scored(course):
-    return Review.objects.filter(jury__entry__course=course, locked__isnull=False).exists()
+    from .models import GuestEntry
+    return (Review.objects.filter(jury__entry__course=course, locked__isnull=False).exists()
+            or GuestEntry.objects.filter(jury__entry__course=course, status="puan").exists())
 
 
 def close_issues(course):
     """Flask service.close_issues: dönemi kapatmayı engelleyen eksikler (devamsızlar hariç)."""
     out = []
     panels = (Jury.objects.filter(entry__course=course, entry__inactive=False, entry__absent=False)
-              .select_related("entry__student", "entry__group", "entry__course").prefetch_related("reviews")
+              .select_related("entry__student", "entry__group", "entry__course").prefetch_related("reviews", "guest_entries__guest", "entry__group__guests")
               .order_by("entry__group__code", "entry__student__number"))
     for panel in panels:
         e, it = panel.entry, result(panel)
@@ -33,7 +35,8 @@ def close_issues(course):
         if course.vize_weight > 0:
             for k, ex in enumerate(it["exams"], 1):
                 if ex["value"] is None:
-                    out.append(f"{who}: {k}. vize notu eksik ({rules.VIZE_CLOSE_REASON[ex['code']]})")
+                    reason = ex["text"] if ex.get("pending") else rules.VIZE_CLOSE_REASON[ex["code"]]
+                    out.append(f"{who}: {k}. vize notu eksik ({reason})")
         reviews = {r.role: r for r in panel.reviews.all()}
         unassigned = sum(1 for k in INDEPENDENT if k not in reviews or reviews[k].reviewer_id is None)
         if unassigned:
@@ -112,6 +115,10 @@ def page(request, pk):
                     course.closed = True
                     course.save(update_fields=["closed"])
                     msg = "Dönem kapatıldı. Notlar artık değiştirilemez."
+                    from .suggest import following_term
+                    term = following_term(course.term)
+                    if term:
+                        msg += f" {term} için öğrenci önerileri Karne ekranında hazır."
                 elif act in ("rules", "criteria"):
                     if scored(course):
                         raise ValueError(LOCKED)

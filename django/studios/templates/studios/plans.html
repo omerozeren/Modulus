@@ -3,9 +3,23 @@
 {% block content %}
 <h1>Karne ve dönem planlama</h1>
 <div class="k-actions"><a class="btn clay" href="{% if user.is_superuser %}{% url 'student_accounts' %}{% else %}{% url 'pool' %}{% endif %}#ekle">+ Öğrenci ekle</a><a class="btn ghost" href="{% url 'pool' %}#aktar">Excel'den toplu aktar</a><a class="btn ghost" href="{% url 'pool' %}">Öğrenci havuzu ve başarı geçmişi</a></div>
-<p class="small">Sıra: öğrencileri havuza ekleyin → dönem önerisini açın ya da stüdyo planında numaraları ekleyin → dağıtıp kesinleştirin.</p>
+{% if upcoming %}<section class="card">
+<h2>Gelecek dönem önerisi · {{ upcoming.term }}</h2>
+{% if upcoming.error %}<p role="alert">{{ upcoming.error }}</p>{% else %}
+<p>{{ upcoming.previous }} ve önceki dönemlerin sonuçlarına göre <strong>{{ upcoming.count }} öğrenci</strong> planlanıyor. {{ upcoming.changes }} değişiklik onay bekliyor.</p>
+<div class="row">{% for code,n in upcoming.groups %}<span class="chip Tamam">STD {{ code }} · {{ n }} öğrenci</span>{% endfor %}</div>
+{% if upcoming.waiting %}<p class="small">{{ upcoming.waiting }} öğrenci için sonuç veya komisyon kontrolü gerekiyor.</p>{% endif %}
+<p>Geçenler bir üst stüdyoya, kalanlar aynı stüdyoya önerilir. STD VIII’i geçenler listeden çıkar. Komisyon seçimleri korunur.</p>
+<a class="btn clay" href="{% url 'suggest' %}?donem={{ upcoming.term|urlencode }}">Önerileri incele ve düzenle</a>
+{% endif %}</section>{% endif %}
+<section class="card">
+<h2>İlk kurulum · Geçmiş stüdyolar</h2>
+<p>Öğrencileri, önceki stüdyolarını, yürütücülerini ve notlarını tek Excel dosyasıyla veya kopyalayıp yapıştırarak aktarın.</p>
+<div class="row"><a class="btn ghost" href="{% url 'pool' %}?ilk=1#gecmis">Geçmiş dönemleri aktar</a>
+<a href="{% url 'pool_template' 'initial' %}">Örnekli Excel şablonu</a></div>
+</section>
 <form class="card" method="get" action="{% url 'suggest' %}">
-<h2>Dönem önerisi</h2>
+<h2>Başka bir dönem için öneri</h2>
 <p>Havuzdaki öğrencileri başarı geçmişine göre önerilen stüdyolara yerleştirir.{% for term in terms %} <a href="{% url 'suggest' %}?donem={{ term|urlencode }}">{{ term }}</a>{% endfor %}</p>
 <label>Dönem<input name="donem" required placeholder="2026 Güz veya 2026–2027 Bahar"></label>
 <button>Öneriyi aç</button></form>
@@ -14,7 +28,7 @@
 <a class="card studio" href="{% url 'plan' course.pk %}">
 <small>{{ course.term }} · {% if course.published_at %}Kesinleşti{% else %}Taslak{% endif %}</small>
 <h2>Stüdyo {{ course.studio }} <span aria-hidden="true">→</span></h2>
-{{ course.total }} öğrenci
+{{ course.total }} öğrenci{% if course.suggestion and not course.published_at %} · {{ course.suggestion.count }} grup öneriliyor{% endif %}
 <p class="small">{% if course.next.4 %}✓{% else %}Sıradaki adım:{% endif %} <b>{{ course.next.0 }}</b></p>
 </a>
 {% empty %}<p>Açık stüdyo bulunamadı.</p>{% endfor %}

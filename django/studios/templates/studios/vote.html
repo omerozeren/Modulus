@@ -1,28 +1,29 @@
 {% extends "studios/base.html" %}
-{% load static %}{% block title %}Jüri görüşü{% endblock %}
-{% block head %}<script src="{% static 'score.js' %}" defer></script>{% endblock %}
+{% load static course_tabs %}{% block title %}Jüri görüşü{% endblock %}
+{% block head %}<script src="{% static 'studios/levels.js' %}" defer></script><script src="{% static 'score.js' %}" defer></script>{% endblock %}
 {% block content %}
 <a href="{% url 'jury_tasks' %}">← Jüri görevlerim</a>
 <h1>K-{{ review.jury.entry_id|stringformat:"03d" }} · {{ review.get_role_display }}</h1>
+{% if review.role == "team" %}{% course_tabs review.jury.entry.course %}{% endif %}
 <p>{{ review.jury.entry.course }}{% if review.role == "team" %} · {{ review.jury.entry.student }}{% endif %}</p>
 {% for kind,file in files.items %}<p><a href="{% url 'jury_document' review.jury.entry_id kind %}">{{ file.label }} PDF indir · sürüm {{ file.version }}</a></p>
 {% empty %}<p>Final veya süreç PDF’i yüklenmedi.</p>{% endfor %}
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-{% if review.locked %}<p role="status">Görüşünüz kilitlendi.{% if review.role == "team" %} Fiziksel jüri notu · {{ review.score|floatformat:1 }}{% if team.panel|length > 1 %} · {{ team.panel|length }} üye{% endif %}{% endif %}</p>
-{% if team.panel|length > 1 %}<div class="tablebox"><table><thead><tr><th>Ölçüt</th>{% for m in team.panel %}<th>{{ m.name }}</th>{% endfor %}</tr></thead><tbody>
+{% if review.locked %}<p role="status">Görüşünüz kilitlendi.{% if review.role == "team" %} Ekip puanı · {{ review.score|floatformat:1 }}{% if team.panel|length > 1 %} · {{ team.panel|length }} üye{% endif %}{% endif %}</p>
+{% if team.panel|length > 1 %}<div class="tablebox"><table><thead><tr><th>Ölçüt</th>{% for m in team.panel %}<th>{{ m.name }}{% if m.weight != None %} · %{{ m.weight|floatformat:"-1" }}{% endif %}</th>{% endfor %}</tr></thead><tbody>
 {% for field in fields %}<tr><th scope="row">{{ field.label }}</th>{% for v in field.members %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}
 <tr><th scope="row">Puan</th>{% for m in team.panel %}<td>{{ m.score|floatformat:1 }}</td>{% endfor %}</tr></tbody></table></div>{% endif %}
 {% else %}
 {% if review.role == "team" %}
 {% if team.waiting %}<p role="alert">Konuk kaydı bekleniyor: <strong>{% for x in team.waiting %}{{ x.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</strong>. Kilitlemeden önce <a href="{% url 'guest_form' review.jury.entry.course_id review.jury.entry_id %}">konuk jüri ekranında</a> bu öğrenci için puanını girin ya da “Bu projeye katılmadı” seçin. Yürütücü taslağınız korunur.</p>{% endif %}
-<p><a href="{% url 'guest_form' review.jury.entry.course_id review.jury.entry_id %}">Konuk jüri ekranı</a> · Fiziksel jüri notu = yürütücü ekip puanı ile puan veren konukların eşit ortalaması; nihai final notu değildir.</p>
-{% if team.scored %}<p>Konuk puanları (salt okunur): {% for g in team.scored %}{{ g.name }} · {{ g.score|floatformat:1 }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% else %}<p>Bu öğrenciye puan vermiş konuk yok; fiziksel jüri notu yürütücü ekip puanıdır.</p>{% endif %}
+<p><a href="{% url 'guest_form' review.jury.entry.course_id review.jury.entry_id %}">Konuk jüri ekranı</a> · Ekip puanı = yürütücü %{{ team.weight }} + konuk ortalaması %{{ team.guest_weight }}.</p>
+{% if team.scored %}<p>Konuk puanları (salt okunur): {% for g in team.scored %}{{ g.name }} · {{ g.score|floatformat:1 }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% else %}<p>Bu öğrenciye puan vermiş konuk yok. Yürütücü puanının tamamı geçerli.</p>{% endif %}
 {% if team.absent %}<p>Bu projeye katılmadı (ortalamaya girmez): {{ team.absent|join:", " }}.</p>{% endif %}
 {% endif %}
 {% if reopened %}<p role="status">Bu görüş düzeltme için yeniden açıldı ({{ reopened.opened_at|date:"d.m.Y H:i" }}). Gerekçe: {{ reopened.reason }}. Önceki not: {{ reopened.old_score|floatformat:1 }}. {% if review.role == "team" %}Yeni değerlendirmeyi girip kilitleyin; eski değer kayıtta saklanır.{% else %}Yeni görüşünüzü işaretleyip kilitleyin.{% endif %}</p>
 {% elif review.version and not error %}<p role="status">Taslak kaydedildi.</p>{% endif %}
-<form method="post" data-score data-uid="{{ user.pk }}" data-cid="{{ review.jury.entry.course_id }}" data-rid="{{ review.pk }}" data-kind="{{ kind }}" data-locked="0" data-draft-url="{% url 'jury_autosave' review.jury.entry_id %}" data-student="{{ who }}" data-number="{{ number }}" data-waiting="{% for x in team.waiting %}{{ x.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">
-{% csrf_token %}<input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="files" value="{{ versions }}"><input type="hidden" name="version" value="{{ review.version }}">{% if review.role == "team" %}<input type="hidden" name="seen" value="{{ team.seen }}">{% endif %}
+<form method="post" data-score {% if review.role == "team" %}data-teacher-weight="{{ team.weight }}"{% endif %} data-uid="{{ user.pk }}" data-cid="{{ review.jury.entry.course_id }}" data-rid="{{ review.pk }}" data-kind="{{ kind }}" data-locked="0" data-draft-url="{% url 'jury_autosave' review.jury.entry_id %}" data-student="{{ who }}" data-number="{{ number }}" data-waiting="{% for x in team.waiting %}{{ x.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+{% csrf_token %}<input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="files" value="{{ versions }}"><input type="hidden" name="version" value="{{ review.version }}">{% if review.role == "team" %}<input type="hidden" name="weight" value="{{ team.weight }}"><input type="hidden" name="seen" value="{{ team.seen }}">{% endif %}
 <div class="tablebox"><table class="scoregrid">
 <thead><tr><th>Ölçüt</th><th data-col="">{% if review.role == "team" %}Yürütücü ekip{% else %}Görüşünüz{% endif %}<br><span class="savestate small" data-state=""{% if draft %} data-ts="{{ draft.updated_at|date:'Y-m-d H:i:s' }}"{% endif %}>{% if draft %}Kaydedildi {{ draft.updated_at|date:"H:i" }}{% endif %}</span></th>
 {% for g in team.scored %}<th class="num">{{ g.name }}<br><span class="small">Konuk</span></th>{% endfor %}</tr></thead>
@@ -33,7 +34,7 @@
 {% for v in field.guests %}<td class="ro">{{ v }}</td>{% endfor %}
 </tr>{% endfor %}
 <tr class="total"><th scope="row">Puan</th><td data-score="">–</td>{% for g in team.scored %}<td class="ro" data-fixed-score="{{ g.score|stringformat:'s' }}">{{ g.score|floatformat:1 }}</td>{% endfor %}</tr>
-{% if review.role == "team" %}<tr class="total"><th scope="row">Fiziksel jüri notu</th><td colspan="{{ team.scored|length|add:1 }}"><span data-total>–</span></td></tr>{% endif %}
+{% if review.role == "team" %}<tr class="total"><th scope="row">Ekip puanı</th><td colspan="{{ team.scored|length|add:1 }}"><span data-total>–</span></td></tr>{% endif %}
 </tbody></table></div>
 <div class="field" style="margin-top:14px"><label for="note">Gerekçe <span class="help">Kritik ölçütte 0 veya 1 için zorunlu</span></label>
 <textarea id="note" name="note" maxlength="3000" data-note data-member="">{{ note }}</textarea></div>

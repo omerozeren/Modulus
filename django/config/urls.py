@@ -11,6 +11,8 @@ from studios import views
 urlpatterns = [
     path("juri/", jury.tasks, name="jury_tasks"),
     path("studyo/<int:pk>/juri/", jury.manage, name="jury_manage"),
+    path("studyo/<int:pk>/final/", jury.team_finals, name="team_finals"),
+    path("studyo/<int:pk>/devamsizlik/", delivery.attendance, name="attendance"),
     path("studyo/<int:pk>/vize/", jury.vize, name="vize"),
     path("studyo/<int:pk>/konuk/", guests.guest_list, name="guests"),
     path("studyo/<int:pk>/konuk/<int:entry>/", guests.guest_form, name="guest_form"),

@@ -5,7 +5,7 @@
 <a href="{% url 'home' %}{% if course.closed %}?arsiv=1{% endif %}">← Stüdyolar</a>
 <h1>{{ course }}</h1>
 {% course_tabs course %}
-{% if msum %}<section class="card" id="miak-ozet">
+{% if msum and request.GET.bolum != "esleme" %}<section class="card" id="miak-ozet">
 <div class="row" style="justify-content:space-between"><h2 style="margin:0">MİAK dosyası{% if not msum.blocked %} · {{ msum.done }}/4 tamam{% endif %}</h2>
 <div class="row no-print">{% if msum.blocked %}<span class="small">İndirme kapalı</span>{% endif %}<a class="btn ghost small" href="{% url 'course_files' course.pk %}">Örnekleri ve dosyaları düzenle</a></div></div>
 {% if msum.blocked %}<div class="flash">{{ msum.blocked }}</div>
@@ -43,7 +43,7 @@
 {% if warn %}<div class="flash">{{ warn }}</div>{% endif %}
 {% if prev_notes %}<div class="minimum small"><b>Önceki dönemden iyileştirme notları</b>{% for code, n, term in prev_notes %}<br><b>{{ code }}</b> ({{ term }}) · {{ n.note }} · {{ n.owner }} {{ n.due }} {{ n.proof }}{% endfor %}</div>{% endif %}
 {% if blind %}<p class="flash">Size atanmış {{ blind }} bağımsız jüri görevi kilitlenmeden MiAK sonuçları açılmaz (kör değerlendirme).</p>
-{% elif rep_rows %}<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Ölçütler</th><th class="num">Öğrenci</th><th class="num">Ort.</th><th class="num" title="Düzeyi 2 (asgari yeterli) ve üstü olan öğrencilerin oranı">Yeterli öğrenci</th><th>İyileştirme notu (sonraki döneme)</th></tr></thead><tbody>
+{% elif rep_rows and request.GET.bolum != "esleme" %}<div class="tablebox"><table><thead><tr><th>Yeterlilik</th><th>Düzey</th><th>Ölçütler</th><th class="num">Öğrenci</th><th class="num">Ort.</th><th class="num" title="Düzeyi 2 (asgari yeterli) ve üstü olan öğrencilerin oranı">Yeterli öğrenci</th><th>İyileştirme notu (sonraki döneme)</th></tr></thead><tbody>
 {% for x in rep_rows %}<tr><td><b>{{ x.code }}</b> {{ x.o.name }}</td><td class="small">{{ x.o.level }}</td><td class="small">{{ x.labels|join:", " }}</td>
 <td class="num">{{ x.r.n }}</td><td class="num">{{ x.r.mean|default_if_none:"–" }}</td>
 <td class="num">{% if x.r.pct == None %}–{% else %}<span class="chip {% if x.r.ok %}Tamam{% else %}Hakemde{% endif %}">%{{ x.r.pct }}</span>{% if x.prior and x.prior.pct != None %}<br><span class="small">önceki %{{ x.prior.pct }}</span>{% endif %}{% endif %}</td>
@@ -52,7 +52,7 @@
 <button class="ghost small" name="act" value="note">Kaydet</button></form>{% else %}{{ x.note.note }}{% endif %}{% else %}–{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% endif %}
 {% if manage and not frozen %}
-<details class="miak-log no-print" {% if state == "return" or warn %}open{% endif %}><summary>Eşlemeyi düzenle ve onaya gönder</summary>
+<details class="miak-log no-print" {% if request.GET.bolum == "esleme" or state == "return" or warn %}open{% endif %}><summary>Eşlemeyi düzenle ve onaya gönder</summary>
 <p class="small">Stüdyo için 1–5 temel yeterlilik seçin. Beşinin de seçilmesi gerekmez. Birden fazla ölçüt aynı yeterliliğe bağlanabilir. Bir stüdyoda toplam en fazla {{ limit }} farklı yeterlilik seçebilirsiniz.</p>
 <form method="post" id="miak-editor" data-limit="{{ limit }}">{% csrf_token %}<input type="hidden" name="revision" value="{% if last %}{{ last.pk }}{% else %}0{% endif %}">
 {% for row in editor %}<details class="miak-criterion"><summary>{{ row.label }} <span class="small" data-selected>{{ row.selected|join:", "|default:"Eşlenmedi" }}</span></summary>
@@ -88,7 +88,7 @@
   update();
 })();
 </script>
-{% else %}<details class="miak-log"><summary>Ölçütleri ve eşlemeleri göster</summary>{% include "studios/miak_mapping.html" with rows=mapping %}</details>{% endif %}
+{% else %}<details class="miak-log" {% if request.GET.bolum == "esleme" %}open{% endif %}><summary>Ölçütleri ve eşlemeleri göster</summary>{% include "studios/miak_mapping.html" with rows=mapping %}</details>{% endif %}
 {% include "studios/miak_timeline.html" %}
 </section>
 {% endblock %}

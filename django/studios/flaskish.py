@@ -32,7 +32,7 @@ def course_results(course, panels=None):
     panels = panels if panels is not None else (
         Jury.objects.filter(entry__course=course, entry__inactive=False)
         .select_related("entry__student", "entry__group", "entry__course")
-        .prefetch_related("reviews__reviewer", "entry__course__juryguest_set")
+        .prefetch_related("guest_entries__guest", "entry__group__guests", "reviews__reviewer", "entry__course__juryguest_set")
         .order_by("entry_id"))
     out = []
     for panel in panels:

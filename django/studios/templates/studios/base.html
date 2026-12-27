@@ -21,7 +21,7 @@
 {% include "studios/side_link.html" with label="Geçmiş stüdyolarım" url="student_past" icon="M12 8V12L15 14M3 12a9 9 0 1 0 3-6.7L3 8M3 3V8H8" on="student_past student_past_detail" %}
 {% include "studios/side_link.html" with label="Şifre değiştir" url="password" icon="M5 11H19V21H5ZM8 11V7a4 4 0 0 1 8 0V11" on="password" %}
 {% else %}
-{% include "studios/side_link.html" with label="Stüdyolar" url="home" icon="M3 4H10V11H3ZM14 4H21V11H14ZM3 15H10V21H3ZM14 15H21V21H14Z" on="home course roster vize guests guest_form jury_manage" %}
+{% include "studios/side_link.html" with label="Stüdyolar" url="home" icon="M3 4H10V11H3ZM14 4H21V11H14ZM3 15H10V21H3ZM14 15H21V21H14Z" on="home course roster vize guests guest_form jury_manage team_finals attendance results course_files course_settings course_miak" %}
 {% if perms.studios.manage_karne %}{% include "studios/side_link.html" with label="Karne" url="plans" icon="M5 4H19V21H5ZM9 2V6M15 2V6M8 11H16M8 15H13" on="plans plan pool suggest" %}{% endif %}
 {% include "studios/side_link.html" with label="Görevlerim" url="jury_tasks" icon="M9 6H20M9 12H20M9 18H20M4 6H4.01M4 12H4.01M4 18H4.01" on="jury_tasks jury_vote" %}
 {% if miak_reviewer %}{% with grp="miak_queue miak_review miak_report miak_visit" %}<details {% if page in grp.split %}open{% endif %}><summary class="side-item" title="MiAK işlemleri" aria-label="MiAK işlemleri"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 12L10 17L19 7"/></svg><span>MiAK işlemleri</span></summary>

@@ -196,7 +196,7 @@ def plan_external(students: list[dict], internal: dict[int, str], external: list
                   load: Counter | None = None, seed: int | None = None, tries: int = 40) -> tuple[dict, dict]:
     """Bağımsız jüri dağıtımı (yalnızca eksik görevler için).
 
-    students: [{"id": kayıt, "unit": öğrencinin birimi, "have": [atanmış hoca, ...], "need": eksik görev sayısı}]
+    students: [{"id": kayıt, "unit": öğrencinin birimi, "have": [atanmış hoca, ...], "need": eksik görev sayısı, "exclude": varsa hariç tutulan hocalar}]
     internal: {hoca: birim} — stüdyonun yürütücüleri (öğrencinin biriminden olanlar onu değerlendiremez)
     external: başka stüdyolardan koordinatörün seçtiği hocalar (stüdyoda yürütücü değiller)
     load: hocaların mevcut bağımsız jüri yükü (kilitli ve atanmış görevler)
@@ -209,6 +209,8 @@ def plan_external(students: list[dict], internal: dict[int, str], external: list
     base = Counter(load or {})
     unit_of = {**{t: u for t, u in internal.items()}, **{t: None for t in external if t not in internal}}
     pool = sorted(unit_of)
+    eligible = {s["id"]: [t for t in pool if unit_of[t] != s["unit"] and t not in s.get("exclude", ())]
+                for s in students}
     best = None
     for _ in range(tries):
         ld = Counter(base)
@@ -216,14 +218,14 @@ def plan_external(students: list[dict], internal: dict[int, str], external: list
         order = [s for s in students if s["need"] > 0]
         rng.shuffle(order)
         # Seçeneği az olan öğrenciler önce
-        order.sort(key=lambda s: sum(1 for t in pool if unit_of[t] != s["unit"]))
+        order.sort(key=lambda s: len(eligible[s["id"]]))
         for st in order:
             have = list(st["have"])
-            cand = [t for t in pool if unit_of[t] != st["unit"] and t not in have]
+            cand = [t for t in eligible[st["id"]] if t not in have]
             picks: list[int] = []
             for _k in range(st["need"]):
                 chosen = picks + have
-                units = {unit_of[t] for t in chosen if unit_of[t] is not None}
+                units = {unit_of[t] for t in chosen if unit_of.get(t) is not None}
 
                 def key(t):
                     ext = unit_of[t] is None
@@ -247,7 +249,7 @@ def plan_external(students: list[dict], internal: dict[int, str], external: list
         got = len(res.get(st["id"], []))
         short = st["need"] - got
         if short > 0:
-            avail = [t for t in pool if unit_of[t] != st["unit"]]
+            avail = eligible[st["id"]]
             if not avail:
                 why = ("Öğrencinin biriminin dışında uygun hoca yok. Tek gruplu ya da bütünüyle ortak yürütülen "
                        "stüdyoda başka stüdyolardan iki bağımsız jüri seçin.")

@@ -1,12 +1,11 @@
-<nav class="tabs no-print" aria-label="Stüdyo ekranları">
-<a href="{% url 'course' course.pk %}" {% if here == "course" %}class="on" aria-current="page"{% endif %}>Genel bakış</a>
-{% if published %}<a href="{% url 'results' course.pk %}" {% if here == "results" %}class="on" aria-current="page"{% endif %}>Sonuçlar</a>
-<a href="{% url 'roster' course.pk 'final' %}" {% if here == "roster" %}class="on" aria-current="page"{% endif %}>Teslimler</a>
-{% if teaches %}<a href="{% url 'vize' course.pk %}" {% if here == "vize" %}class="on" aria-current="page"{% endif %}>Vize</a>
-<a href="{% url 'guests' course.pk %}" {% if here == "guests" or here == "guest_form" %}class="on" aria-current="page"{% endif %}>Konuk jüri</a>{% endif %}
-{% if manage %}<a href="{% url 'jury_manage' course.pk %}" {% if here == "jury_manage" %}class="on" aria-current="page"{% endif %}>Jüri dağıtımı</a>{% endif %}{% endif %}
-<a href="{% url 'course_miak' course.pk %}" {% if here == "course_miak" %}class="on" aria-current="page"{% endif %}>MİAK</a>
-<a href="{% url 'course_files' course.pk %}" {% if here == "course_files" %}class="on" aria-current="page"{% endif %}>Dosyalar</a>
-<a href="{% url 'course_settings' course.pk %}" {% if here == "course_settings" %}class="on" aria-current="page"{% endif %}>Ayarlar</a>
-{% if karne %}<a href="{% url 'plan' course.pk %}">Karne planı</a>{% endif %}
+<nav class="course-steps no-print" aria-label="Stüdyo adımları">
+{% for key,number,title,url in steps %}
+{% if key == "vize1" %}<div class="course-midterms" role="group" aria-label="3. adım, vizeler"><b>3. Vizeler</b>{% endif %}
+<a href="{{ url }}"{% if key == step %} aria-current="step"{% endif %}>{% if number %}<span>{{ number }}</span>{% endif %}{{ title }}</a>
+{% if key == "vize2" %}</div>{% endif %}
+{% endfor %}
 </nav>
+{% if links %}<nav class="course-actions no-print" aria-label="Adım işlemleri">
+{% for title,url in links %}<a href="{{ url }}"{% if path == url %} aria-current="page"{% endif %}>{{ title }}</a>
+{% endfor %}
+</nav>{% endif %}

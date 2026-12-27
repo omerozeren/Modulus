@@ -3,7 +3,7 @@
 {% block title %}Değerlendirme analizi{% endblock %}
 {% block content %}
 <h1>Değerlendirme analizi</h1>
-<p class="lead">Aynı projeye fiziksel jüri ve bağımsız jürilerin verdiği notlar karşılaştırılır. Grup ortalamaları değil, aynı projeler arasındaki farklar kullanılır; böylece grupların başarı düzeyi farkı sonucu yanıltmaz. Analiz notları değiştirmez ve öğretim elemanlarını sıralamaz.</p>
+<p class="lead">Aynı projeye ekip puanı ve bağımsız jürilerin verdiği notlar karşılaştırılır. Grup ortalamaları değil, aynı projeler arasındaki farklar kullanılır; böylece grupların başarı düzeyi farkı sonucu yanıltmaz. Analiz notları değiştirmez ve öğretim elemanlarını sıralamaz.</p>
 
 <form class="card an-filter no-print" method="get">
 <label>Akademik yıl<select name="yil"><option value="">Tümü</option>{% for y in d.years %}<option {% if d.f.yil == y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
@@ -19,7 +19,7 @@
 
 <section class="grid an-kpis" aria-label="Özet">
 <div class="card kpi"><div class="l">Karşılaştırılabilir proje</div><div class="n">{{ d.summary.n }}</div><div class="small">{% if d.incomplete %}{{ d.incomplete }} proje görüşleri tamamlanmadığı için dışarıda{% else %}üç ana görüşü kilitli projeler{% endif %}</div></div>
-<div class="card kpi"><div class="l">Ortalama işaretli fark</div><div class="n">{{ d.summary.diff|n1:"s" }}</div><div class="small">+ fiziksel jüri daha yüksek</div></div>
+<div class="card kpi"><div class="l">Ortalama işaretli fark</div><div class="n">{{ d.summary.diff|n1:"s" }}</div><div class="small">+ ekip puanı daha yüksek</div></div>
 <div class="card kpi"><div class="l">Ortalama mutlak fark</div><div class="n">{{ d.summary.abs|n1 }}</div><div class="small">pozitif ve negatif farklar birbirini götürmez</div></div>
 <div class="card kpi"><div class="l">15 puandan fazla fark</div><div class="n">{{ d.summary.large }}</div><div class="small">{% if d.summary.n %}projelerin %{{ d.summary.large_pct|n1 }}'i{% endif %}</div></div>
 <div class="card kpi"><div class="l">Bağımsız jüriler arası fark</div><div class="n">{{ d.summary.ext_gap|n1 }}</div><div class="small">iki bağımsız jüri arasındaki ortalama mutlak fark</div></div>
@@ -28,9 +28,9 @@
 
 <section class="card">
 <h2>Grup bazlı değerlendirme karşılaştırması</h2>
-<p class="small">Her öğrenci için <b>fark = fiziksel jüri notu − bağımsız jüri notlarının ortalaması</b>; tabloda aynı gruptaki karşılaştırılabilir projelerin ortalaması yer alır. Hakem öncesi ağırlıklı not ve hakem kararı karşılaştırmaya girmez. Ortak yürütülen gruplarda sonuç yürütücü ekibi adınadır.</p>
+<p class="small">Her öğrenci için <b>fark = ekip puanı − bağımsız jüri notlarının ortalaması</b>; tabloda aynı gruptaki karşılaştırılabilir projelerin ortalaması yer alır. Hakem öncesi ağırlıklı not ve hakem kararı karşılaştırmaya girmez. Ortak yürütülen gruplarda sonuç yürütücü ekibi adınadır.</p>
 {% if d.group_rows %}
-<div class="tablebox"><table><thead><tr><th>Grup</th><th>Yürütücü</th><th class="num">Proje sayısı</th><th class="num">Fiziksel jüri</th><th class="num">Bağımsız jüri</th><th class="num">Ortalama fark</th><th class="num">Mutlak fark</th></tr></thead><tbody>
+<div class="tablebox"><table><thead><tr><th>Grup</th><th>Yürütücü</th><th class="num">Proje sayısı</th><th class="num">Ekip puanı</th><th class="num">Bağımsız jüri</th><th class="num">Ortalama fark</th><th class="num">Mutlak fark</th></tr></thead><tbody>
 {% for r in d.group_rows %}<tr><td>{{ r.label }}</td><td>{{ r.teachers }}{% if r.joint %} <span class="chip Eksik">ortak değerlendirme</span>{% endif %}{% if r.missing_ext %}<br><span class="small">{{ r.missing_ext }} projede bağımsız görüş eksik (dışarıda)</span>{% endif %}</td>
 <td class="num">{{ r.n }}</td><td class="num">{{ r.physical|n1 }}</td><td class="num">{{ r.ext|n1 }}</td><td class="num">{% include "studios/an_cell.html" with v=r.diff color=r.color n=r.n %}</td><td class="num">{{ r.abs|n1 }}</td></tr>{% endfor %}
 </tbody></table></div>
@@ -41,7 +41,7 @@
 
 <section class="card">
 <h2>Bireysel yürütücü analizi</h2>
-<p class="small">Fiziksel jüriye konuklar da katıldığı için yürütücünün kendi notu ayrıca karşılaştırılır: <b>fark = yürütücünün kendi notu − bağımsız jüri ortalaması</b>. Birden fazla yürütücünün birlikte verdiği not bireysel not sayılmaz; “ortak değerlendirme” satırında gösterilir.</p>
+<p class="small">Final jürisine konuklar da katıldığı için yürütücünün kendi notu ayrıca karşılaştırılır: <b>fark = yürütücünün kendi notu − bağımsız jüri ortalaması</b>. Birden fazla yürütücünün birlikte verdiği not bireysel not sayılmaz; “ortak değerlendirme” satırında gösterilir.</p>
 {% if d.teacher_rows %}<div class="tablebox"><table><thead><tr><th>Yürütücü</th><th>Değerlendirme</th><th class="num">Kendi değerlendirmesi</th><th class="num">Bağımsız jüri ortalaması</th><th class="num">Fark</th><th class="num">Proje sayısı</th></tr></thead><tbody>
 {% for t in d.teacher_rows %}<tr><td>{{ t.label }}<br><span class="small">{{ t.groups|join:", " }}</span></td><td>{% if t.joint %}Ortak değerlendirme{% else %}Bireysel{% endif %}</td><td class="num">{{ t.own|n1 }}</td><td class="num">{{ t.ext|n1 }}</td><td class="num">{% include "studios/an_cell.html" with v=t.own_diff color=t.color n=t.n %}</td><td class="num">{{ t.n }}</td></tr>{% endfor %}
 </tbody></table></div>{% else %}<p>Veri yok.</p>{% endif %}
@@ -49,9 +49,9 @@
 
 <section class="card">
 <h2>Kriter bazında karşılaştırma</h2>
-<p class="small">Her stüdyo kendi ölçütleriyle, 0–4 düzey ölçeğinde gösterilir. Fiziksel jüri düzeyi, yürütücü ve konukların ortalamasıdır; bağımsız jüri düzeyi iki bağımsız görüşün ortalamasıdır.</p>
+<p class="small">Her stüdyo kendi ölçütleriyle, 0–4 düzey ölçeğinde gösterilir. Ekip düzeyi, yürütücü ile katılan konukların ağırlıklı ortalamasıdır; bağımsız jüri düzeyi iki bağımsız görüşün ortalamasıdır.</p>
 {% for c in d.crit_rows %}<h3 style="margin:14px 0 6px">{{ c.term }} · Stüdyo {{ c.studio }} <span class="small">({{ c.n }} proje)</span></h3>
-<div class="tablebox"><table><thead><tr><th>Kriter</th><th class="num">Fiziksel jüri</th><th class="num">Bağımsız jüri</th><th class="num">Fark</th><th style="width:40%">Fark (−2 … +2)</th></tr></thead><tbody>
+<div class="tablebox"><table><thead><tr><th>Kriter</th><th class="num">Ekip puanı</th><th class="num">Bağımsız jüri</th><th class="num">Fark</th><th style="width:40%">Fark (−2 … +2)</th></tr></thead><tbody>
 {% for x in c.criteria %}<tr><td>{{ x.label }}</td><td class="num">{{ x.physical|n2 }}</td><td class="num">{{ x.ext|n2 }}</td><td class="num"><b>{{ x.diff|n2:"s" }}</b></td>
 <td><div class="an-mini" aria-hidden="true"><span class="{% if x.diff >= 0 %}pos{% else %}neg{% endif %}" style="{% if x.diff >= 0 %}left:50%{% else %}right:50%{% endif %};width:{{ x.diff|bar_width|stringformat:'g' }}%"></span></div></td></tr>{% endfor %}
 </tbody></table></div>{% empty %}<p>Veri yok.</p>{% endfor %}
@@ -70,7 +70,7 @@
 
 <details class="card no-print"><summary><b>Yöntem ve gizlilik</b></summary>
 <ul class="small">
-<li>Karşılaştırılabilir proje: dönem devamsızı olmayan ve fiziksel jüri, bağımsız jüri 1 ve bağımsız jüri 2 görüşleri kilitlenmiş proje. Eksik bağımsız görüşü olan proje sıfır sayılmaz, dışarıda bırakılır.</li>
+<li>Karşılaştırılabilir proje: dönem devamsızı olmayan ve ekip puanı, bağımsız jüri 1 ve bağımsız jüri 2 görüşleri kilitlenmiş proje. Eksik bağımsız görüşü olan proje sıfır sayılmaz, dışarıda bırakılır.</li>
 <li>Hakem kararı ve hakem öncesi ağırlıklı not karşılaştırmaya girmez; hakeme yönlendirme yalnızca sayılır.</li>
 <li>Kilitlenmemiş (kör) görüşler hiçbir hesapta kullanılmaz. Bekleyen bağımsız göreviniz olan stüdyo size gösterilmez.</li>
 <li>15 puan sınırı ve renk aralıkları göstergedir; tek başına bir karar ya da değerlendirme sonucu değildir.</li>

@@ -260,10 +260,23 @@ def studios(request):
                 # Flask kopyası gibi: kurallar, ölçütler, gruplar ve yürütücüler; öğrenci ve döneme ait kayıt gelmez.
                 for group in source.groups.prefetch_related("teachers"):
                     new = StudioGroup.objects.create(course=course, code=group.code, capacity=group.capacity,
-                                                     unit=group.unit)
+                                                     unit=group.unit, vize1_weight=group.vize1_weight,
+                                                     vize2_weight=group.vize2_weight, final_weight=group.final_weight)
                     new.teachers.set([t for t in group.teachers.all() if t.is_active])
             messages.success(request, f"{course} açıldı." + (f" Gruplar {source} kaynağından kopyalandı."
                                                             if source else " Grupları Karne ekranından ekleyin."))
+            return redirect("studios_admin")
+        if data.get("act") in ("delete", "delete_selected"):
+            from .studio_cleanup import delete_selected
+            from django.db.models.deletion import ProtectedError
+            try:
+                label = delete_selected(request.user, data)
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            except ProtectedError:
+                messages.error(request, "Bağlı kayıtlar bulunduğu için stüdyo silinmedi.")
+            else:
+                messages.success(request, f"{label} silindi. Öğrenci havuzu ve hesaplar korundu.")
             return redirect("studios_admin")
         # Açık kalan form Karne sürümünü ya da kesinleştirmeyi geri alamaz: yalnızca bu iki alan yazılır.
         course = get_object_or_404(Course.objects.select_for_update(), pk=data.get("cid") or 0)
@@ -272,7 +285,8 @@ def studios(request):
         course.save(update_fields=["coordinator", "closed"])
         messages.success(request, f"{course} kaydedildi.")
         return redirect("studios_admin")
-    courses = Course.objects.select_related("coordinator").order_by("closed", "-term", "studio")
+    from .studio_cleanup import overview
+    courses = overview(Course.objects.select_related("coordinator").order_by("closed", "-term", "studio"))
     from .miak_views import general_id
     return render(request, "studios/studios_admin.html", {
         "courses": courses, "staff": staff, "codes": Course.STUDIO_CODES, "general": general_id()})

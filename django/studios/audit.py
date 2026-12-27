@@ -7,7 +7,7 @@ from django.shortcuts import render
 from .models import AuditLog, log
 
 SCREENS = {
-    "jury_manage": "Jüri dağıtımı", "vize": "Vize notları", "guests": "Konuk jüri", "guest_form": "Konuk jüri notu",
+    "attendance": "Devamsızlık", "jury_manage": "Jüri dağıtımı", "vize": "Vize notları", "guests": "Konuk jüri", "guest_form": "Konuk jüri notu",
     "jury_vote": "Jüri görüşü", "delivery": "Öğrenci teslimi", "roster": "Teslim yönetimi", "password": "Parola değişti",
     "student_accounts": "Öğrenci hesapları", "staff_accounts": "Personel hesapları", "studios_admin": "Stüdyo yönetimi",
     "plan": "Karne planı", "pool": "Öğrenci havuzu", "suggest": "Dönem önerisi", "course_settings": "Stüdyo ayarları",

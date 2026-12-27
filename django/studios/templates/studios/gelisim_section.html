@@ -33,7 +33,7 @@
 {% for en in dv_entries %}<details class="gdetail" id="gd-{{ en.eid }}"><summary><b>{{ en.term }} · STD {{ en.studio }}</b> · Grup {{ en.group }} · {{ en.topic }}{% if not en.approved %} <span class="small">(MiAK eşlemesi henüz onaylı değil)</span>{% endif %}</summary>
 {% if en.hidden %}<p class="small">Bu stüdyonun notları ve dosyaları yalnızca o stüdyonun koordinatörüne, genel koordinatöre ve yöneticiye açıktır; burada yalnızca yeterlilik ortalamaları gösterilir.</p>
 {% elif not en.finalized %}<p class="small">{% if en.absent %}Dönem devamsızı.{% else %}Not kesinleşmedi; bu dönem haritada değerlendirilmedi olarak gösterilir.{% endif %}</p>
-{% else %}<div class="tablebox"><table><thead><tr><th>Ölçüt</th><th>MiAK yeterliliği</th>{% if dv.detail %}<th class="num">Fiziksel jüri</th><th class="num">Bağımsız 1</th><th class="num">Bağımsız 2</th>{% endif %}<th class="num">Üç görüşün ortalaması</th></tr></thead><tbody>
+{% else %}<div class="tablebox"><table><thead><tr><th>Ölçüt</th><th>MiAK yeterliliği</th>{% if dv.detail %}<th class="num">Ekip puanı</th><th class="num">Bağımsız 1</th><th class="num">Bağımsız 2</th>{% endif %}<th class="num">Üç görüşün ortalaması</th></tr></thead><tbody>
 {% for row in en.detail_rows %}<tr><td>{{ row.label }}</td><td class="small">{{ row.codes }}</td>
 {% if dv.detail %}{% for v in row.ops %}<td class="num">{{ v }}</td>{% endfor %}{% endif %}<td class="num"><b>{{ row.per }}</b></td></tr>{% endfor %}
 </tbody></table></div>

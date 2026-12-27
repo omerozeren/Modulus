@@ -33,7 +33,7 @@ def diverging(items: list[dict], title: str, unit: str = "puan") -> Markup:
         out.append(f'<text x="{x:.1f}" y="{h - 6}" text-anchor="middle" fill="{MUTED}">{_num(t) if t else "0"}</text>')
     out.append(f'<line x1="{mid:.1f}" y1="24" x2="{mid:.1f}" y2="{h - 22}" stroke="{INK}" stroke-width="1.5"/>')
     out.append(f'<text x="{left}" y="16" fill="{MUTED}">← bağımsız jüri daha yüksek</text>'
-               f'<text x="{w - right}" y="16" text-anchor="end" fill="{MUTED}">fiziksel jüri daha yüksek →</text>')
+               f'<text x="{w - right}" y="16" text-anchor="end" fill="{MUTED}">ekip puanı daha yüksek →</text>')
     y = 34
     for it in rows:
         out.append(f'<text x="{left - 10}" y="{y + 13}" text-anchor="end" fill="{INK}">{escape(it["label"][:34])}</text>')

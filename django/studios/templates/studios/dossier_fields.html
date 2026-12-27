@@ -1,0 +1,4 @@
+<details {% if request.GET.bolum == "ders" %}open{% endif %} id="ders-dosyasi" style="margin-top:14px"><summary><b>Ders dosyası · EK 3</b></summary>
+<form method="post" action="{% url 'save_dossier' course.pk %}{% if request.GET.bolum == 'ders' %}?bolum=ders{% endif %}">{% csrf_token %}
+<div class="grid">{% for k, label, value in fields %}<label>{{ label }}<textarea rows="{% if k == 'plan' or k == 'outputs' %}5{% else %}3{% endif %}" maxlength="5000" name="{{ k }}" {% if not manager or course.closed %}readonly{% endif %}>{{ value }}</textarea></label>{% endfor %}</div>
+{% if manager and not course.closed %}<button>Kaydet</button>{% endif %}</form></details>

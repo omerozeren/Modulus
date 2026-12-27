@@ -3,6 +3,7 @@
 {% block content %}<div class="karne">
 <a href="{% url 'plans' %}">← Karne</a>
 <h1>{{ course }}</h1>
+{% if user.is_superuser %}<a class="small" href="{% url 'studios_admin' %}#studyo-{{ course.pk }}">Stüdyo yönetimi ve silme</a>{% endif %}
 <nav class="tabs k-steps" aria-label="Karne adımları">{% for key, label, done in steps %}<a href="#{{ key }}" class="{% if next.2 == key %}on{% endif %} {% if done %}done{% endif %}"><span>{% if done %}✓{% else %}{{ forloop.counter }}{% endif %}</span>{{ label }}</a>{% endfor %}</nav>
 <section class="card k-next {% if next.4 %}ok{% endif %}"><div><div class="small">Stüdyo {{ course.studio }} · {% if next.4 %}durum{% else %}sıradaki adım{% endif %}</div><b>{{ next.0 }}</b><div class="small">{{ next.1 }}</div></div>
 {% if next.2 %}<a class="btn clay" href="#{{ next.2 }}">{{ next.3 }} →</a>{% endif %}</section>
@@ -35,6 +36,7 @@
 <summary>Havuzdan öğrenci ekle</summary>
 {% if preview %}
 <h2>Öğrenci listesi · {{ preview|length }} kişi</h2>
+<p class="group-suggestion">Liste eklendiğinde <b>{{ proposed.students }} öğrenci için {{ proposed.count }} grup</b> öneriliyor. {{ proposed.sizes }} · Hedef 11, önerilen aralık 10–12 kişi. Her gruba en az bir yürütücü atayın.</p>
 <p>Henüz kayıt yapılmadı. Numaraları ve havuzdaki ad soyadları kontrol edin.</p>
 <div class="tablebox"><table>
 <thead><tr><th>Öğrenci numarası</th><th>Ad soyad</th></tr></thead>
@@ -53,14 +55,31 @@
 {% endif %}
 <p class="small">Havuzda olmayan öğrencileri önce <a href="{% url 'pool' %}#aktar">Excel'den toplu aktarın</a> veya <a href="{% url 'pool' %}#ekle">tek tek ekleyin</a>.</p></details>
 {% endif %}
-<div class="grid" id="gruplar">
+<div id="gruplar">
+{% if suggestion and not course.closed and not preview %}<section class="card group-suggestion">
+<h2>{{ entries|length }} öğrenci için {{ suggestion.count }} grup öneriliyor</h2>
+<p><strong>{{ suggestion.sizes }}</strong> · Hedef 11 öğrenci, önerilen aralık 10–12 kişi.</p>
+<p>{{ groups|length }} grup hazır. Her gruba en az bir yürütücü atayın.{% if suggestion.teachers %} Öneriyi tamamlamak için {{ suggestion.teachers }} gruba yürütücü gerekiyor.{% endif %}</p>
+{% if suggestion.short %}<p class="small">Mevcut kapasitede {{ suggestion.short }} kişilik yer eksik.</p>{% endif %}
+{% if suggestion.missing and not locked %}<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}">
+<button name="action" value="suggest_groups">{{ suggestion.missing }} grup ekle</button>
+<small>Mevcut gruplar ve atamalar korunur. Yeni gruplar 12 kişilik kapasiteyle açılır.</small></form>{% endif %}
+</section>{% endif %}
+{% if correcting %}<p class="card">Kesin listede yürütücüleri grup kartından değiştirebilir, öğrenciyi aşağıdaki listeden başka bir gruba taşıyabilirsiniz. Kilitli notlar ve notu veren kişi korunur.</p>{% endif %}
+</div>
+<div class="grid">
 {% for group in groups %}
 <section class="card">
 <h2>Grup {{ group.code }} · {{ group.size }}/{{ group.capacity }}</h2>
 <p>{% for person in group.teachers.all %}{{ person.get_full_name|default:person.username }}{% if not forloop.last %}, {% endif %}{% empty %}Yürütücü gerekli{% endfor %}</p>
-{% if correcting %}<details><summary>Yürütücü ve kapasiteyi düzelt</summary><form method="post">{% include "studios/group_fields.html" %}</form>
-<p><small>Yürütücü değişikliği, gruptaki öğrencilerin jüri kaydı varsa yapılamaz.</small></p></details>
-{% elif not locked %}<details><summary>Grubu düzenle</summary><form method="post">{% include "studios/group_fields.html" %}</form>
+{% if correcting %}<details><summary>Yürütücüleri ve kapasiteyi değiştir</summary><form method="post">{% include "studios/group_fields.html" %}</form>
+{% if groups|length > 1 %}<form method="post">{% csrf_token %}
+<input type="hidden" name="revision" value="{{ course.revision }}"><input type="hidden" name="group" value="{{ group.pk }}">
+<label>Yürütücü ekibini diğer grupla değiştir<select name="other" required><option value="">Grup seçin</option>
+{% for other in groups %}{% if other.pk != group.pk %}<option value="{{ other.pk }}">Grup {{ other.code }} · {% for t in other.teachers.all %}{{ t.get_full_name|default:t.username }} {% endfor %}</option>{% endif %}{% endfor %}</select></label>
+<button name="action" value="swap_teachers">İki grubun yürütücülerini değiştir</button></form>{% endif %}
+<p><small>Başlamış ve yeni atamayla çakışan değerlendirmeler korunur. Değişiklikten sonra final jüri dağılımındaki boş görevleri kontrol edin.</small></p></details>
+{% elif not locked %}<details><summary>Yürütücü ata veya grubu düzenle</summary><form method="post">{% include "studios/group_fields.html" %}</form>
 {% if not group.size %}<form method="post">{% csrf_token %}
 <input type="hidden" name="revision" value="{{ course.revision }}"><input type="hidden" name="group" value="{{ group.pk }}">
 <button name="action" value="delete_group">Boş grubu kaldır</button></form>{% endif %}
@@ -88,6 +107,7 @@
 </form>{% elif correcting %}
 <form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}"><input type="hidden" name="entry" value="{{ entry.pk }}">
 {% if groups|length > 1 %}<select name="group" aria-label="{{ entry.student.number }} yeni grup"><option value="" disabled selected>Başka gruba taşı</option>{% for group in groups %}{% if group.pk != entry.group_id %}<option value="{{ group.pk }}">Grup {{ group.code }}</option>{% endif %}{% endfor %}</select>
+{% if entry.has_assignment %}<label><input type="checkbox" name="reassign" value="yes"> Başlamamış bağımsız görevleri yeni gruba göre güncelle</label>{% endif %}
 <button name="action" value="move">Taşı</button>{% endif %}
 <details><summary>Pasifleştir</summary><p><small>Teslimler korunur. Jüri kaydı varsa önce akademik düzeltme gerekir.</small></p>
 <button name="action" value="disable">Kaydı pasifleştir</button></details>

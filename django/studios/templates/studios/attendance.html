@@ -1,0 +1,14 @@
+{% extends "studios/base.html" %}
+{% load course_tabs %}
+{% block title %}Devamsızlık · {{ course }}{% endblock %}
+{% block content %}
+<h1>{{ course }}</h1>
+{% course_tabs course %}
+<section class="card">
+<h2>Dönem devamsızlığı</h2>
+<p>Devamsız öğrenciler değerlendirme dışında kalır. Önceki notlar korunur. Devamsızlığı kaldırınca eksik jüri görevleri yeniden dağıtılır.</p>
+{% for row in rows %}<div class="assignment">
+<div><b>{{ row.student }}</b><br>Grup {{ row.group.code }} · {% if row.absent %}<strong>Devamsız</strong>{% else %}Değerlendirmede{% endif %}</div>
+{% if not course.closed %}<form method="post" onsubmit="return confirm('{% if row.absent %}{{ row.student.number }} yeniden değerlendirmeye alınacak; önceki notları geri gelir.{% else %}{{ row.student.number }} dönem devamsızı işaretlenecek: puanlama ve bekleyen görevler dışında kalır, girilmiş notlar silinmez.{% endif %} Devam edilsin mi?')">{% csrf_token %}<input type="hidden" name="entry" value="{{ row.pk }}"><input type="hidden" name="value" value="{% if row.absent %}0{% else %}1{% endif %}"><button name="action" value="absent">{% if row.absent %}Devamsızlığı kaldır{% else %}Dönem devamsızı işaretle{% endif %}</button></form>{% endif %}
+</div>{% empty %}<p>Öğrenci bulunamadı.</p>{% endfor %}
+</section>{% endblock %}

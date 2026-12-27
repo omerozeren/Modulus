@@ -200,7 +200,7 @@ def analysis_page(request):
     data = collect(request.user, request.GET)
     bars = charts.diverging([{"label": r["label"] + (" (ortak)" if r["joint"] else ""), "value": r["diff"],
                               "color": r["color"], "note": f"Yetersiz veri ({r['n']} proje)"}
-                             for r in data["group_rows"]], "Grup başına ortalama fark (fiziksel − bağımsız)")
+                             for r in data["group_rows"]], "Grup başına ortalama fark (ekip − bağımsız)")
     tr = data["trend"]
     trend_chart = ref_chart = None
     if tr:
@@ -271,13 +271,13 @@ def analysis_report(data, label):
         p.text(x + 8, y - 16, pdfdoc.fit(lab, cw - 16, 7.5), 7.5, False, "#5B5F68")
         p.text(x + 8, y - 40, val, 16, True)
     y -= 74
-    p.text(36, y, "Grup bazlı karşılaştırma (aynı projelerde fiziksel jüri − bağımsız jüri ortalaması)", 11, True)
+    p.text(36, y, "Grup bazlı karşılaştırma (aynı projelerde ekip puanı − bağımsız jüri ortalaması)", 11, True)
     rows = [[g_["label"], g_["teachers"] + (" (ortak)" if g_["joint"] else ""), g_["n"], n1(g_["physical"]),
              n1(g_["ext"]), n1(g_["diff"], True) if g_["color"] != "yetersiz" else "Yetersiz veri",
              n1(g_["abs"])] for g_ in data["group_rows"]]
     colors = [g_["color"] for g_ in data["group_rows"]]
     p, y = pdfdoc.table(doc, p, 36, y - 8, [("Grup", 90, "left"), ("Yürütücü", 250, "left"),
-                                           ("Proje", 50, "right"), ("Fiziksel jüri", 90, "right"),
+                                           ("Proje", 50, "right"), ("Ekip puanı", 90, "right"),
                                            ("Bağımsız jüri", 90, "right"), ("Ortalama fark", 100, "right"),
                                            ("Mutlak fark", 100, "right")], rows, size=8.5,
                         fills=lambda ri, ci: fills[colors[ri]] if ci == 5 else None, new_page=page)
@@ -299,7 +299,7 @@ def analysis_report(data, label):
         p.text(36, H - 70, f"Ölçüt bazında karşılaştırma · {c['term']} · Stüdyo {c['studio']} ({c['n']} proje, 0–4)",
                11, True)
         rows = [[x["label"], n1(x["physical"]), n1(x["ext"]), n1(x["diff"], True)] for x in c["criteria"]]
-        pdfdoc.table(doc, p, 36, H - 80, [("Ölçüt", 260, "left"), ("Fiziksel jüri", 120, "right"),
+        pdfdoc.table(doc, p, 36, H - 80, [("Ölçüt", 260, "left"), ("Ekip puanı", 120, "right"),
                                          ("Bağımsız jüri", 120, "right"), ("Fark", 100, "right")], rows, size=9)
     if data["trend"]:
         p = page()
@@ -316,7 +316,7 @@ def analysis_report(data, label):
 def panels_for(entries):
     return (Jury.objects.filter(entry__in=entries)
             .select_related("entry__student", "entry__group", "entry__course")
-            .prefetch_related("reviews__reviewer", "entry__course__juryguest_set").order_by("entry_id"))
+            .prefetch_related("guest_entries__guest", "entry__group__guests", "reviews__reviewer", "entry__course__juryguest_set").order_by("entry_id"))
 
 
 def student_history(student):

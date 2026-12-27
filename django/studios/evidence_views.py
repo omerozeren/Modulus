@@ -6,7 +6,6 @@ import os
 import secrets
 import tempfile
 import zipfile
-from statistics import mean
 from urllib.parse import quote
 
 from django.contrib import messages
@@ -22,9 +21,10 @@ from django.views.decorators.http import require_POST
 from modulus import coursepdf, evidence, files as fs, miak, rules, service
 from modulus import submissions as subm
 from .flaskish import course_results, course_row
+from .guests import contributions
 from .jury import blind_pending, criteria
 from .miak_views import benchmark, can_review, history_rows, last, manages
-from .models import FILE_CATEGORIES, Course, CourseFile, Delivery, JuryGuest, MiakChoice, MiakDossier, log
+from .models import FILE_CATEGORIES, Course, CourseFile, Delivery, MiakChoice, MiakDossier, log
 
 MAX_MB = int(os.getenv("MODULUS_MAX_MB", "100"))
 
@@ -99,7 +99,11 @@ def inspect(course, results):
 
     choices = {(m.group_id, m.exam, m.slot): {"enrollment_id": m.entry_id, "reason": m.reason}
                for m in MiakChoice.objects.filter(group__course=course)}
-    return evidence.build(course_row(course), results, units(course), choices, file_rows(course), teslim_record)
+    data = evidence.build(course_row(course), results, units(course), choices, file_rows(course), teslim_record)
+    data["common"] = data["by"].get(("Ortak belgeler", "kaynak"), [])
+    data["common_gaps"] = [f"Dönem başı · {f['filename']}" for f in data["common"] if not f["available"]]
+    data["missing"].extend(data["common_gaps"])
+    return data
 
 
 def dossier(course, crit):
@@ -147,11 +151,11 @@ def summary_text(course, crit, results):
         if crit.get("evidence") and crit["evidence"][i]:
             out.append(f"   Somut proje kanıtı: {crit['evidence'][i]}")
     out += ["", "DEĞERLENDİRME KURALLARI",
-            "* Hesap kuralı v2: final = fiziksel jüri %50 + bağımsız jüri 1 %25 + bağımsız jüri 2 %25; "
+            "* Hesap kuralı v2: final = ekip puanı %50 + bağımsız jüri 1 %25 + bağımsız jüri 2 %25; "
             "tek ondalık, yarım yukarı yuvarlama.",
-            "* Her projeye üç ana görüş: fiziksel jüri ve iki bağımsız jüri (öğrencinin grubunun/biriminin dışından).",
-            "* Fiziksel jüri notu = yürütücü ekibin tek ortak puanı ile puan veren her konuk jüri üyesinin puanının "
-            "eşit aritmetik ortalaması (konuk yoksa yürütücü ekip puanı); her üyenin notu ayrı ayrı kaydedilir.",
+            "* Her projeye üç ana görüş: ekip puanı ve iki bağımsız jüri (öğrencinin grubunun/biriminin dışından).",
+            "* Vizelerde ve finalde ekip puanı, yürütücü notu ile puan veren konukların ortalamasının ağırlıklı "
+            "toplamıdır. Puan veren konuk yoksa yürütücü notu geçerlidir.",
             "* Görüşler birbirini görmeden kilitlenir. Üç ana görüş tamamlanmadan not kesinleşmez.",
             f"* Dönem notu = vize %{course.vize_weight:g} + final %{100 - course.vize_weight:g}; geçme sınırı "
             f"{course.pass_mark:g}; final barajı {course.final_min:g}.",
@@ -165,7 +169,10 @@ def summary_text(course, crit, results):
             "", "JÜRİ"]
     for gr in course.groups.order_by("id").prefetch_related("teachers", "guests"):
         names = [name_of(u) for u in gr.teachers.all()]
-        gnames = [f"{x.name} ({x.institution})" if x.institution else x.name for x in gr.guests.all()]
+        gnames = [f"{x.get_exam_display()} · {x.name}" + (f" ({x.institution})" if x.institution else "")
+                  for x in gr.guests.all()]
+        out.append(f"Yürütücü payı · {gr.code} · 1. vize %{gr.vize1_weight} · 2. vize %{gr.vize2_weight} · "
+                   f"final %{gr.final_weight} (önceden kilitlenen değerlendirmelerde kayıtlı puan geçerlidir)")
         out.append(f"Grup {gr.code}: {', '.join(names)}" + (f" · konuk jüri: {', '.join(gnames)}" if gnames else ""))
     mods = [name_of(u) for u in course.moderators.all()]
     out += [f"Hakemler: {', '.join(mods) or '–'}", "", "SONUÇ ÖZETİ",
@@ -177,21 +184,13 @@ def summary_text(course, crit, results):
     return "\n".join(out)
 
 
-def guest_report(course, results):
-    """Flask service.guest_report: konuk jüri katkısı, aynı projelerde yürütücü notuna göre fark."""
-    own = {it["e"]["id"]: p["score"] for it in results for p in it["panel"] if p["guest_id"] == 0}
-    scores = {}
-    for it in results:
-        for p in it["panel"]:
-            if p["guest_id"] and p["score"] is not None:
-                scores.setdefault(p["guest_id"], []).append((it["e"]["id"], p["score"]))
-    rows = []
-    for g in JuryGuest.objects.filter(course=course).select_related("group", "invited_by").order_by("group__code", "id"):
-        mine = scores.get(g.pk, [])
-        diffs = [s - own[eid] for eid, s in mine if own.get(eid) is not None]
-        rows.append([g.name, g.institution, g.group.code, name_of(g.invited_by) if g.invited_by else "", len(mine),
-                     round(mean(s for _, s in mine), 1) if mine else "", round(mean(diffs), 1) if diffs else ""])
-    return rows
+def guest_report(course):
+    for row in contributions(course):
+        g = row["guest"]
+        yield [g.name, g.institution, g.group.code, g.get_exam_display(),
+               name_of(g.invited_by) if g.invited_by else "", row["n"],
+               row["average"] if row["average"] is not None else "",
+               row["diff"] if row["diff"] is not None else ""]
 
 
 def ensure_visible(request, course):
@@ -232,7 +231,9 @@ def page(request, pk):
                                   for f in files_view(data["extra"].get(u, []), editable)] if (not blind or u == my_unit) else [],
                            cats=[(cat, FILE_CATEGORIES[cat], files_view(data["by"].get((u, cat), []), editable))
                                  for cat in ("kaynak", "surec")]))
-    return render(request, "studios/files.html", {
+    template = "course_start" if request.GET.get("bolum") in ("ders", "baslangic") else "files"
+    return render(request, f"studios/{template}.html", {
+        "common": files_view(data["common"], manager),
         "course": course, "blocks": blocks, "blind": blind, "report": report, "manager": manager,
         "gaps": checklist(course, data, fields) if report else [],
         "fields": [(k, label, fields.get(k, "")) for k, label in evidence.FIELDS.items()],
@@ -244,7 +245,8 @@ def upload(request, course, grp):
     ensure_open(course)
     f = request.POST
     unit, cat = f.get("unit", ""), f.get("category", "")
-    if cat not in FILE_CATEGORIES or unit not in units(course) or not may_edit_unit(request.user, course, unit):
+    common = unit == "Ortak belgeler" and cat == "kaynak" and manages(request.user, course)
+    if not common and (cat not in FILE_CATEGORIES or unit not in units(course) or not may_edit_unit(request.user, course, unit)):
         raise PermissionDenied
     entry, exam, code = None, "final", ""
     if cat == "miak":
@@ -257,6 +259,8 @@ def upload(request, course, grp):
         if not entry or not entry.group or entry.group.unit_key != unit:
             raise PermissionDenied
     target = reverse("course_files", args=[course.pk]) + (f"#{exam}-{entry.group_id}" if entry else f"#{cat}")
+    if common or (cat == "kaynak" and request.GET.get("bolum") == "baslangic"):
+        target = reverse("course_files", args=[course.pk]) + "?bolum=baslangic"
     uploads = [u for u in request.FILES.getlist("file") if u.name]
     if not uploads:
         messages.error(request, "Dosya seçmediniz.")
@@ -299,7 +303,8 @@ def save_dossier(request, pk):
     MiakDossier.objects.update_or_create(course=course, defaults={"fields": fields})
     log(request.user, "Ders dosyası güncellendi", str(pk))
     messages.success(request, "Ders dosyası kaydedildi.")
-    return redirect(reverse("course_files", args=[pk]) + "#ders-dosyasi")
+    dest = "?bolum=ders" if request.GET.get("bolum") == "ders" else "#ders-dosyasi"
+    return redirect(reverse("course_files", args=[pk]) + dest)
 
 
 @login_required
@@ -458,9 +463,9 @@ def miak_zip(request, pk):
                     note.at.strftime("%Y-%m-%d %H:%M:%S") if note else "",
                     *([note.owner, note.due, note.proof] if note else [""] * 3)))
         z.writestr("MiAK_iyilestirme.csv", csv_text(improvements))
-        gl = ["Konuk jüri üyesi;Kurum / unvan;Grup;Davet eden yürütücü;Not verdiği proje;Ortalama puan;"
+        gl = ["Konuk jüri üyesi;Kurum / unvan;Grup;Sınav;Davet eden yürütücü;Not verdiği proje;Ortalama puan;"
               "Yürütücü notuna göre fark"]
-        gl += [";".join(str(x) for x in row) for row in guest_report(course, results)]
+        gl += [miak.csv_row(*row) for row in guest_report(course)]
         z.writestr("Konuk_juri.csv", csv_text(gl))
         summary = summary_text(course, crit, results)
         z.writestr("Ders_dosyasi_ozeti.txt", status_line + "\n" + summary)
@@ -496,7 +501,7 @@ README = [
     "* MiAK_yeterlilik_raporu.csv: ölçütlerin MiAK yeterliliklerine eşlemesi ve sağlanma oranları",
     "* MiAK_karar_gecmisi.csv: dönem boyunca kaydedilen eşlemeler, işlemler ve karar gerekçeleri",
     "* MiAK_iyilestirme.csv: hedef altındaki yeterlilikler ve iyileştirme notları",
-    "* Konuk_juri.csv: fiziksel jürideki konuk üyeler ve verdikleri notlar",
+    "* Konuk_juri.csv: sınava ve gruba göre konuk üyeler ve verdikleri notlar",
     "* Ders_dosyasi_ozeti.txt: ölçütler, değerlendirme kuralları ve jüri yapısı", ""]
 
 
@@ -512,7 +517,14 @@ def miak_summary(course, user, results):
     parts = []
     miss = [name for key, name in evidence.FIELDS.items() if key != "feedback" and not fields.get(key)]
     parts.append({"label": "Ders dosyası", "ok": not miss, "text": "tamam" if not miss else "eksik: " + ", ".join(miss),
-                  "link": files_url + "#ders-dosyasi", "wait": [], "gaps": []})
+                  "link": files_url + "?bolum=ders", "wait": [], "gaps": []})
+    start_url = files_url + "?bolum=baslangic"
+    common_gaps = [(name, start_url) for name in data["common_gaps"]]
+    common_count = len(data["common"])
+    if common_count:
+        parts.append({"label": "Dönem başı dosyaları", "ok": not common_gaps, "link": start_url,
+                      "text": f"{common_count - len(common_gaps)}/{common_count} dosya erişilebilir",
+                      "gaps": common_gaps, "wait": []})
     res_gaps = [(f"Grup {unit} · {FILE_CATEGORIES[cat]}", f"{files_url}#u-{unit}")
                 for unit in data["us"] for cat in ("kaynak", "surec")
                 if not any(f["available"] for f in data["by"].get((unit, cat), []))]
@@ -521,8 +533,9 @@ def miak_summary(course, user, results):
                   "gaps": res_gaps, "wait": [],
                   "hint": "Yürütücü yükler: stüdyo programı, okuma listesi, ara jüri ve süreç notları"})
     st = last(course)
+    mapping_url = reverse("course_miak", args=[course.pk]) + "?bolum=esleme#miak"
     parts.append({"label": "Yeterlilik eşlemesi", "ok": bool(st and st.action == "approve"),
-                  "text": miak.STATES[st.action] if st else "Taslak", "link": "#miak", "wait": [], "gaps": []})
+                  "text": miak.STATES[st.action] if st else "Taslak", "link": mapping_url, "wait": [], "gaps": []})
     for exam, title in list(evidence.EXAMS.items()) + [("surec", evidence.FILE_EXAMS["surec"])]:
         ready = need = 0
         gaps, wait = [], []
@@ -553,16 +566,16 @@ def miak_summary(course, user, results):
         action, "Taslak · kontrol edip onaya gönderin")
     steps = [
         {"title": "Yeterlilik eşlemesi", "ok": action == "approve", "state": mapping,
-         "link": None if action == "submit" else "#miak", "button": "Eşlemeyi aç", "review": action == "submit",
+         "link": None if action == "submit" else mapping_url, "button": "Eşlemeyi aç", "review": action == "submit",
          "gaps": [], "wait": []},
         {"title": "Ders dosyası", "ok": dos["ok"],
          "state": "Dolduruldu" if dos["ok"] else dos["text"].replace("eksik:", "Eksik alan:"),
          "link": dos["link"], "button": "Ders dosyasını doldur", "gaps": [], "wait": []},
-        {"title": "Örnek projeler ve grup kaynakları", "ok": res["ok"] and all(x["ok"] or not x["need"] for x in samples),
+        {"title": "Örnek projeler ve grup kaynakları", "ok": not common_gaps and res["ok"] and all(x["ok"] or not x["need"] for x in samples),
          "state": (f"Örnek projeler {ready}/{need} hazır" if need else "Örnek projeler notlar girilince seçilir")
                   + f" · grup kaynakları {res['text']}",
          "link": files_url, "button": "Eksikleri tamamla",
-         "gaps": res["gaps"] + [g for x in samples for g in x["gaps"]], "wait": [w for x in samples for w in x["wait"]]}]
+         "gaps": common_gaps + res["gaps"] + [g for x in samples for g in x["gaps"]], "wait": [w for x in samples for w in x["wait"]]}]
     done = all(x["ok"] for x in steps)
     steps.append({"title": "MİAK arşivini indir", "ok": done, "download": True, "gaps": [], "wait": [],
                   "state": "Her şey hazır; son hâlini indirin." if done else

@@ -8,7 +8,7 @@ from django.views.decorators.http import require_http_methods
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from .planning import ACTIVE_SIZE, apply_change, Conflict, enrollment_rows, enrollment_students
+from .planning import ACTIVE_SIZE, apply_change, Conflict, enrollment_rows, enrollment_students, group_suggestion
 
 from .models import Course
 
@@ -29,7 +29,8 @@ def home(request):
     if not archive:
         for c in courses:
             c.card = card(c, request.user)
-    return render(request, "studios/home.html", {"courses": courses, "archive": archive})
+    setup = request.user.is_superuser and not courses and not Course.objects.exists()
+    return render(request, "studios/home.html", {"courses": courses, "archive": archive, "setup": setup})
 
 
 def next_step(course, entries, groups, pending, staffed):
@@ -41,8 +42,11 @@ def next_step(course, entries, groups, pending, staffed):
         return ("Bu stüdyoda öğrenci yok", "Havuzdan öğrenci ekleyin ya da dönem önerisini uygulayın.",
                 "ogrenciler", "Öğrencilere git", False)
     if not groups:
-        return ("Grupları planlayın", "Grup ekleyip kapasite ve yürütücüleri belirleyin.", "gruplar",
+        return ("Grupları planlayın", "Önerilen grupları ekleyip yürütücüleri belirleyin.", "gruplar",
                 "Gruplara git", False)
+    if sum(g.capacity for g in groups) < len(entries):
+        return ("Grup kapasitesi yetersiz", "Önerilen dağılımı inceleyip grup veya kontenjan ekleyin.",
+                "gruplar", "Grup önerisini gör", False)
     if pending:
         return (f"{pending} öğrenci gruba yerleşmedi", "Yürütücüler henüz belli değilse grupları boş bırakıp "
                 "şimdi dağıtabilir, yürütücüleri sonra seçebilirsiniz. Sığmıyorsa kapasiteyi artırın.",
@@ -62,7 +66,7 @@ def card(course, user):
     if not course.published_at:
         return out
     panels = (Jury.objects.filter(entry__course=course, entry__inactive=False)
-              .select_related("entry__course").prefetch_related("reviews"))
+              .select_related("entry__course").prefetch_related("reviews", "guest_entries__guest", "entry__group__guests"))
     if out["manage"] and not blind_pending(course, user):
         counts = Counter(result(p)["status"] for p in panels)
         out["counts"] = dict(done=counts["Tamam"] + counts["Hakem kararı"], referee=counts["Hakemde"],
@@ -100,9 +104,11 @@ def plans(request):
     for c in courses:
         groups = list(c.groups.prefetch_related("teachers"))
         entries = list(c.enrollments.only("group_id"))
+        c.suggestion = group_suggestion(len(entries), groups)
         c.next = next_step(c, entries, groups, sum(not e.group_id for e in entries),
                            bool(groups) and all(g.teachers.all() for g in groups))
-    return render(request, "studios/plans.html", {"courses": courses, "terms": terms})
+    from .suggest import upcoming
+    return render(request, "studios/plans.html", {"courses": courses, "terms": terms, "upcoming": upcoming()})
 
 
 @login_required
@@ -135,14 +141,22 @@ def plan(request, pk):
             preview = enrollment_students(rows)
         except ValueError as exc:
             error, status = str(exc), 422
+    total = len({e.student_id for e in entries} | {s.pk for s in preview})
     correcting = bool(selected.published_at and not selected.closed)
+    if correcting:
+        assigned = set(selected.enrollments.filter(jury__reviews__role__in=("first", "second"),
+                                                   jury__reviews__reviewer__isnull=False).values_list("pk", flat=True))
+        for entry in entries:
+            entry.has_assignment = entry.pk in assigned
     staffed = bool(groups) and all(g.teachers.all() for g in groups)
     steps = [("ogrenciler", "Öğrenciler", bool(entries)), ("gruplar", "Yürütücüler", staffed),
              ("dagitim", "Dağıtım", bool(entries) and not pending), ("kesin", "Kesinleştirme", bool(selected.published_at))]
     return render(request, "studios/plan.html", {"steps": steps, "next": next_step(selected, entries, groups, pending, staffed),
         "course": selected, "groups": groups, "entries": entries, "pending": pending,
         "capacity": sum(g.capacity for g in groups), "locked": locked, "error": error, "correcting": correcting,
+        "suggestion": group_suggestion(len(entries), groups),
         "preview": preview, "previewing": previewing,
+        "proposed": group_suggestion(total, groups) if preview else None,
         "inactive": selected.enrollments(manager="everything").filter(inactive=True).select_related("student", "group"),
         "staff": get_user_model().objects.filter(is_active=True, student__isnull=True).order_by("first_name", "username"),
         "ready": entries and not pending and all(g.teachers.all() for g in groups),

@@ -143,6 +143,8 @@ def view_course(user, pk):
 @require_http_methods(["GET", "POST"])
 def course_page(request, pk):
     course = view_course(request.user, pk)
+    mapping_only = request.GET.get("bolum") == "esleme"
+    back = request.path + ("?bolum=esleme#miak" if mapping_only else "")
     manage = manages(request.user, course)
     if request.method == "POST":
         act = request.POST.get("act")
@@ -161,7 +163,7 @@ def course_page(request, pk):
                 else:
                     ImprovementNote.objects.filter(course=course, code=code).delete()
                 messages.success(request, "İyileştirme notu kaydedildi; aynı stüdyonun sonraki döneminde gösterilir.")
-                return redirect("course_miak", pk=pk)
+                return redirect(back)
             if not manage or act not in ("miak_map", "miak_submit", "miak_withdraw"):
                 raise PermissionDenied
             action = {"miak_map": "save", "miak_submit": "submit", "miak_withdraw": "withdraw"}[act]
@@ -174,11 +176,11 @@ def course_page(request, pk):
             except ValueError as exc:
                 transaction.set_rollback(True)
                 messages.error(request, str(exc))
-                return redirect("course_miak", pk=pk)
+                return redirect(back)
         messages.success(request, {"save": "MiAK yeterlilik eşlemesi kaydedildi. Taslak henüz onaya gönderilmedi.",
                                    "submit": "Eşleme akademik onaya gönderildi.",
                                    "withdraw": "Başvuru geri çekildi. Eşlemeyi düzenleyebilirsiniz."}[action])
-        return redirect("course_miak", pk=pk)
+        return redirect(back)
     crit = dict(criteria(course))
     crit.setdefault("miak", [[] for _ in crit["labels"]])
     prev_last = last(course)
@@ -187,7 +189,7 @@ def course_page(request, pk):
     bench = benchmark()
     report, prior = {}, {}
     own, old, prev_course = notes(course)
-    if not blind and course.published_at:
+    if not mapping_only and not blind and course.published_at:
         report = miak.course_report(crit, course_results(course), bench)
         if old and prev_course and last(prev_course) and last(prev_course).action == "approve" \
                 and not blind_pending(prev_course, request.user):
@@ -202,7 +204,9 @@ def course_page(request, pk):
                    areas=[(area, name, [(f"{area}.{k}", item, level) for k, (item, level) in enumerate(items, 1)])
                           for area, name, items in miak.AREAS]) for i, lab in enumerate(crit["labels"])]
     from .evidence_views import miak_summary  # döngüsel içe aktarma: evidence_views bu modülü kullanır
-    msum = miak_summary(course, request.user, course_results(course)) if manage or can_review(request.user) else None
+    msum = None
+    if not mapping_only and (manage or can_review(request.user)):
+        msum = miak_summary(course, request.user, course_results(course))
     return render(request, "studios/course_miak.html", {"msum": msum,
         "course": course, "crit": crit, "state": state, "state_name": miak.STATES.get(state, "Taslak"),
         "last": prev_last, "last_mode": mode_name(prev_last.actor_mode) if prev_last else "",

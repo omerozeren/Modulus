@@ -1,0 +1,12 @@
+{% extends "studios/base.html" %}
+{% load course_tabs %}
+{% block title %}Final · {{ course }}{% endblock %}
+{% block content %}
+<h1>{{ course }}</h1>{% course_tabs course %}
+<section class="card"><h2>Final · Yürütücü not girişi · Grup {{ group.code }}</h2>
+{% for r in rows %}<div class="assignment">
+<div><b>{{ r.panel.entry.student }}</b><br>
+{% if r.team.locked %}Kilitli · {{ r.team.score|floatformat:1 }}{% elif r.waiting %}{{ r.waiting|length }} konuk kaydı bekleniyor{% elif r.team.version %}Taslak{% else %}Not bekleniyor{% endif %}</div>
+{% if r.waiting %}<a href="{% url 'guest_form' course.pk r.panel.entry_id %}">Konuk notlarını gir</a>{% endif %}
+{% if not course.closed %}<a class="btn ghost small" href="{% url 'jury_vote' r.panel.entry_id %}?ekip=1">{% if r.team.locked %}İncele{% else %}Yürütücü notu gir{% endif %}</a>{% endif %}
+</div>{% empty %}<p>Değerlendirmede öğrenci yok.</p>{% endfor %}</section>{% endblock %}

@@ -75,3 +75,31 @@ body.admin-shell:not(.side-small)::after{content:"";position:fixed;inset:0;z-ind
 @keyframes modulus-drawer{from{transform:translateX(-100%)}}
 @keyframes modulus-fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,details::details-content{transition:none!important;animation:none!important}}
+
+/* Stüdyo adımlarını ve adımın işlemlerini dar ekranlarda da görünür tut. */
+.course-steps,.course-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 18px}
+.course-steps a,.course-actions a{display:inline-flex;align-items:center;gap:6px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;text-decoration:none;font-weight:600;font-size:14px;color:var(--ink);background:#fff}
+.course-steps a span{display:inline-grid;place-items:center;border-radius:50%;min-width:20px;height:20px;background:var(--clay-bg);color:var(--clay-ink);font-size:12px}
+.course-steps a[aria-current]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.course-actions{margin-top:-6px;padding:9px;border-radius:10px;background:#efede7}
+.course-actions a{font-size:13px;padding:7px 10px}
+.course-steps a:hover,.course-actions a:hover,.course-actions a[aria-current]{border-color:var(--clay);background:var(--clay-bg);color:var(--clay-ink)}
+.scoregrid td fieldset.levels{border:none;margin:0;padding:0;min-width:max-content}
+.scoregrid .levels label:has(input[type=radio]){display:block;margin:0}
+.scoregrid .levels input[type=radio]{width:100%;height:100%}
+.scoregrid .levels span{width:100%}
+.guest-grid thead label:has(input[type=checkbox]){text-transform:none;letter-spacing:0;margin:6px 0}
+.guest-grid th[scope=row]{min-width:8rem;background:white}
+.guest-grid th[scope=row],.guest-grid thead th:first-child{position:sticky;left:0;z-index:1}
+.course-midterms{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;padding:3px 4px 3px 8px;border-radius:10px;background:#e9e5dc}
+.course-midterms b{font-size:13px;margin-right:4px}
+.course-midterms a{padding:7px 9px}
+@media(max-width:640px){
+.course-midterms{width:100%}
+.guest-grid th[scope=row]{min-width:5rem;max-width:6rem;font-size:12px;overflow-wrap:anywhere}
+.guest-grid th,.guest-grid td{padding:7px 4px}
+.guest-grid .levels.mini{grid-template-columns:repeat(5,35px);gap:3px}
+.guest-form.card{padding:10px}
+}
+.course-steps a:focus-visible,.course-actions a:focus-visible,.guest-grid input:focus-visible+span{outline:3px solid var(--clay);outline-offset:3px}
+@media(max-width:640px){.course-steps a,.course-actions a{flex:1 0 auto;justify-content:center;min-height:40px;font-size:13px}}

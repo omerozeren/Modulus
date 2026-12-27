@@ -1,0 +1,4 @@
+<p><b>Yürütücü %{{ teacher_weight }} + konuk ortalaması %{{ guest_weight }}</b></p>
+<p class="small">Yalnızca puan veren konukların ortalaması alınır. Hiçbiri puan vermezse yürütücü notunun tamamı kullanılır.
+{% if exam == "final" %}Bu hesap ekip puanını verir. Finalde ekip puanının %50’si ve iki bağımsız değerlendiricinin puanlarının %25’er payı alınır. Hakem kararı varsa o geçerlidir.
+{% else %}1. ve 2. vize sonuçlarının aritmetik ortalaması dönem notuna %{{ course.vize_weight|floatformat:"-1" }} etki eder.{% endif %}</p>

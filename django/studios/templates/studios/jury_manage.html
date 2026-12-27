@@ -3,7 +3,7 @@
 {% block title %}Jüri dağıtımı · {{ course }}{% endblock %}
 {% block content %}
 <a href="{% url 'course' course.pk %}">← {{ course }}</a>
-<h1>Jüri ve hakem dağıtımı</h1>
+<h1>Final jüri dağılımı ve hakemler</h1>
 {% course_tabs course %}
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if blind %}<p role="alert">Bu stüdyoda size atanmış {{ blind }} bağımsız jüri görevi henüz kilitlenmedi. Kör değerlendirme kuralı gereği, kendi görüşlerinizi kilitleyene kadar puanlar ve görevliler gizlidir.</p>{% endif %}
@@ -23,9 +23,12 @@
 </section>
 
 <section class="card" id="konuk"><h2>Konuk jüri</h2>
-<p>Grup yürütücüleri davet ettikleri konuk jüri üyelerini ekler ve notlarını öğrenci başına ayrı ayrı girer; konuklara hesap açılmaz. Fiziksel jüri notu = yürütücü ekip puanı ile puan veren her konuğun puanının eşit ortalaması.</p>
-{% if guest_rows %}<div class="tablebox"><table><thead><tr><th>Konuk jüri üyesi</th><th>Grup</th><th>Proje</th><th>Fark (konuk − yürütücü)</th></tr></thead><tbody>
-{% for row in guest_rows %}<tr><td>{{ row.guest.name }}{% if row.guest.institution %}<br><small>{{ row.guest.institution }}</small>{% endif %}</td><td>{{ row.guest.group.code }}</td><td>{{ row.n }}</td><td>{% if row.diff == None %}–{% else %}{% if row.diff > 0 %}+{% endif %}{{ row.diff }}{% endif %}</td></tr>{% endfor %}
+<p>Her sınav için yürütücü kendi grubuna konuk ekler. Tablodaki oran yürütücünün payıdır. Kalan pay puan veren konukların ortalamasına aittir. Konuk puanı yoksa yürütücünün notu geçerlidir.</p>
+<div class="tablebox"><table><thead><tr><th>Grup</th><th>1. Vize</th><th>2. Vize</th><th>Final</th></tr></thead>
+<tbody>{% for g in groups %}<tr><td>{{ g.code }}</td><td>%{{ g.vize1_weight }}</td><td>%{{ g.vize2_weight }}</td><td>%{{ g.final_weight }}</td></tr>{% endfor %}</tbody></table></div>
+<p class="small">Vize sayıları onaylanmış konuk notlarını, final sayıları kilitlenmiş değerlendirmeleri gösterir. Önceden kilitlenmiş puanlar korunur.</p>
+{% if guest_rows %}<div class="tablebox"><table><thead><tr><th>Konuk jüri üyesi</th><th>Sınav</th><th>Grup</th><th>Proje</th><th>Fark (konuk − yürütücü)</th></tr></thead><tbody>
+{% for row in guest_rows %}<tr><td>{{ row.guest.name }}{% if row.guest.institution %}<br><small>{{ row.guest.institution }}</small>{% endif %}</td><td>{{ row.guest.get_exam_display }}</td><td>{{ row.guest.group.code }}</td><td>{{ row.n }}</td><td>{% if row.diff == None %}–{% else %}{% if row.diff > 0 %}+{% endif %}{{ row.diff }}{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% else %}<p>Henüz konuk jüri eklenmedi.</p>{% endif %}
 </section>
 {% if reopens %}<section class="card" id="duzeltme"><h2>Düzeltme kayıtları</h2>

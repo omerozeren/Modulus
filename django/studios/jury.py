@@ -17,7 +17,7 @@ from django.views.decorators.http import require_http_methods
 
 from modulus import rules
 from . import guests
-from .models import KINDS, Course, Delivery, Jury, Review, ReviewReopen, ScoreDraft, StudioGroup
+from .models import EXAMS, KINDS, Course, Delivery, Jury, Review, ReviewReopen, ScoreDraft, StudioGroup
 
 TEMPLATES = json.loads(Path(rules.__file__).with_name("studios.json").read_text(encoding="utf-8"))
 
@@ -32,7 +32,25 @@ def opinions(panel):
 
 
 def exams(panel):
-    return [rules.vize_exam(panel.midterm1, panel.midterm1_state), rules.vize_exam(panel.midterm2, panel.midterm2_state)]
+    tests = [rules.vize_exam(panel.midterm1, panel.midterm1_state), rules.vize_exam(panel.midterm2, panel.midterm2_state)]
+    group = panel.entry.group
+    if not group:
+        return tests
+    entries = list(panel.guest_entries.all())
+    invited = list(group.guests.all())
+    for key, test in zip(("vize1", "vize2"), tests):
+        records = {e.guest_id: e for e in entries if e.guest.exam == key}
+        scores = [rules.score(e.levels, panel.criteria["weights"]) for e in records.values() if e.status == "puan"]
+        pending = sum(g.exam == key and g.active and g.pk not in records for g in invited)
+        weight = group.teacher_weight(key)
+        test.update(guest_count=len(scores), pending=pending, teacher_weight=weight,
+                    guest_mean=rules.r1(sum(scores) / len(scores)) if scores else None)
+        if test["value"] is not None:
+            if pending and weight < 100:
+                test.update(value=None, code="puan_bekliyor", text="Konuk notu bekleniyor")
+            elif scores:
+                test["value"] = rules.r1(guests.weighted(test["value"], scores, weight))
+    return tests
 
 
 def result(panel):
@@ -49,7 +67,9 @@ def result(panel):
                                        course.pass_mark, course.diff_threshold, panel.manual_flag, vize_score=mid,
                                        vize_weight=course.vize_weight, final_min=course.final_min,
                                        manual_reason=panel.manual_reason)
-    outcome.update(rules.term_grade(mid, outcome["final"], course.vize_weight, course.final_min), vize=mid,
+    # Vizenin etkisi sıfırsa girilmemiş vize, tamamlanmış bir final sonucunu engellemez.
+    term_mid = 0 if course.vize_weight == 0 else mid
+    outcome.update(rules.term_grade(term_mid, outcome["final"], course.vize_weight, course.final_min), vize=mid,
                    exams=tests)
     outcome["success"] = "–" if panel.entry.absent else rules.success(
         outcome["final"], outcome["grade"], outcome["below_min"], course.pass_mark)
@@ -60,7 +80,7 @@ TEAM, INDEPENDENT = "team", ("first", "second")
 
 
 def ensure_panels(course):
-    """Kesinleşmiş her kayıt için boş jüri: fiziksel jüri ve iki bağımsız görev (Flask _create_review_slots)."""
+    """Kesinleşmiş her kayıt için boş jüri: yürütücü değerlendirmesi ve iki bağımsız görev (Flask _create_review_slots)."""
     missing = list(course.enrollments.filter(group__isnull=False, jury__isnull=True))
     panels = Jury.objects.bulk_create([Jury(entry=e, criteria=criteria(course)) for e in missing])
     Review.objects.bulk_create([Review(jury=p, role=role) for p in panels for role in (TEAM, *INDEPENDENT)])
@@ -107,12 +127,17 @@ def distribute(course, dry=False, only=None):
     by_entry = defaultdict(list)
     for r in slots:
         by_entry[r.jury.entry_id].append(r)
+    # Yürütücü değişse de eski puanı veren kişi aynı projenin bağımsız jürisi olamaz.
+    excluded = defaultdict(set)
+    for eid, uid in Review.objects.filter(jury__entry__course=course, role__in=(TEAM, "referee"),
+                                           reviewer__isnull=False).values_list("jury__entry_id", "reviewer_id"):
+        excluded[eid].add(uid)
     students = []
     for eid, rows in by_entry.items():
         if rows[0].jury.entry.absent or (only is not None and eid not in only):
             continue
         have = [r.reviewer_id for r in rows if r.reviewer_id]
-        students.append(dict(id=eid, unit=rows[0].jury.entry.group.unit_key, have=have, need=2 - len(have)))
+        students.append(dict(id=eid, unit=rows[0].jury.entry.group.unit_key, have=have, need=2 - len(have), exclude=excluded[eid]))
     plan, missing = rules.plan_external(students, internal, external, load, seed=course.pk)
     assigned = 0
     for eid, picks in plan.items():
@@ -156,7 +181,7 @@ def assign_referees(course):
     load = Counter(Review.objects.filter(jury__entry__course=course, role="referee")
                    .values_list("reviewer_id", flat=True))
     none = []
-    for panel in Jury.objects.filter(entry__course=course).select_related("entry__group", "entry__course").prefetch_related("reviews"):
+    for panel in Jury.objects.filter(entry__course=course).select_related("entry__group", "entry__course").prefetch_related("reviews", "guest_entries__guest", "entry__group__guests"):
         if result(panel)["status"] != "Hakemde":
             continue
         reviews = list(panel.reviews.all())
@@ -203,7 +228,7 @@ def blind_pending(course, user):
 
 def reopen(course, data, actor):
     """Yetkili kişi kilitli görüşü gerekçeyle yeniden açar; notu kendisi değiştiremez. Eski değerler saklanır,
-    görüş ilgili değerlendiriciye (fiziksel jüride grubun yürütücülerine) düzeltme için açılır."""
+    görüş ilgili değerlendiriciye (ekipte grubun yürütücülerine) düzeltme için açılır."""
     reason = " ".join(data.get("reason", "").split())[:600]
     if len(reason) < 5:
         raise ValueError("Yeniden açma gerekçesini yazın.")
@@ -280,6 +305,19 @@ def change_jury(course, data, actor):
     raise ValueError("İşlem seçin.")
 
 
+def exam_summary(request, course, exam):
+    """Koordinatörün sınavda hangi grubun hangi konuklarla çalıştığını izlediği salt okunur ekran."""
+    blind = blind_pending(course, request.user)
+    people = defaultdict(list)
+    for row in guests.contributions(course, blind=blind):
+        if row["guest"].exam == exam:
+            people[row["guest"].group_id].append(row)
+    groups = [dict(group=g, guests=people[g.pk], **guests.exam_context(g, exam))
+              for g in course.groups.prefetch_related("teachers")]
+    return render(request, "studios/exam_summary.html", dict(
+        course=course, groups=groups, exam=exam, exam_label=EXAMS[exam], blind=blind))
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def manage(request, pk):
@@ -287,6 +325,10 @@ def manage(request, pk):
     if not request.user.is_superuser:
         courses = courses.filter(coordinator=request.user)
     course = get_object_or_404(courses, pk=pk)
+    if "sinav" in request.GET:
+        if request.method != "GET":
+            raise PermissionDenied
+        return exam_summary(request, course, guests.exam_key(request))
     error = ""
     if request.method == "POST":
         if course.closed:
@@ -309,7 +351,7 @@ def manage(request, pk):
         g.choice = units.index(g.unit) + 1 if g.unit else 0
     roles = (TEAM, *INDEPENDENT, "referee")
     panels = (Jury.objects.filter(entry__course=course).select_related("entry__student", "entry__group", "entry__course")
-              .prefetch_related("reviews__reviewer").order_by("entry__group__code", "entry__student__number"))
+              .prefetch_related("guest_entries__guest", "entry__group__guests", "reviews__reviewer").order_by("entry__group__code", "entry__student__number"))
     rows = []
     for p in panels:
         by_role = {r.role: r for r in p.reviews.all()}
@@ -318,15 +360,7 @@ def manage(request, pk):
                          if p.final is None else []))
     blind = blind_pending(course, request.user)
     # Konuk jüri katkısı (MiAK 1.7.1 g): kim, hangi grup, kaç proje, aynı projelerde yürütücüyle farkı.
-    diffs = defaultdict(list)
-    for p in panels:
-        own = next((row["score"] for row in p.panel or [] if not row["guest"]), None)
-        for row in p.panel or []:
-            if row["guest"]:
-                diffs[row["guest"]].append(row["score"] - own)
-    guest_rows = [dict(guest=g, n=len(diffs[g.pk]), diff=None if blind or not diffs[g.pk] else
-                       rules.r1(sum(diffs[g.pk]) / len(diffs[g.pk])))
-                  for g in course.juryguest_set.select_related("group").order_by("group__code", "pk")]
+    guest_rows = guests.contributions(course, blind=blind)
     names = {u.pk: str(u.get_full_name() or u.username) for u in get_user_model().objects.filter(
         pk__in=list(preview["load"]) if preview else [])}
     load = [(names[uid], preview["internal"].get(uid), n)
@@ -357,8 +391,28 @@ def tasks(request):
     for course in request.user.moderated_courses.filter(closed=False, published_at__isnull=False):
         with transaction.atomic():  # kapanan hesap ya da listeden çıkan hakemin kilitsiz işi aktarılır
             assign_referees(Course.objects.select_for_update().get(pk=course.pk))
-    rows = active(request.user).prefetch_related("jury__reviews")
-    return render(request, "studios/tasks.html", {"tasks": [r for r in rows if available(r)]})
+    rows = active(request.user).prefetch_related("jury__reviews", "jury__guest_entries__guest",
+                                                 "jury__entry__group__guests")
+    groups, independent, referees = {}, [], []
+    for r in rows:
+        if r.role != TEAM:
+            if available(r):
+                (referees if r.role == "referee" else independent).append(r)
+            continue
+        e = r.jury.entry
+        item = groups.setdefault(e.group_id, dict(course=e.course, group=e.group, total=0, vize1=0, vize2=0, final=0))
+        item["total"] += 1
+        for key, test in zip(("vize1", "vize2"), exams(r.jury)):
+            item[key] += test["value"] is not None or test["state"] in (1, 2)
+        item["final"] += bool(r.locked)
+    return render(request, "studios/tasks.html", dict(groups=groups.values(), independent=independent, referees=referees))
+
+
+@login_required
+def team_finals(request, pk):
+    course, group = guests.own_group(request, pk)
+    return render(request, "studios/finals.html", dict(course=course, group=group,
+                                                       rows=guests.team_rows(group, request.user)))
 
 
 def assigned(request, pk):
@@ -434,6 +488,8 @@ def save_vote(review, data, user):
             if seen is not None and not isinstance(seen, dict):
                 return "Konuk kayıtlarını yeniden kontrol edin.", 409
             try:
+                if data.get("weight", str(panel.entry.group.final_weight)) != str(panel.entry.group.final_weight):
+                    return "Yürütücü payı değişti. Yeni oranı kontrol edip tekrar kilitleyin.", 409
                 guests.lock_team(review, review.levels, review.note, seen)
             except ValueError as exc:  # bekleyen konuk ya da ekran açıldıktan sonra değişen konuk kaydı
                 return str(exc), 409
@@ -460,6 +516,7 @@ def save_vote(review, data, user):
 @transaction.atomic
 def autosave(request, pk):
     """score.js otomatik kaydı: kişisel taslak. Kilitli görüşte 409; görüşün kendisi ve sürümü değişmez."""
+    get_object_or_404(Course.objects.select_for_update(of=("self",)), enrollments__pk=pk)
     review = assigned(request, pk)
     if review.locked:
         return JsonResponse({"ok": False, "msg": "Bu kayıt kilitlendi; taslağınız uygulanmadı. Güncel kaydı görmek "
@@ -506,7 +563,8 @@ def evaluate(request, pk):
             return redirect("guest_form", panel.entry.course_id, pk)
         scored = [x for x in cols if x.pk in ent and ent[x.pk].status == "puan"]
         names = {x.pk: x.name for x in cols}
-        team = dict(waiting=pending, scored=[dict(name=x.name, levels=ent[x.pk].levels,
+        team = dict(weight=panel.entry.group.final_weight, guest_weight=100-panel.entry.group.final_weight,
+                    waiting=pending, scored=[dict(name=x.name, levels=ent[x.pk].levels,
                                                   score=rules.score(ent[x.pk].levels, crit["weights"])) for x in scored],
                     absent=[x.name for x in cols if x.pk in ent and ent[x.pk].status == "katilmadi"],
                     seen=json.dumps({str(k): str(e.version) for k, e in ent.items()}),
@@ -544,7 +602,7 @@ def _norm(raw):
     return round(value, 1)
 
 
-def save_vize(panels, f):
+def save_vize(panels, f, exam=None):
     """Yalnızca kullanıcının değiştirdiği alanlar yazılır. Ekran açıldıktan sonra aynı alanı başka bir hoca
     değiştirdiyse üzerine yazılmaz; puan ile katılmadı/mazeretli birlikteyse hiçbiri yazılmaz."""
     saved = saved_m = 0
@@ -553,6 +611,8 @@ def save_vize(panels, f):
         if panel.entry.absent:
             continue
         for k in ("1", "2"):
+            if exam and exam != f"vize{k}":
+                continue
             key, mkey = f"v{k}_{panel.entry_id}", f"m{k}_{panel.entry_id}"
             cur, cur_m = getattr(panel, f"midterm{k}"), getattr(panel, f"midterm{k}_state") or 0
             has_state = f"p{mkey}" in f
@@ -610,7 +670,7 @@ def save_vize(panels, f):
     return notes, bool(errors or conflicts or clashes), values, orig, marks
 
 
-def vize_rows(panels, values, orig, marks, closed):
+def vize_rows(panels, values, orig, marks, closed, exam=None):
     files = {(d.entry_id, d.kind) for d in Delivery.objects.filter(
         entry__in=[p.entry_id for p in panels], kind__in=["vize1", "vize2"]).exclude(pdf="")}
     rows = []
@@ -628,6 +688,8 @@ def vize_rows(panels, values, orig, marks, closed):
         tests = [c["exam"] for c in cells]
         mid = rules.vize(tests[0]["value"], tests[1]["value"])
         waiting = any(t["code"] != "girilmedi" for t in tests)
+        if exam:
+            cells = [c for c in cells if "vize" + c["n"] == exam]
         rows.append(dict(panel=panel, cells=cells, vize=mid, waiting=waiting, off=closed or panel.entry.absent,
                          clash=any(t["code"] == "celiskili" for t in tests)))
     return rows
@@ -638,23 +700,28 @@ def vize_rows(panels, values, orig, marks, closed):
 def vize(request, pk):
     course = get_object_or_404(Course.objects.filter(published_at__isnull=False, groups__teachers=request.user)
                                .distinct(), pk=pk)
-    group = course.groups.filter(teachers=request.user).first()
-    if request.method == "POST" and course.closed:
-        raise PermissionDenied
+    exam = request.GET.get("sinav")
+    if exam not in (None, "vize1", "vize2"):
+        raise Http404
     values, orig, marks, status = {}, {}, {}, 200
     with transaction.atomic():
         course = Course.objects.select_for_update().get(pk=pk)
+        group = get_object_or_404(course.groups, teachers=request.user)
+        if request.method == "POST" and course.closed:
+            raise PermissionDenied
         ensure_panels(course)
         panels = list(Jury.objects.select_for_update(of=("self",)).filter(entry__group=group)
-                      .select_related("entry__student").order_by("entry__student__number"))
+                      .select_related("entry__student", "entry__group").prefetch_related("guest_entries__guest", "entry__group__guests")
+                      .order_by("entry__student__number"))
         if request.method == "POST":
-            notes, failed, values, orig, marks = save_vize(panels, request.POST)
+            notes, failed, values, orig, marks = save_vize(panels, request.POST, exam)
             for note in notes:
                 messages.info(request, note)
             if not failed:
-                return redirect(request.path)
+                return redirect(request.get_full_path())
             status = 409
     absent = sum(p.entry.absent for p in panels)
     return render(request, "studios/vize.html", dict(
-        course=course, group=group, rows=vize_rows(panels, values, orig, marks, course.closed), states=rules.VIZE_STATES,
+        course=course, group=group, rows=vize_rows(panels, values, orig, marks, course.closed, exam), states=rules.VIZE_STATES,
+        **(guests.exam_context(group, exam) if exam else {}),
         active=len(panels) - absent, absent=absent), status=status)

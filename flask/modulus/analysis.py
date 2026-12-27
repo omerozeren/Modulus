@@ -3,9 +3,9 @@
 Grup ortalamaları karşılaştırılmaz (grupların gerçek başarı düzeyi farklı olabilir). Bunun yerine AYNI projeye verilen
 görüşler karşılaştırılır:
 
-    Fark = Fiziksel jüri notu − (Bağımsız jüri 1 + Bağımsız jüri 2) / 2
+    Fark = Ekip puanı − (Bağımsız jüri 1 + Bağımsız jüri 2) / 2
 
-Yalnızca üç ana görüşü (fiziksel jüri, bağımsız jüri 1 ve 2) kilitlenmiş, dönem devamsızı olmayan projeler
+Yalnızca üç ana görüşü (ekip puanı, bağımsız jüri 1 ve 2) kilitlenmiş, dönem devamsızı olmayan projeler
 "karşılaştırılabilir" sayılır. Hakem öncesi ağırlıklı not ve hakem kararı karşılaştırmaya girmez. Kilitlenmemiş (kör)
 görüşler hiçbir hesapta kullanılmaz. Bu modül notları değiştirmez; yalnızca okur.
 
@@ -104,7 +104,7 @@ def project_rows(d, course, results=None, teachers=None) -> list[dict]:
             own = next((p["score"] for p in it["panel"] if p["guest_id"] == 0), None)
             row.update({
                 "physical": ek["score"], "ext": ext, "ext_mean": mean(ext), "diff": ek["score"] - mean(ext),
-                "own": own if own is not None else ek["score"],  # v0.4 dönemlerinde fiziksel jüri = yürütücü notu
+                "own": own if own is not None else ek["score"],  # v0.4 dönemlerinde ekip puanı = yürütücü notu
                 "guests": max(0, len(it["panel"]) - 1),
                 "ext_gap": abs(ext[0] - ext[1]),
                 "referred": it["status"] in ("Hakemde", "Hakem kararı"),
@@ -206,7 +206,7 @@ def export_rows(groups, teachers, crits, summary, trend_rows, lim, need) -> list
     f = lambda v: "" if v is None else round(v, 2)
     s = [["Gösterge", "Değer"],
          ["Karşılaştırılabilir proje", summary["n"]],
-         ["Ortalama işaretli fark (fiziksel − bağımsız)", f(summary["diff"])],
+         ["Ortalama işaretli fark (ekip − bağımsız)", f(summary["diff"])],
          ["Ortalama mutlak fark", f(summary["abs"])],
          [f"{LARGE_DIFF:g} puandan fazla fark (proje)", summary["large"]],
          [f"{LARGE_DIFF:g} puandan fazla fark (%)", f(summary["large_pct"])],
@@ -216,7 +216,7 @@ def export_rows(groups, teachers, crits, summary, trend_rows, lim, need) -> list
          ["Renk sınırları", f"yeşil ≤{lim[0]:g}, sarı ≤{lim[1]:g}, turuncu ≤{lim[2]:g}, üstü kırmızı; "
                             f"{need} projeden az: yetersiz veri"],
          ["Not", "Renkler inceleme kolaylığı içindir; öğretim elemanı başarısı ya da performans sınıflandırması değildir."]]
-    gr = [["Dönem", "Stüdyo", "Grup", "Yürütücü", "Ortak", "Proje sayısı", "Fiziksel jüri", "Bağımsız jüri",
+    gr = [["Dönem", "Stüdyo", "Grup", "Yürütücü", "Ortak", "Proje sayısı", "Ekip puanı", "Bağımsız jüri",
            "Ortalama fark", "Ortalama mutlak fark", "Eksik bağımsız görüş", "Gösterim"]]
     for g in groups:
         gr.append([g["term"], g["studio"], g["group"], g["teachers"], "evet" if g["joint"] else "", g["n"],
@@ -226,7 +226,7 @@ def export_rows(groups, teachers, crits, summary, trend_rows, lim, need) -> list
     for t in teachers:
         te.append([t["label"], "Ortak değerlendirme" if t["joint"] else "Bireysel", ", ".join(t["groups"]),
                    f(t["own"]), f(t["ext"]), f(t["own_diff"]), t["n"], COLOR_NAMES[t["color"]]])
-    cr = [["Dönem", "Stüdyo", "Ölçüt", "Fiziksel jüri (0–4)", "Bağımsız jüri (0–4)", "Fark", "Proje sayısı"]]
+    cr = [["Dönem", "Stüdyo", "Ölçüt", "Ekip puanı (0–4)", "Bağımsız jüri (0–4)", "Fark", "Proje sayısı"]]
     for c in crits:
         for x in c["criteria"]:
             cr.append([c["term"], c["studio"], x["label"], f(x["physical"]), f(x["ext"]), f(x["diff"]), c["n"]])

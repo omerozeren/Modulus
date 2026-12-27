@@ -153,7 +153,9 @@ def change(course, user, kind, data, manager):
 def mark_absent(course, user, data):
     """Dönem devamsızı: grubun yürütücüsü ya da yönetici; girilmiş notlar silinmez, geri alınabilir."""
     from .jury import set_absent
-    Course.objects.select_for_update().get(pk=course.pk)  # bağımsız jüri dağıtımıyla aynı sırada
+    course = Course.objects.select_for_update().get(pk=course.pk)
+    if course.closed or data.get("value") not in ("0", "1"):
+        raise PermissionDenied
     entry = get_object_or_404(entries(user, course).select_related("student"),
                               pk=data.get("entry") if data.get("entry", "").isdecimal() else None)
     value = data.get("value") == "1"
@@ -212,3 +214,14 @@ def roster(request, pk, kind):
     slot = Deadline.objects.filter(course=course, kind=kind).first()
     return render(request, "studios/roster.html", dict(course=course, kinds=KINDS, kind=kind, kind_label=KINDS[kind], items=items,
                   manager=manager, slot=slot, missing=missing, error=error), status=422 if error else 200)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def attendance(request, pk):
+    course = get_object_or_404(Course.objects.visible_to(request.user), pk=pk, published_at__isnull=False)
+    if request.method == "POST":
+        messages.success(request, mark_absent(course, request.user, request.POST))
+        return redirect("attendance", pk=pk)
+    rows = entries(request.user, course).select_related("group", "student").order_by("group__code", "student__number")
+    return render(request, "studios/attendance.html", dict(course=course, rows=rows))

@@ -6,9 +6,16 @@
 <h1>{{ course }}</h1>
 {% course_tabs course %}
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<section class="card">
+<h2>Dönem başı hazırlığı</h2>
+<ol><li><a href="#ayar">Notlandırma kurallarını ve proje ölçütlerini kontrol edin</a>.</li>
+<li><a href="{% url 'course_miak' course.pk %}?bolum=esleme#miak">Ölçütleri MİAK yeterlilikleriyle eşleştirin ve onaya gönderin</a>.</li>
+<li><a href="{% url 'course_files' course.pk %}?bolum=baslangic">Stüdyo programını, proje föyünü ve kaynakları yükleyin</a>.</li>
+<li><a href="{% url 'course_files' course.pk %}?bolum=ders">Ders dosyasını tamamlayın</a>.</li></ol>
+</section>
 <section class="card" id="ayar">
 <h2>Ders bilgileri ve kurallar</h2>
-<p class="small">{% if manage %}<a href="{% url 'roster' course.pk 'final' %}">Teslim tarihleri</a>{% else %}Teslim tarihlerini koordinatör belirler{% endif %}.</p>
+<p class="small">{% if manage and course.published_at %}<a href="{% url 'roster' course.pk 'final' %}">Teslim tarihleri</a>{% else %}Teslim tarihlerini koordinatör belirler{% endif %}.</p>
 {% if manage %}<details open><summary>Geçme sınırı, ağırlıklar ve eşikler{% if locked %} (puanlama başladı, kurallar kilitli){% endif %}</summary>
 <form method="post">{% csrf_token %}
 <div class="grid">

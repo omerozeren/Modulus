@@ -4,17 +4,20 @@
 <a href="{% url 'plans' %}">← Karne</a>
 <h1>{{ term }} · Stüdyo önerisi</h1>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<p>Geçenler bir üst stüdyoya, kalanlar aynı stüdyoya önerilir. İsterseniz yalnızca istisnaları aşağıdaki öğrenci listesinden değiştirin. Uyguladığınızda eksik stüdyolar taslak olarak açılır.</p>
+{% if transitions %}<div class="row">{% for prev,next,count in transitions %}<span class="chip Tamam">STD {{ prev }} → STD {{ next }} · {{ count }} kişi</span>{% endfor %}</div>{% endif %}
 <div class="grid">
 {% for t in totals %}<section class="card"><h2>STD {{ t.studio }}</h2>
 <p>{{ t.target }} hedef · {{ t.current }} planda{% if t.course.published_at %} · Kesinleşti{% elif not t.course %} · Stüdyo kaydı açılacak{% endif %}</p>
+{% if t.suggestion and not t.course.published_at %}<p><b>{{ t.suggestion.count }} grup öneriliyor</b><br>{{ t.suggestion.sizes }}<br><small>Hedef 11 kişi, önerilen aralık 10–12. Her gruba en az bir yürütücü gerekir.</small></p>{% endif %}
 {% if t.course %}<a href="{% url 'plan' t.course.pk %}">Planı aç</a>{% endif %}</section>{% endfor %}
 </div>
 <form method="post" class="card">{% csrf_token %}<input type="hidden" name="source" value="{{ source }}">
 <h2>{{ changes|length }} değişiklik</h2>
 {% if changes %}
-<div class="tablebox"><table class="fit"><tr><th>Öğrenci</th><th>Şimdi</th><th>Öneri</th></tr>
+<div class="tablebox"><table class="fit"><tr><th>Öğrenci</th><th>Önceki sonuç</th><th>Mevcut plan</th><th>Öneri</th></tr>
 {% for r in changes %}<tr><td>{{ r.number }} · {{ r.name }}{% if r.pinned %} · <strong>Sabit</strong>{% endif %}</td>
-<td>{% if r.current %}STD {{ r.current }}{% else %}–{% endif %}</td><td>{% if r.target %}STD {{ r.target }}{% else %}Dahil değil{% endif %}</td></tr>{% endfor %}
+<td>{{ r.last_text|default:"–" }}</td><td>{% if r.current %}STD {{ r.current }}{% else %}–{% endif %}</td><td>{% if r.target %}STD {{ r.target }}{% else %}Dahil değil{% endif %}</td></tr>{% endfor %}
 </table></div>
 <p>Kesinleşmiş stüdyolar değişmez. Stüdyosu değişen öğrencinin grubu boşalır.</p>
 <button name="act" value="apply">Önerileri taslak planlara uygula</button>

@@ -1,0 +1,22 @@
+{% extends "studios/base.html" %}
+{% load course_tabs %}
+{% block title %}Ders dosyası · {{ course }}{% endblock %}
+{% block content %}
+<h1>{{ course }}</h1>
+{% course_tabs course %}
+{% if request.GET.bolum == "ders" %}
+<section class="card">
+{% if report %}<a class="btn ghost small" href="{% url 'course_pdf' course.pk %}">Ders dosyası PDF</a>{% endif %}
+{% include "studios/dossier_fields.html" %}
+</section>
+{% else %}
+<section class="card">
+<h2>Dönem başı dosyaları</h2>
+<p>Stüdyo programı, proje föyü, takvim ve okuma listesi gibi ortak belgeleri buradan takip edebilirsiniz.</p>
+{% include "studios/file_list.html" with items=common %}
+{% if manager %}{% include "studios/file_upload.html" with unit="Ortak belgeler" cat="kaynak" eid=None %}{% endif %}
+</section>
+{% for b in blocks %}{% if b.editable %}<section class="card"><h2>{{ b.name }}</h2>
+{% for cat,cat_name,items in b.cats %}{% if cat == "kaynak" %}{% include "studios/file_list.html" %}
+{% include "studios/file_upload.html" with unit=b.unit eid=None %}{% endif %}{% endfor %}</section>{% endif %}{% endfor %}
+{% endif %}{% endblock %}

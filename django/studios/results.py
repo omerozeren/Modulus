@@ -18,7 +18,7 @@ from .models import Course, Jury
 def rows(course, user):
     manage = user.is_superuser or course.coordinator_id == user.pk
     panels = (Jury.objects.filter(entry__course=course, entry__inactive=False)
-              .select_related("entry__student", "entry__group", "entry__course").prefetch_related("reviews")
+              .select_related("entry__student", "entry__group", "entry__course").prefetch_related("reviews", "guest_entries__guest", "entry__group__guests")
               .order_by("entry__group__code", "entry__student__number"))
     from .miak_views import can_review
     if not manage and not can_review(user):  # genel koordinatör bütün grupları izler
@@ -64,7 +64,7 @@ def export(course, items):
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
     w.writerow([str(course), f"Geçme notu {course.pass_mark:g}", f"Final barajı {course.final_min:g}"])
-    w.writerow(["Numara", "Ad Soyad", "Grup", "Vize 1", "Vize 2", "Vize", "Fiziksel jüri", "Hakem öncesi jüri notu",
+    w.writerow(["Numara", "Ad Soyad", "Grup", "Vize 1", "Vize 2", "Vize", "Ekip puanı", "Hakem öncesi jüri notu",
                 "Final (kesin)", f"Dönem notu (vize %{course.vize_weight:g})", "Değerlendirme durumu", "Başarı durumu",
                 "Uyarılar"])
     for x in items:

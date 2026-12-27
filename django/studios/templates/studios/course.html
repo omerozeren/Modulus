@@ -5,6 +5,8 @@
 <a href="{% url 'home' %}{% if course.closed %}?arsiv=1{% endif %}">← Stüdyolar</a>
 <h1>{{ course }}</h1>
 {% course_tabs course %}
+{% if perms.studios.manage_karne %}<p><a class="btn ghost small" href="{% url 'plan' course.pk %}#gruplar">Grupları ve yürütücüleri düzenle</a>
+{% if user.is_superuser %}<a class="btn ghost small" href="{% url 'studios_admin' %}#studyo-{{ course.pk }}">Stüdyo yönetimi ve silme</a>{% endif %}</p>{% endif %}
 {% if not course.published_at %}<p>Stüdyo listesi Karne ekranında kesinleşince gruplar, teslimler ve jüri burada açılır.</p>{% endif %}
 {% for group in groups %}
 <section class="card">

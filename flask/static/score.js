@@ -1,6 +1,6 @@
 /* MODULUS · puanlama formu (Konuk jüri, Final, Bağımsız görevlerim).
-   - Canlı puan: sunucudaki kuralın aynısı. Ölçüt puanı = Σ(ağırlık × düzey)/4, ara yuvarlama yok; fiziksel jüri =
-     yürütücü ekip ve puan veren konukların eşit ortalaması; gösterim tek ondalık, yarım yukarı.
+   - Canlı puan: Σ(ağırlık × düzey)/4. Varsa yürütücü payı ve konukların ortalaması kullanılır.
+     Pay bildirmeyen eski formlarda eşit ağırlık korunur. Gösterim tek ondalık, yarım yukarı.
    - Otomatik kayıt: her seçim önce bu cihazda (kullanıcı + stüdyo + görüş + konuk anahtarıyla) saklanır,
      sonra sunucuya kişisel taslak olarak gönderilir. Sunucu doğrulayınca "Kaydedildi", bağlantı yoksa
      "Cihazda bekliyor". Taslak yalnızca o kullanıcınındır; aynı cihazda başka hesap göremez.
@@ -65,7 +65,9 @@
       if (total) {
         const own = scoreOf("");
         const fixed = [...form.querySelectorAll("[data-fixed-score]")].map(x => +x.dataset.fixedScore);
-        total.textContent = own === null ? "–" : fmt([own, ...fixed].reduce((a, b) => a + b, 0) / (1 + fixed.length));
+        const share = form.dataset.teacherWeight === undefined ? 1 / (1 + fixed.length) : Number(form.dataset.teacherWeight) / 100;
+        const guests = fixed.length ? fixed.reduce((a, b) => a + b, 0) / fixed.length : 0;
+        total.textContent = own === null ? "–" : fmt(fixed.length ? own * share + guests * (1 - share) : own);
       }
     }
 
@@ -138,7 +140,7 @@
           const w = form.dataset.waiting;
           msg = `${form.dataset.student} (No ${form.dataset.number})\n` +
                 `Hesaba katılan üye: ${1 + fixed} (yürütücü${fixed ? " + " + fixed + " konuk" : ""})\n` +
-                `Fiziksel jüri notu: ${form.querySelector("[data-total]").textContent}\n` +
+                `Ekip puanı: ${form.querySelector("[data-total]").textContent}\n` +
                 (w ? `\nKonuk kaydı bekleniyor: ${w}. Kilitlenemez.\n` : "") +
                 "\nYürütücü ve konuk puanları birlikte kilitlenecek ve değiştirilemeyecek. Onaylıyor musunuz?";
         } else {

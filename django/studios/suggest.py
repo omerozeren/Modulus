@@ -2,6 +2,8 @@
 
 Flask karne.refresh ve karne.override karşılığı. Kesinleşmiş stüdyolar bu işlemlerle değişmez.
 """
+from collections import Counter
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import connection, transaction
@@ -11,11 +13,40 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_http_methods
 
 from modulus.balance import STUDIOS
-from modulus.db import academic_key
+from modulus.db import academic_key, term_parts
 from modulus.karne_pool import EXCLUDE, RESULTS, STATUSES, valid_term
-from .models import Course, Enrollment, StudioChoice
-from .planning import Conflict
+from .models import Course, Enrollment, ObsRecord, StudioChoice
+from .planning import Conflict, group_suggestion
 from .pool import LOCK, fingerprint, population
+
+
+def following_term(term):
+    """Normal dönemler Güz → Bahar → Güz. Yaz planı elle seçilebilir."""
+    parts = term_parts(term)
+    start, season, _ = parts["sort"]
+    if not start or season not in (0, 1, 2):
+        return ""
+    return f"{start + 1} " + ("Bahar" if season == 0 else "Güz")
+
+
+def upcoming():
+    """Son kapanış ve ilk aktarım aynı öneri ekranını besler. Taslaklar komisyon onayıyla yazılır."""
+    terms = set(Course.objects.filter(closed=True, published_at__isnull=False,
+                                      enrollments__inactive=False).values_list("term", flat=True))
+    terms.update(ObsRecord.objects.exclude(term="").order_by().values_list("term", flat=True).distinct())
+    previous = max((term for term in terms if following_term(term)), key=lambda t: term_parts(t)["sort"], default="")
+    term = following_term(previous)
+    if not term:
+        return None
+    try:
+        rows, changes = compute(term, courses(academic_key(term)))
+    except ValueError as exc:
+        return {"term": term, "error": str(exc)}
+    targets = Counter(r["target"] for r in rows if r["target"])
+    return dict(previous=previous, term=term, count=sum(targets.values()), changes=len(changes),
+                groups=[(code, targets[code]) for code in STUDIOS if targets[code]],
+                waiting=sum(r["eligible"] and not r["target"] and not r["manual"]
+                            and r["reason"] != STATUSES["complete"] for r in rows))
 
 
 def courses(key):
@@ -39,7 +70,7 @@ def closed(course):
 def compute(term, found):
     """Her öğrenci için hedef stüdyo ve taslak stüdyolarda yapılacak değişiklikler."""
     key = academic_key(term)
-    rows = population(term)
+    rows = population(term, finalized=True)
     choices = dict(StudioChoice.objects.filter(period=key).values_list("student_id", "studio"))
     current = {e.student_id: e for e in Enrollment.everything.filter(period=key).select_related("course")}
     changes = []
@@ -47,6 +78,9 @@ def compute(term, found):
         manual = row["sid"] in choices and eligible(row)
         target = choices[row["sid"]] if manual else row["suggested"]
         entry = current.get(row["sid"])
+        if not manual and entry and eligible(row) and row["history"] and row["history"][-1].get("waiting_close"):
+            # Yeniden açılan eski dönem, komisyonun oluşturduğu yeni taslak kaydını düşürmesin.
+            target = entry.course.studio
         if target and closed(found.get(target)) and not (entry and entry.course.studio == target):
             row["reason"], target = "Kesin listeye ayrıca ekleyin", ""
         row.update(manual=manual, target=target, eligible=eligible(row), current=entry.course.studio if entry else "",
@@ -104,6 +138,8 @@ def choose(term, found, sid, desired):
     if row["pinned"]:
         raise ValueError("Stüdyo değiştirmeden önce sabitlemeyi kaldırın.")
     key = academic_key(term)
+    if desired in STUDIOS and closed(found.get(desired)):
+        raise ValueError("Bu stüdyonun listesi kesinleşti. Değişikliği Karne planından yapın.")
     if desired == "auto":
         StudioChoice.objects.filter(student_id=sid, period=key).delete()
     else:
@@ -144,18 +180,28 @@ def page(request):
         else:
             messages.success(request, text)
             return redirect(request.path + "?" + urlencode({"donem": term}))
-    found = courses(academic_key(term))
+    try:
+        found = courses(academic_key(term))
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect("plans")
     rows, changes = compute(term, found)
+    transitions = Counter()
     totals = {s: dict(studio=s, target=0, current=0, course=found.get(s)) for s in STUDIOS}
     for r in rows:
         r["status_label"] = STATUSES[r["status"]]
         last = r["history"][-1] if r["history"] else None
         r["last_text"] = last and f"STD {last['studio']} · {last['term'] or 'dönemsiz'} · {RESULTS[last['result']]}"
+        if last and r["target"] and not r["manual"] and not r["fixed"]:
+            transitions[(last["studio"], r["target"])] += 1
         if r["target"]:
             totals[r["target"]]["target"] += 1
         if r["current"]:
             totals[r["current"]]["current"] += 1
+    for item in totals.values():
+        item["suggestion"] = group_suggestion(item["target"], [])
     return render(request, "studios/suggest.html", {
+        "transitions": [(a, b, n) for (a, b), n in transitions.items()],
         "term": term, "rows": rows, "changes": changes, "source": signature(changes), "error": error,
         "totals": [t for t in totals.values() if t["target"] or t["current"] or t["course"]], "studios": STUDIOS,
     }, status=status)
