@@ -2,10 +2,13 @@
 
 Ayrıştırma ve sınıflandırma kuralları Flask modülünden gelir. Burada yalnızca veri erişimi değişir.
 """
+import csv
 import hashlib
 import json
 import re
 from collections import Counter, defaultdict
+from xml.etree.ElementTree import ParseError
+from zipfile import BadZipFile
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -276,6 +279,15 @@ def review_context(review, kind, rows, people):
                          for name, (key, options) in matches.items()])
 
 
+def read_upload(upload):
+    if upload.size > 10 * 1024 * 1024:
+        raise ValueError("Dosya en fazla 10 MB olabilir.")
+    try:
+        return xlsx.read_file(upload.name, upload.read())
+    except (BadZipFile, ParseError, csv.Error, RuntimeError) as exc:
+        raise ValueError("Dosya okunamadı. Excel'de yeni bir .xlsx veya .csv dosyası olarak kaydedip tekrar deneyin.") from exc
+
+
 def _post(request, context):
     f, session = request.POST, request.session
     act = f.get("act")
@@ -290,12 +302,7 @@ def _post(request, context):
         raise ValueError("Aktarım türünü seçin.")
     if act == "preview":
         upload = request.FILES.get("file")
-        if upload:
-            if upload.size > 10 * 1024 * 1024:
-                raise ValueError("Excel dosyası en fazla 10 MB olabilir.")
-            grid = xlsx.read_file(upload.name, upload.read())
-        else:
-            grid = sheet.parse_text(f.get("text", ""))
+        grid = read_upload(upload) if upload else sheet.parse_text(f.get("text", ""))
         rows = parse(grid, kind)
         review = preview(rows, kind)
         session["karne_payload"] = fingerprint([kind, rows])

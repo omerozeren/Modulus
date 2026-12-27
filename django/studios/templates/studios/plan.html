@@ -31,12 +31,27 @@
 <p><small>Jüri görevleri koordinatörün dağıtımıyla atanır.</small></p></details>
 {% endif %}
 {% else %}
-<details class="card" id="ogrenciler" {% if not entries %}open{% endif %}>
+<details class="card" id="ogrenciler" {% if not entries or previewing or request.POST.action == "enroll" %}open{% endif %}>
 <summary>Havuzdan öğrenci ekle</summary>
+{% if preview %}
+<h2>Öğrenci listesi · {{ preview|length }} kişi</h2>
+<p>Henüz kayıt yapılmadı. Numaraları ve havuzdaki ad soyadları kontrol edin.</p>
+<div class="tablebox"><table>
+<thead><tr><th>Öğrenci numarası</th><th>Ad soyad</th></tr></thead>
+<tbody>{% for student in preview %}<tr><td>{{ student.number }}</td><td>{{ student.name }}</td></tr>{% endfor %}</tbody>
+</table></div>
 <form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}">
-<label>Öğrenci numaraları <textarea name="numbers" rows="3" required placeholder="Numaraları boşluk, virgül veya yeni satırla ayırın"></textarea></label>
-<button name="action" value="enroll">Listeyi ekle</button></form>
-<p class="small">Numara havuzda yoksa önce <a href="{% url 'pool' %}#ekle">öğrenci havuzuna ekleyin</a>.</p></details>
+<textarea hidden name="numbers">{% for student in preview %}{{ student.number }}&#9;{{ student.name }}&#10;{% endfor %}</textarea>
+<button name="action" value="enroll">{{ preview|length }} öğrenciyi stüdyoya ekle</button>
+<a href="{% url 'plan' course.pk %}#ogrenciler">Vazgeç</a></form>
+{% else %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}">
+<p class="small">Numara ve ad soyad sütunlarını birlikte yapıştırın. Başlık yoksa numara ilk sütunda olmalı. Yalnızca numara girerseniz ad soyad havuzdan alınır.</p>
+<label>Excel'den yapıştırın <textarea name="numbers" rows="5" placeholder="Öğrenci numarası&#9;Ad soyad">{{ request.POST.numbers }}</textarea></label>
+<label>Veya Excel ya da CSV dosyası seçin (en fazla 10 MB)<input type="file" name="file" accept=".xlsx,.xlsm,.csv"></label>
+<button name="action" value="preview_enroll">Listeyi önizle</button></form>
+{% endif %}
+<p class="small">Havuzda olmayan öğrencileri önce <a href="{% url 'pool' %}#aktar">Excel'den toplu aktarın</a> veya <a href="{% url 'pool' %}#ekle">tek tek ekleyin</a>.</p></details>
 {% endif %}
 <div class="grid" id="gruplar">
 {% for group in groups %}

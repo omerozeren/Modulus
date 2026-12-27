@@ -44,6 +44,10 @@ Grubun yürütücüsü teslim ekranından bir öğrenciye ya da ilk girişini be
 4. Öğrencilerin tamamı yerleşince ve gruplarda etkin yürütücüler olunca onay kutusunu işaretleyip stüdyoyu kesinleştirin. Bu sürümde kesinleşen planı yeniden açma işlemi yoktur.
 5. Çıkış yapıp `yurutucu` ile giriş yapın. Stüdyo II içinde A grubunu görebilirsiniz. `koordinator` iki grubu da görür.
 
+**Havuzdan öğrenci ekle** bölümüne Excel'den numara ve ad soyad sütunlarını birlikte yapıştırın veya Excel (.xlsx, .xlsm) ya da CSV dosyası seçin. Başlık kullanıyorsanız numara sütununa **Öğrenci no** yazın. Başlık yoksa numaraları ilk sütuna koyun. Yalnızca numara girerseniz sistem ad soyadları havuzdan alır.
+
+**Listeyi önizle** ile numaraları ve ad soyadları kontrol edin, ardından öğrencileri stüdyoya ekleyin. Listedeki ad havuzdaki adla uyuşmazsa veya havuzda ad eksikse kayıt durur. Havuzda bulunmayan öğrencileri önce **Öğrenci havuzu → Excel'den toplu aktar** ile ekleyin.
+
 Karne yetkisi `studios.manage_karne` ile verilir. Stüdyo koordinatörlüğü tek başına bu yetkiyi vermez. Her stüdyonun ayrı kayıt sürümü vardır. Çakışmada güncel liste gösterilir ve ikinci değişiklik uygulanmaz.
 
 Dağıtım, ortak `flask/modulus/balance.py` algoritmasıyla kapasite, sabitler, harf notu ve tekrar dengesi ile öğrencinin geçmiş, son ve kaldığı yürütücüleri dikkate alır. Geçmiş, kesinleşmiş MODULUS kayıtları ve OBS aktarımlarından gelir. Toplu kesinleştirme Flask pilotunda kalır.

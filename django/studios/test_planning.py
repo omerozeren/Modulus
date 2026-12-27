@@ -3,11 +3,13 @@ from threading import Barrier
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connections
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
 from modulus.db import academic_key
+from modulus.xlsx import make_xlsx
 
 from .models import Course, Enrollment, ObsRecord, Review, Student, StudioGroup
 from .pool import population
@@ -40,6 +42,75 @@ class Fixtures:
 
 
 class Planning(Fixtures, TestCase):
+    def test_enroll_excel_paste_uses_numbers_and_preserves_pool_names(self):
+        Student.objects.filter(pk=self.students[0].pk).update(name="Ayşe Can Yılmaz")
+        Student.objects.filter(pk=self.students[1].pk).update(name="Can Yılmaz")
+        Student.objects.filter(pk=self.students[2].pk).update(name="Ada Can")
+        text = "000\tAYŞE CAN YILMAZ\r\n001\tCan Yılmaz\r\n\r\n002\tAda Can\r\n"
+        page = self.post("preview_enroll", 200, numbers=text)
+        self.assertContains(page, "<td>000</td><td>Ayşe Can Yılmaz</td>")
+        self.assertContains(page, "3 öğrenciyi stüdyoya ekle")
+        self.assertFalse(Enrollment.objects.exists())
+        self.post("enroll", numbers=text)
+        self.assertCountEqual(self.course.enrollments.values_list("student__number", flat=True),
+                              ["000", "001", "002"])
+        self.students[0].refresh_from_db()
+        self.assertEqual(self.students[0].name, "Ayşe Can Yılmaz")
+
+    def test_preview_fills_names_and_rechecks_on_save(self):
+        page = self.post("preview_enroll", 200, numbers="000,001")
+        self.assertContains(page, "<td>001</td><td>Deneme 1</td>")
+        Student.objects.filter(pk=self.students[1].pk).update(name="Başka Öğrenci")
+        for action in ("preview_enroll", "enroll"):
+            page = self.post(action, 422, numbers="000\tDeneme 0\n001\tDeneme 1")
+            self.assertContains(page, "001 numaralı öğrencinin adı eşleşmiyor", status_code=422)
+            self.assertContains(page, "Başka Öğrenci", status_code=422)
+        self.assertFalse(Enrollment.objects.exists())
+
+    def test_missing_pool_name_blocks_enrollment(self):
+        Student.objects.filter(pk=self.students[1].pk).update(name=" ")
+        self.post("preview_enroll", 422, numbers="000 001")
+        self.post("enroll", 422, numbers="000 001")
+        self.assertFalse(Enrollment.objects.exists())
+
+    def test_enroll_table_keeps_first_student_and_skips_divider(self):
+        self.post("enroll", numbers="| 000 | Deneme 0 |\n| --- | ------- |\n| 001 | Deneme 1 |")
+        self.assertCountEqual(self.course.enrollments.values_list("student__number", flat=True), ["000", "001"])
+
+    def test_enroll_excel_and_csv_files(self):
+        page = self.client.get(self.url)
+        self.assertContains(page, 'enctype="multipart/form-data"')
+        self.assertContains(page, 'type="file" name="file"')
+        book = make_xlsx([["Ad soyad", "Öğrenci no"], ["Deneme 0", "000"], ["Deneme 1", "001"]])
+        preview = self.post("preview_enroll", 200, file=SimpleUploadedFile("liste.xlsx", book))
+        self.assertContains(preview, "<td>000</td><td>Deneme 0</td>")
+        self.post("enroll", numbers="000\tDeneme 0\n001\tDeneme 1")
+        self.post("enroll", file=SimpleUploadedFile("liste.csv", b"002;Deneme 2\n003;Deneme 3"))
+        self.assertCountEqual(self.course.enrollments.values_list("student__number", flat=True),
+                              ["000", "001", "002", "003"])
+
+    def test_enroll_duplicate_shows_number_and_keeps_paste_for_correction(self):
+        self.post("enroll", numbers="004")
+        text = "Öğrenci numarası\tAd soyad\n000\tAda Can\n001\tEce Can\n000\tAda Can"
+        page = self.post("enroll", 422, numbers=text)
+        self.assertContains(page, "000 listede birden fazla kez geçiyor", status_code=422)
+        self.assertContains(page, 'id="ogrenciler" open', status_code=422)
+        self.assertContains(page, text, status_code=422)
+        self.assertEqual(Enrollment.objects.count(), 1)
+
+    def test_enroll_bad_sources_never_add_partial_list(self):
+        self.post("enroll", 422, numbers="  ,  ")
+        self.post("enroll", 422, numbers="000\tAda Can\n\tEce Can")
+        self.post("enroll", 422, numbers="000", file=SimpleUploadedFile("liste.csv", b"001"))
+        self.post("enroll", 422, file=SimpleUploadedFile("liste.xlsx", b"broken"))
+        page = self.post("enroll", 422, file=SimpleUploadedFile("liste.csv", b"000;Ada Can\n999;Ece Can"))
+        self.assertContains(page, "Havuzda bulunamayan numaralar: 999", status_code=422)
+        self.assertFalse(Enrollment.objects.exists())
+
+    def test_enroll_numbers_only(self):
+        self.post("enroll", numbers="000, 001\n002\t003 004")
+        self.assertEqual(self.course.enrollments.count(), 5)
+
     def test_draft_private_then_published_and_locked(self):
         self.post("enroll", numbers="000 001 002 003")
         self.post("distribute")
@@ -62,7 +133,8 @@ class Planning(Fixtures, TestCase):
     def test_equivalent_terms_reject_duplicate_and_rollback_batch(self):
         self.post("enroll", numbers="000")
         self.url = reverse("plan", args=[self.second.pk])
-        self.post("enroll", 422, numbers="001 000", revision=0)
+        page = self.post("enroll", 422, numbers="001 000", revision=0)
+        self.assertContains(page, "000 · Deneme 0 bu dönemde zaten kayıtlı", status_code=422)
         self.assertEqual(Enrollment.objects.count(), 1)
 
     def test_capacity_pin_and_wrong_group(self):

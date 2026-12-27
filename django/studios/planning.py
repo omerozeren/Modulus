@@ -1,5 +1,7 @@
 """Karne yazmaları aynı stüdyonun satır kilidi altında yapılır."""
+import re
 import secrets
+from collections import Counter
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
@@ -8,11 +10,11 @@ from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from modulus import balance
+from modulus import balance, sheet
 from modulus.db import academic_key
-from modulus.karne_pool import EXCLUDE
+from modulus.karne_pool import EXCLUDE, norm, parse
 from .models import Course, Enrollment, Student, StudioChoice, StudioGroup
-from .pool import population
+from .pool import population, read_upload
 
 
 class Conflict(ValueError):
@@ -23,24 +25,69 @@ CORRECTIONS = ("add", "move", "disable", "enable", "group")
 ACTIVE_SIZE = Count("enrollments", filter=Q(enrollments__inactive=False))
 
 
-def _enroll(course, numbers):
-    requested = numbers.replace(",", " ").split()
-    if not requested or len(set(requested)) != len(requested):
-        raise ValueError("Öğrenci numaralarını tekrarlamadan girin.")
-    students = Student.objects.in_bulk(requested, field_name="number")
+def enrollment_rows(text, upload=None):
+    """Numara ile birlikte varsa listedeki ad soyadı da koru."""
+    if upload:
+        if text.strip():
+            raise ValueError("Dosya yüklemek için yapıştırdığınız listeyi silin veya dosya seçimini kaldırın.")
+        grid = read_upload(upload)
+    elif "|" in text and "\t" not in text:
+        grid = []
+        for line in text.splitlines():
+            cells = line.strip().removeprefix("|").removesuffix("|").split("|")
+            if not all(re.fullmatch(r":?-{3,}:?", cell.strip()) for cell in cells):
+                grid.append(cells)
+    else:
+        # Düz listede virgül, boşluk ve sekme birlikte de kullanılabilir.
+        values = text.replace(",", " ").replace(";", " ").split()
+        if ("\t" not in text and ";" not in text) or all(re.fullmatch(r"[\w-]*\d[\w-]*", v) for v in values):
+            return [{"number": value, "name": ""} for value in values]
+        grid = sheet.parse_text(text)
+    return parse(grid, "pool")
+
+
+def _check_name(student, name):
+    if not student.name.strip():
+        raise ValueError(f"{student.number} için önce öğrenci havuzunda ad soyadı tamamlayın.")
+    if name and norm(name) != norm(student.name):
+        raise ValueError(f"{student.number} numaralı öğrencinin adı eşleşmiyor. "
+                         f"Listede “{name}”, havuzda “{student.name}” yazıyor.")
+
+
+def enrollment_students(rows, *, lock=False):
+    requested = [row["number"] for row in rows]
+    if not requested:
+        raise ValueError("Öğrenci listesini yapıştırın veya bir dosya seçin.")
+    for row in rows:
+        if not row["number"]:
+            raise ValueError(f'{row["line"]}. satırda öğrenci numarası eksik.')
+    duplicates = [number for number, count in Counter(requested).items() if count > 1]
+    if duplicates:
+        raise ValueError(f"{', '.join(duplicates)} listede birden fazla kez geçiyor. Her numarayı bir kez girin.")
+    query = Student.objects.select_for_update().order_by("pk") if lock else Student.objects
+    students = query.in_bulk(requested, field_name="number")
     unknown = [n for n in requested if n not in students]
     if unknown:
         raise ValueError("Havuzda bulunamayan numaralar: " + ", ".join(unknown))
+    for row in rows:
+        _check_name(students[row["number"]], row["name"])
+    return [students[number] for number in requested]
+
+
+def _enroll(course, rows):
+    students = enrollment_students(rows, lock=True)
     period = academic_key(course.term)
     entries = [Enrollment(student=student, course=course, period=period)
-               for student in sorted(students.values(), key=lambda s: s.pk)]
+               for student in sorted(students, key=lambda s: s.pk)]
     try:
         with transaction.atomic():
             Enrollment.objects.bulk_create(entries)
     except IntegrityError as exc:
         if exc.__cause__.diag.constraint_name != "unique_student_period":
             raise
-        raise ValueError("Bir öğrenci bu dönemde zaten kayıtlı. Liste eklenmedi.") from exc
+        existing = Enrollment.everything.filter(period=period, student__in=students)
+        names = ", ".join(str(e.student) for e in existing.select_related("student"))
+        raise ValueError(f"{names or 'Bir öğrenci'} bu dönemde zaten kayıtlı. Liste eklenmedi.") from exc
     # Elle ekleme dönem önerisinde elle seçim sayılır. Öneriler yeniden uygulanınca kaybolmaz.
     for entry in entries:
         StudioChoice.objects.update_or_create(student=entry.student, period=period, defaults={"studio": course.studio})
@@ -167,10 +214,12 @@ def _correct(course, actor, action, data):
         return _correct_group(course, data)
     if action == "add":
         number = " ".join(str(data.get("number", "")).split())
+        name = " ".join(str(data.get("name", "")).split())
         student = Student.objects.filter(number__iexact=number).first()
         if not student:
-            set_student(None, number, " ".join(str(data.get("name", "")).split()), "active", True)
+            set_student(None, number, name, "active", True)
             student = Student.objects.get(number=number)
+        _check_name(student, name)
         row = next(r for r in population(course.term) if r["sid"] == student.pk)
         if not row["active"] or row["status"] in EXCLUDE:
             raise ValueError("Öğrenciyi havuzda aktifleştirin.")
@@ -212,11 +261,13 @@ def _correct(course, actor, action, data):
 
 
 @transaction.atomic
-def apply_change(pk, actor, data):
+def apply_change(pk, actor, data, *, upload=None):
     if not actor.has_perm("studios.manage_karne"):
         raise PermissionDenied
-    course = get_object_or_404(Course.objects.select_for_update(), pk=pk)
     action = data.get("action")
+    if action == "enroll":
+        rows = enrollment_rows(data.get("numbers", ""), upload)
+    course = get_object_or_404(Course.objects.select_for_update(), pk=pk)
     if course.closed or (course.published_at and action not in CORRECTIONS):
         raise ValueError("Bu stüdyonun planı değişikliğe kapalı.")
     if str(data.get("revision")) != str(course.revision):
@@ -225,7 +276,7 @@ def apply_change(pk, actor, data):
     if course.published_at:
         creds = _correct(course, actor, action, data) or []
     elif action == "enroll":
-        _enroll(course, data.get("numbers", ""))
+        _enroll(course, rows)
     elif action == "group":
         _group(course, data)
     elif action == "delete_group":

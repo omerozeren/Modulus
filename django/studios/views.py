@@ -8,7 +8,7 @@ from django.views.decorators.http import require_http_methods
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from .planning import ACTIVE_SIZE, apply_change, Conflict
+from .planning import ACTIVE_SIZE, apply_change, Conflict, enrollment_rows, enrollment_students
 
 from .models import Course
 
@@ -110,9 +110,10 @@ def plans(request):
 @require_http_methods(["GET", "POST"])
 def plan(request, pk):
     error, status = "", 200
-    if request.method == "POST":
+    previewing = request.POST.get("action") == "preview_enroll"
+    if request.method == "POST" and not previewing:
         try:
-            creds = apply_change(pk, request.user, request.POST)
+            creds = apply_change(pk, request.user, request.POST, upload=request.FILES.get("file"))
         except ValueError as exc:
             error = str(exc)
             status = 409 if isinstance(exc, Conflict) else 422
@@ -127,6 +128,13 @@ def plan(request, pk):
     entries = list(selected.enrollments.select_related("student", "group"))
     pending = sum(not e.group_id for e in entries)
     locked = bool(selected.published_at or selected.closed)
+    preview = []
+    if previewing and not locked:
+        try:
+            rows = enrollment_rows(request.POST.get("numbers", ""), request.FILES.get("file"))
+            preview = enrollment_students(rows)
+        except ValueError as exc:
+            error, status = str(exc), 422
     correcting = bool(selected.published_at and not selected.closed)
     staffed = bool(groups) and all(g.teachers.all() for g in groups)
     steps = [("ogrenciler", "Öğrenciler", bool(entries)), ("gruplar", "Yürütücüler", staffed),
@@ -134,6 +142,7 @@ def plan(request, pk):
     return render(request, "studios/plan.html", {"steps": steps, "next": next_step(selected, entries, groups, pending, staffed),
         "course": selected, "groups": groups, "entries": entries, "pending": pending,
         "capacity": sum(g.capacity for g in groups), "locked": locked, "error": error, "correcting": correcting,
+        "preview": preview, "previewing": previewing,
         "inactive": selected.enrollments(manager="everything").filter(inactive=True).select_related("student", "group"),
         "staff": get_user_model().objects.filter(is_active=True, student__isnull=True).order_by("first_name", "username"),
         "ready": entries and not pending and all(g.teachers.all() for g in groups),
