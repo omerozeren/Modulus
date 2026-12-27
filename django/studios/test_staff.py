@@ -13,6 +13,24 @@ class StaffScreens(TestCase):
         self.teacher = users.create_user("hoca", password="Hoca-parola-2026")
         self.client.force_login(self.admin)
 
+    def test_create_staff_from_full_name(self):
+        form = self.client.get("/hesaplar/").content.decode()
+        field = re.search(r'<input name="username"[^>]*>', form).group()
+        self.assertNotIn("pattern=", field)
+        self.assertNotIn("required", field)
+        for name, entered, expected in [
+            ("Özge Yılmaz", "", "ozge.yilmaz"),
+            ("Ayşe Işık", "Ayşe Işık", "ayse.isik"),
+            ("İpek Şen", "İpek.Şen", "ipek.şen"),
+        ]:
+            with self.subTest(name=name):
+                page = self.client.post("/hesaplar/", dict(act="create", name=name, username=entered))
+                self.assertContains(page, f"<code>{expected}</code>")
+                self.assertEqual(get_user_model().objects.get(username=expected).get_full_name(), name)
+        repeated = self.client.post("/hesaplar/", dict(act="create", name="Özge Yılmaz"), follow=True)
+        self.assertContains(repeated, "“ozge.yilmaz” kullanıcı adı kullanılıyor")
+        self.assertEqual(get_user_model().objects.filter(last_name="Yılmaz").count(), 1)
+
     def test_create_account_first_login_and_karne(self):
         page = self.client.post("/hesaplar/", dict(act="create", name="Ayşe Yıldız", username="Ayse.Yildiz",
                                                    email="ayse@example.edu", karne="1"))

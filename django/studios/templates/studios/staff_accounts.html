@@ -7,7 +7,8 @@
 <form method="post" class="card">{% csrf_token %}
 <h2>Yeni hesap</h2>
 <label>Ad soyad<input name="name" required maxlength="150" autocomplete="off"></label>
-<label>Kullanıcı adı<input name="username" required maxlength="150" pattern="[\w.@+\-]+" autocomplete="off" placeholder="ad.soyad"></label>
+<label>Kullanıcı adı (isteğe bağlı)<input name="username" maxlength="150" autocomplete="off" autocapitalize="none" aria-describedby="username-help" placeholder="ad.soyad"></label>
+<p id="username-help" class="small">Boş bırakırsanız ad soyaddan otomatik oluşturulur. Örneğin Ayşe Yıldız için <b>ayse.yildiz</b> kullanılır. Kendiniz yazarsanız boşluk kullanmayın.</p>
 <label>Kurumsal e-posta (isteğe bağlı)<input type="email" name="email" autocomplete="off"></label>
 <label><input type="checkbox" name="karne" value="1"> Karne ve dönem planlama yetkisi</label>
 <button name="act" value="create">Hesabı aç</button>

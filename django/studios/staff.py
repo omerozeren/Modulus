@@ -159,17 +159,23 @@ def accounts(request):
                 return credentials(request, creds, reverse("staff_accounts"), "Hesaplar açıldı", STAFF_INTRO)
             return render_accounts(request, failed, 422 if failed else 200)
         if act == "create":
-            username = data.get("username", "").strip().lower()
             name = " ".join(data.get("name", "").split())
+            username = " ".join(data.get("username", "").split())
+            if not username or (" " in username and username.casefold() == name.casefold()):
+                username = slug(name)
+            else:
+                username = username.replace("İ", "i").lower()
             email = data.get("email", "").strip()
             try:
+                if " " in username:
+                    raise ValidationError("Kullanıcı adını boşluksuz yazın veya otomatik oluşturmak için boş bırakın.")
                 UnicodeUsernameValidator()(username)
                 if email:
                     validate_email(email)
                 if not name or len(name) > 150 or not 2 <= len(username) <= 150:
                     raise ValidationError("Ad soyad ve en az 2 karakterlik kullanıcı adı yazın.")
                 if get_user_model().objects.filter(username__iexact=username).exists():
-                    raise ValidationError("Bu kullanıcı adı kullanılıyor.")
+                    raise ValidationError(f"“{username}” kullanıcı adı kullanılıyor. Hesap listesini kontrol edin.")
                 if email and find_staff(email, ""):
                     raise ValidationError(f"Bu e-postayla zaten bir hesap var: {find_staff(email, '').username}. "
                                           "Yeni hesap açılmadı.")
