@@ -1,0 +1,9 @@
+{% if penalty or not course.closed %}<section class="card no-print" id="kesinti"><h2>Not kesintisi{% if penalty %} · −{{ penalty.points }} puan{% endif %}</h2>
+{% if penalty %}<p>Gerekçe: {{ penalty.reason }}</p>{% endif %}
+{% if not course.closed %}<details {% if penalty %}open{% endif %}><summary>{% if penalty %}Kesintiyi değiştir{% else %}Eksik teslim gibi bir nedenle puan düş{% endif %}</summary>
+<form method="post" action="{% url 'penalty' entry.pk %}?sinav={{ exam }}">{% csrf_token %}
+<label>Düşülecek puan <span class="small">0 yazarsanız kesinti kalkar</span><input name="points" type="number" min="0" max="100" step="1" value="{{ penalty.points|default:0 }}" required></label>
+<label>Gerekçe <span class="small">öğrenci de görür</span><input name="reason" maxlength="300" value="{{ penalty.reason }}" placeholder="Örneğin kesit paftası teslim edilmedi"></label>
+<button class="ghost">Kesintiyi kaydet</button></form>
+<p class="small">Kesinti hesaplanan nottan düşülür. Ölçüt düzeyleri değişmediği için MİAK ölçümünü etkilemez.</p></details>{% endif %}
+</section>{% endif %}

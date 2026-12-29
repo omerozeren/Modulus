@@ -20,8 +20,8 @@ from modulus import storage as stg
 from modulus import submissions as subm
 from .flaskish import course_results
 from .jury import blind_pending, criteria
-from .miak_views import can_review
-from .models import Course, CourseFile, Delivery, KINDS, log
+from .miak_views import is_general
+from .models import Course, CourseFile, Delivery, KINDS, LessonFile, log
 from .pool import population
 
 
@@ -48,19 +48,21 @@ def plan_of(course):
     """Flask karne planı biçimi (aynı dönemin bütün stüdyoları): karne_reports.export bunun üzerinde çalışır."""
     courses = list(Course.objects.filter(term=course.term).prefetch_related("groups__teachers"))
     info = {r["sid"]: r for r in population(course.term)}
-    rows, groups = [], {s: [] for s in balance.STUDIOS}
+    rows, groups = [], {s: [] for s in Course.STUDIO_CODES}
     for c in courses:
         groups[c.studio] = [dict(code=g.code, max=g.capacity, target=g.capacity,
                                  teachers=[t.pk for t in g.teachers.all()]) for g in c.groups.order_by("code")]
         for e in c.enrollments.select_related("student", "group"):
             r = dict(info.get(e.student_id) or {"past": [], "last": [], "failed": [], "history": [], "missing": False,
-                                                 "grade": "", "score": None, "status": "", "reason": ""})
-            fails = sum(x["studio"] == c.studio and x["result"] == "fail" for x in r["history"])
+                                                 "extras": [], "average": None, "grade": "", "score": None,
+                                                 "status": "", "reason": ""})
+            fails = sum(x["studio"] == c.studio and x["result"] == "fail" for x in (*r["history"], *r["extras"]))
+            r["score"] = r["average"]  # denge raporu da dağıtım gibi bütün dönemlerin ortalamasını kullanır
             rows.append(dict(r, sid=e.student_id, number=e.student.number, name=e.student.name, studio=c.studio,
                              group=e.group.code if e.group else "", pin=e.pinned, fails=fails, off=False,
                              repeat=bool(fails or (r["status"] == "repeat" and not r["history"]))))
     published = [c.studio for c in courses if c.published_at]
-    return dict(term=course.term, rows=rows, groups=groups, limits=karne.DEFAULTS.copy(), studio_limits={},
+    return dict(term=course.term, rows=rows, groups=groups, studios=Course.STUDIO_CODES, limits=karne.DEFAULTS.copy(), studio_limits={},
                 final=False, locked=published, distributed=[c.studio for c in courses if c.enrollments.exists()],
                 pending={}, ready=True)
 
@@ -88,7 +90,7 @@ def karne_export(request, pk, kind):
 def deliveries_zip(request, pk):
     """Flask /studyo/<cid>/teslimler.zip: yürütücü kendi grubu, koordinatör ve genel koordinatör bütün gruplar."""
     course = get_object_or_404(Course, pk=pk, published_at__isnull=False)
-    manage = request.user.is_superuser or course.coordinator_id == request.user.pk or can_review(request.user)
+    manage = request.user.is_superuser or course.coordinator_id == request.user.pk or is_general(request.user)
     rows = course.enrollments.filter(group__course=course).select_related("student", "group")
     if manage:
         if request.GET.get("grup"):
@@ -145,6 +147,12 @@ def files_backup(request):
         items.append((arc, stored_path(f.stored) or f.stored.name))
         rows.append(safe_csv("stüdyo dosyası", "", f.course.term, f.course.studio, f.unit, f.category, f.filename, arc,
                              f.size, f.uploaded_at.strftime("%Y-%m-%d %H:%M:%S"), ""))
+    for f in LessonFile.objects.select_related("lesson", "student"):
+        arc = f"dosyalar/{f.stored.name}"
+        items.append((arc, stored_path(f.stored) or f.stored.name))
+        rows.append(safe_csv("ders dosyası", f.student.number if f.student else "", f.lesson.term, f.lesson.code, "",
+                             f.get_category_display() or "öğrenci çalışması", f.filename, arc, f.size,
+                             f.uploaded_at.strftime("%Y-%m-%d %H:%M:%S"), ""))
     log(request.user, "dosya yedeği indirildi", f"{len(items)} dosya")
     note = ("MODULUS dosya yedeği. Bu arşiv öğrenci teslimlerini (teslimler/) ve MiAK / stüdyo dosyalarını "
             "(dosyalar/) içerir. Veritabanını İÇERMEZ: notlar, hesaplar ve kayıtlar için ayrıca "
@@ -192,7 +200,7 @@ def student_past(request, pk=None):
 @login_required
 def overview(request):
     """Flask /genel: stüdyoların durumu, görüş farkları, kritik eksikler ve son hakem kararları (salt izleme)."""
-    if not can_review(request.user):
+    if not is_general(request.user):
         raise PermissionDenied
     rows, decisions = [], []
     for c in Course.objects.select_related("coordinator").order_by("studio", "pk"):
@@ -210,7 +218,7 @@ def overview(request):
         if not hidden:
             decisions += [(c, it, (it["ops"].get("Moderatör") or {})) for it in res if it["decision"]]
     used = {r["c"].studio for r in rows}
-    missing = [s for s in Course.STUDIO_CODES if s not in used]
+    missing = [balance.title(s) for s in balance.STUDIOS if s not in used]
     return render(request, "studios/overview.html", {"rows": rows, "decisions": list(reversed(decisions[-50:])),
                                                      "missing": missing})
 

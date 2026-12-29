@@ -1,0 +1,13 @@
+{% extends "studios/base.html" %}
+{% block title %}Anketler{% endblock %}
+{% block content %}
+<h1>Anketler</h1>
+<p class="lead">Dönem sonunda öğrencilere adsız anket yapın. Soruları yazın, stüdyoları seçin, açın ve süre bitince kapatın.</p>
+<section class="card"><h2>Yeni anket</h2>
+{% if terms %}<form method="post" class="duty">{% csrf_token %}<label>Anketin adı<input name="title" value="Dönem sonu stüdyo anketi" required maxlength="150"></label>
+<label>Dönem<select name="term">{% for t in terms %}<option>{{ t }}</option>{% endfor %}</select></label>
+<label>Sorular<select name="source"><option value="">Hazır örnek sorular</option>{% for s in rows %}<option value="{{ s.pk }}">{{ s }} anketinden kopyala</option>{% endfor %}</select></label>
+<button class="clay">Taslak oluştur</button></form>{% else %}<p>Anket için önce kesinleşmiş bir stüdyo gerekir.</p>{% endif %}</section>
+{% if rows %}<section class="card"><h2>Anketler</h2>{% for s in rows %}<div class="assignment"><div><a href="{% url 'survey' s.pk %}"><b>{{ s.title }}</b></a> <span class="small">{{ s.term }} · {{ s.n }} katılım</span></div>
+<div class="row"><span class="chip {% if s.state == 'open' %}Tamam{% else %}Eksik{% endif %}">{{ s.label }}</span>{% if user.is_superuser and s.state == "closed" %}<a class="btn small" href="{% url 'survey_results' s.pk %}">Sonuçlar</a>{% endif %}</div></div>{% endfor %}</section>{% endif %}
+{% endblock %}

@@ -7,12 +7,15 @@ from django.shortcuts import render
 from .models import AuditLog, log
 
 SCREENS = {
-    "attendance": "Devamsızlık", "jury_manage": "Jüri dağıtımı", "vize": "Vize notları", "guests": "Konuk jüri", "guest_form": "Konuk jüri notu",
+    "attendance": "Devamsızlık", "jury_manage": "Jüri dağıtımı", "vize": "Vize durumları", "vize_form": "Vize notu", "penalty": "Not kesintisi",
+    "results": "Not açıklama", "privacy": "Aydınlatma metni", "guests": "Konuk jüri", "guest_form": "Konuk jüri notu",
     "jury_vote": "Jüri görüşü", "delivery": "Öğrenci teslimi", "roster": "Teslim yönetimi", "password": "Parola değişti",
     "student_accounts": "Öğrenci hesapları", "staff_accounts": "Personel hesapları", "studios_admin": "Stüdyo yönetimi",
     "plan": "Karne planı", "pool": "Öğrenci havuzu", "suggest": "Dönem önerisi", "course_settings": "Stüdyo ayarları",
+    "lessons": "Dersler", "lesson": "Ders bilgileri", "lesson_submit": "Ders teslimi", "duties": "Görevlendirmeler",
+    "activities": "Etkinlikler", "surveys": "Anketler", "term_staff": "Dönemin hocaları", "survey": "Anket",
 }
-SKIP = {"login", "logout", "jury_autosave"}
+SKIP = {"login", "logout", "jury_autosave", "survey_fill"}  # anket cevabının saati kaydedilirse kişiye bağlanabilir
 
 
 def middleware(get_response):

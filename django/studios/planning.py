@@ -11,10 +11,9 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from modulus import balance, sheet
-from modulus.db import academic_key
 from modulus.karne_pool import EXCLUDE, norm, parse
 from .models import Course, Enrollment, Student, StudioChoice, StudioGroup
-from .pool import population, read_upload
+from .pool import band, population, read_upload
 
 
 class Conflict(ValueError):
@@ -76,7 +75,7 @@ def enrollment_students(rows, *, lock=False):
 
 def _enroll(course, rows):
     students = enrollment_students(rows, lock=True)
-    period = academic_key(course.term)
+    period = course.period_key
     entries = [Enrollment(student=student, course=course, period=period)
                for student in sorted(students, key=lambda s: s.pk)]
     try:
@@ -89,7 +88,7 @@ def _enroll(course, rows):
         names = ", ".join(str(e.student) for e in existing.select_related("student"))
         raise ValueError(f"{names or 'Bir öğrenci'} bu dönemde zaten kayıtlı. Liste eklenmedi.") from exc
     # Elle ekleme dönem önerisinde elle seçim sayılır. Öneriler yeniden uygulanınca kaybolmaz.
-    for entry in entries:
+    for entry in entries if not course.extra else ():
         StudioChoice.objects.update_or_create(student=entry.student, period=period, defaults={"studio": course.studio})
 
 
@@ -111,27 +110,59 @@ def _group(course, data):
         raise ValueError("Etkin yürütücü hesaplarını seçin.")
     if course.groups.exclude(pk=group.pk).filter(teachers__in=teachers).exists():
         raise ValueError("Yürütücü bu stüdyoda başka bir gruba atanmış.")
+    if "topic" in data:
+        group.topic = " ".join(data["topic"].split())[:120]
     group.capacity = number
     group.save()
     group.teachers.set(teachers)
 
 
-def _distribute(course, entries, groups):
-    if not entries or not groups:
-        raise ValueError("Önce öğrencileri ve grupları ekleyin.")
-    # Flask karne.run: havuz satırı (MODULUS ve OBS geçmişi) ile; tekrar bu stüdyoya göre (karne.override).
-    info = {r["sid"]: r for r in population(course.term, finalized=True)}
+def pupils(course, entries, info=None):
+    """Dağıtımın kullandığı öğrenci satırları. Not dengesi, öğrencinin bütün geçmiş dönemlerinin ortalamasınadır."""
+    info = info or {r["sid"]: r for r in population(course.term, finalized=True)}
     rows = []
     for e in entries:
         r = info[e.student_id]
-        fails = sum(x["studio"] == course.studio and x["result"] == "fail" for x in r["history"])
+        fails = sum(x["studio"] == course.studio and x["result"] == "fail" for x in (*r["history"], *r["extras"]))
         rows.append(dict(sid=e.student_id, number=e.student.number, group=e.group.code if e.group else "",
                          pin=e.pinned, past=r["past"], last=r["last"], failed=r["failed"], fails=fails,
-                         grade=r["grade"], score=r["score"],
-                         repeat=bool(fails or (r["status"] == "repeat" and not r["history"]))))
+                         grade=band(r["average"]), score=r["average"], gender=r["gender"], topics=r["topics"],
+                         last_topics=r["last_topics"],
+                         repeat=bool(fails or (not course.extra and r["status"] == "repeat" and not r["history"]))))
+    return rows
+
+
+def group_config(groups):
+    return [dict(code=g.code, max=g.capacity, topic=g.topic, teachers=[t.pk for t in g.teachers.all()]) for g in groups]
+
+
+def balance_view(course, entries, groups):
+    """Komisyonun dağılımı denetlediği özet: grup ortalaması, kız/erkek sayısı ve kaçınılamayan tekrarlar."""
+    names = {t.pk: t.get_full_name() or t.username for g in groups for t in g.teachers.all()}
+    config = {g["code"]: g for g in group_config(groups)}
+    rows = pupils(course, entries)
+    for entry, r in zip(entries, rows):
+        entry.average, entry.gender_label = r["score"], Student.GENDERS.get(r["gender"], "")
+        group = config.get(r["group"])
+        entry.teacher_clash = [names[u] for u in sorted(balance.overlap(r, group))] if group else []
+        entry.topic_clash = bool(group and balance.topic_clash(r, group))
+    out = []
+    for g in groups:
+        own = [r for r in rows if r["group"] == g.code]
+        scores = [r["score"] for r in own if r["score"] is not None]
+        out.append(dict(group=g, n=len(own), average=round(sum(scores) / len(scores), 1) if scores else None,
+                        girls=sum(r["gender"] == "K" for r in own), boys=sum(r["gender"] == "E" for r in own),
+                        repeat=sum(r["repeat"] for r in own)))
+    return dict(groups=out, no_gender=sum(not r["gender"] for r in rows), no_score=sum(r["score"] is None for r in rows),
+                teachers=sum(bool(e.teacher_clash) for e in entries), topics=sum(e.topic_clash for e in entries))
+
+
+def _distribute(course, entries, groups):
+    if not entries or not groups:
+        raise ValueError("Önce öğrencileri ve grupları ekleyin.")
+    rows = pupils(course, entries)
     by_code = {g.code: g for g in groups}
-    config = [dict(code=g.code, max=g.capacity, teachers=[t.pk for t in g.teachers.all()]) for g in groups]
-    balance.distribute(rows, config, secrets.randbits(64))
+    balance.distribute(rows, group_config(groups), secrets.randbits(64))
     for entry, row in zip(entries, rows):
         entry.group = by_code.get(row["group"])
     Enrollment.objects.bulk_update(entries, ["group"])
@@ -280,16 +311,17 @@ def _correct(course, actor, action, data):
             student = Student.objects.get(number=number)
         _check_name(student, name)
         row = next(r for r in population(course.term, finalized=True) if r["sid"] == student.pk)
-        if not row["active"] or row["status"] in EXCLUDE:
+        if not row["active"] or row["status"] in EXCLUDE - ({"complete", "skip"} if course.extra else set()):
             raise ValueError("Öğrenciyi havuzda aktifleştirin.")
-        if Enrollment.everything.filter(student=student, period=academic_key(course.term)).exists():
+        if Enrollment.everything.filter(student=student, period=course.period_key).exists():
             raise ValueError("Öğrencinin bu dönemde bir kaydı var. Mevcut kaydı düzeltin.")
         group = course.groups.filter(pk=int(data.get("group") or 0)).first()
         if not group:
             raise ValueError("Seçilen grup stüdyoya ait değil.")
         Enrollment.objects.create(student=student, course=course, group=group)
-        StudioChoice.objects.update_or_create(student=student, period=academic_key(course.term),
-                                              defaults={"studio": course.studio})
+        if not course.extra:
+            StudioChoice.objects.update_or_create(student=student, period=course.period_key,
+                                                  defaults={"studio": course.studio})
         ensure_panels(course)
         from .accounts import auto_issue
         return auto_issue([Student.objects.select_related("user").get(pk=student.pk)])
@@ -361,8 +393,9 @@ def apply_change(pk, actor, data, *, upload=None):
         entry = get_object_or_404(course.enrollments, pk=int(data.get("entry") or 0))
         if action == "remove":
             entry.delete()
-            StudioChoice.objects.update_or_create(student_id=entry.student_id, period=entry.period,
-                                                  defaults={"studio": ""})
+            if not course.extra:
+                StudioChoice.objects.update_or_create(student_id=entry.student_id, period=entry.period,
+                                                      defaults={"studio": ""})
         else:
             entry.group = course.groups.filter(pk=int(data.get("group") or 0)).first()
             if data.get("group") and not entry.group:

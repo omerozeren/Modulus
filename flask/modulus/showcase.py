@@ -30,7 +30,8 @@ STATUS = {"taslak": "Taslak", "yayinda": "Yayında", "kaldirildi": "Yayından ka
 
 
 def studio_name(studio: str) -> str:
-    return f"Mimari Tasarım Stüdyosu {studio}"
+    from .balance import EXTRA
+    return f"{EXTRA[studio]} Projesi" if studio in EXTRA else f"Mimari Tasarım Stüdyosu {studio}"
 
 
 def safe_name(s: str) -> str:

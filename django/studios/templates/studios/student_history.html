@@ -12,11 +12,11 @@
 <section class="card"><h2>MiAK yeterlilik karnesi</h2>
 <p class="small">Onaylı eşlemeler ve kesinleşmiş projeler gösterilir. Bölümün asgari düzeyi {{ threshold }}/4.</p>
 {% for label, items in card %}<p><b>{{ label }}</b></p><div class="row">
-{% for c, v, ok in items %}<span class="chip {% if ok %}Tamam{% else %}Hakemde{% endif %}">{{ c.term }} · Stüdyo {{ c.studio }} · {{ v }}/4</span>{% endfor %}</div>
+{% for c, v, ok in items %}<span class="chip {% if ok %}Tamam{% else %}Hakemde{% endif %}">{{ c.term }} · {{ c.title }} · {{ v }}/4</span>{% endfor %}</div>
 {% empty %}<p>Henüz onaylı ve kesinleşmiş ölçüm yok.</p>{% endfor %}</section>
 {% for s in sections %}
 <section class="card">
-<div class="row" style="justify-content:space-between"><div><div class="small">{{ s.h.course.term }}</div><h2 style="margin:2px 0">Stüdyo {{ s.h.course.studio }} · Grup {{ s.it.e.group_code }}</h2></div>
+<div class="row" style="justify-content:space-between"><div><div class="small">{{ s.h.course.term }}</div><h2 style="margin:2px 0">{{ s.h.course.title }} · Grup {{ s.it.e.group_code }}</h2></div>
 <div style="text-align:right"><span class="chip {{ s.it.status }}">{{ s.it.status }}</span><div style="font:700 28px 'Space Grotesk',sans-serif">{{ s.it.final|default_if_none:"–" }}</div></div></div>
 <div class="tablebox" style="margin-top:10px"><table><thead><tr><th>Görüş</th>{% for l in s.h.labels %}<th class="num">{{ l }}</th>{% endfor %}<th class="num">Puan</th></tr></thead><tbody>
 {% for o in s.ops %}<tr><td>{{ o.role }}{% if o.panel %}<br><span class="small">{{ o.panel|join:" · " }}</span>{% endif %}</td>{% for v in o.levels %}<td class="num">{{ v }}</td>{% endfor %}<td class="num">{{ o.score }}</td></tr>{% endfor %}

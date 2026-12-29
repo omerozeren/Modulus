@@ -2,19 +2,21 @@
 {% block title %}Stüdyo yönetimi{% endblock %}
 {% block content %}
 <h1>Stüdyo yönetimi</h1>
-<form method="post" class="card">{% csrf_token %}
-<h2>Yeni stüdyo</h2>
+{% if sources %}<form method="post" class="card" id="yeni-donem">{% csrf_token %}
+<h2>Yeni dönemi aç</h2>
+<p>Stüdyolar, gruplar ve dersler hocalarıyla birlikte aynen gelir. Değişen yürütücüleri Karne yetkilisi, ders hocalarını anabilim dalı koordinatörü düzeltir; stüdyo koordinatörünü siz aşağıdan değiştirirsiniz.</p>
+<div class="duty"><label>Yeni dönem<input name="term" required maxlength="60" value="{{ next_term }}" placeholder="2027 Güz"></label>
+<label>Hangi dönemin aynısı<select name="source">{% for t in sources %}<option {% if t == source %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<button name="act" value="open_term" class="clay">Dönemi aç</button></div>
+<p class="small">Koordinatörler, yürütücüler, bağımsız jüri havuzu, hakemler, ölçütler ve MİAK eşlemeleri de gelir. Öğrenci, not ve dosya gelmez. Hazır olan stüdyo ve derslere dokunulmaz.</p></form>{% endif %}
+<details class="card" {% if not sources %}open{% endif %}><summary>Tek stüdyo aç</summary><form method="post">{% csrf_token %}
 <label>Dönem<input name="term" required maxlength="60" placeholder="2026 Güz"></label>
-<label>Stüdyo<select name="studio" required>{% for s in codes %}<option value="{{ s }}">Stüdyo {{ s }}</option>{% endfor %}</select></label>
+<label>Stüdyo<select name="studio" required>{% for s, name in codes %}<option value="{{ s }}">{{ name }}</option>{% endfor %}</select></label>
 <label>Koordinatör<select name="coordinator"><option value="">Sonra atanacak</option>{% for u in staff %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label>
 <label>Önceki dönemden kopyala<select name="source"><option value="">Kopyalama</option>{% for c in courses %}<option value="{{ c.pk }}">{{ c }}</option>{% endfor %}</select></label>
-<p class="small">Kopyada değerlendirme kuralları, ölçütler ve düzey açıklamaları (aynı stüdyodan), gruplar, kapasiteler ve yürütücüler gelir; öğrenciler ve döneme ait kayıtlar gelmez. Öğrenciler Karne ekranından yerleştirilir.</p>
+<p class="small">Kopyada değerlendirme kuralları, ölçütler, jüri havuzu ve hakemler (aynı stüdyodan), gruplar, kapasiteler ve yürütücüler gelir; öğrenciler ve döneme ait kayıtlar gelmez. Öğrenciler Karne ekranından yerleştirilir.</p>
 <button name="act" value="create">Stüdyoyu aç</button>
-</form>
-<form method="post" class="card">{% csrf_token %}<h2>Genel koordinatör</h2>
-<p class="small">MiAK eşlemelerini sistem yöneticisiyle birlikte onaylar ve program raporunu görür. Kendi gönderdiği başvuruya karar veremez.</p>
-<label>Genel koordinatör<select name="coordinator"><option value="">Atanmadı</option>{% for u in staff %}<option value="{{ u.pk }}" {% if u.pk == general %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label>
-<button name="act" value="general">Kaydet</button></form>
+</form></details>
 <details class="card" id="deneme-temizle"><summary>Deneme stüdyolarını toplu sil</summary>
 <p>Yalnızca seçtiğiniz stüdyolar silinir. Sıfırdan büyük onaylı final notu olan stüdyolar korumalıdır. Sıfır notları ve puanlı taslaklar silinebilir.</p>
 <form method="post">{% csrf_token %}

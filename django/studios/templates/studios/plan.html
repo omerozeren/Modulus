@@ -5,16 +5,16 @@
 <h1>{{ course }}</h1>
 {% if user.is_superuser %}<a class="small" href="{% url 'studios_admin' %}#studyo-{{ course.pk }}">Stüdyo yönetimi ve silme</a>{% endif %}
 <nav class="tabs k-steps" aria-label="Karne adımları">{% for key, label, done in steps %}<a href="#{{ key }}" class="{% if next.2 == key %}on{% endif %} {% if done %}done{% endif %}"><span>{% if done %}✓{% else %}{{ forloop.counter }}{% endif %}</span>{{ label }}</a>{% endfor %}</nav>
-<section class="card k-next {% if next.4 %}ok{% endif %}"><div><div class="small">Stüdyo {{ course.studio }} · {% if next.4 %}durum{% else %}sıradaki adım{% endif %}</div><b>{{ next.0 }}</b><div class="small">{{ next.1 }}</div></div>
+<section class="card k-next {% if next.4 %}ok{% endif %}"><div><div class="small">{{ course.title }} · {% if next.4 %}durum{% else %}sıradaki adım{% endif %}</div><b>{{ next.0 }}</b><div class="small">{{ next.1 }}</div></div>
 {% if next.2 %}<a class="btn clay" href="#{{ next.2 }}">{{ next.3 }} →</a>{% endif %}</section>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <p>{{ entries|length }} öğrenci · {{ capacity }} kontenjan · {{ pending }} yerleşmeyen</p>
 {% if entries and not pending %}{% url 'karne_export' course.pk 'class' as x_class %}{% url 'karne_export' course.pk 'lists' as x_lists %}
 <details class="k-download"><summary class="btn ghost small">İndir ▾</summary><div class="k-menu">
-<b>STD {{ course.studio }} · öğrencilere duyurulabilir</b>
+<b>{{ course.title }} · öğrencilere duyurulabilir</b>
 <a href="{{ x_class }}">Sınıf listesi · Excel</a><a href="{{ x_lists }}">Sınıf listesi · PDF</a>
 {% for g in groups %}<a href="{{ x_class }}?group={{ g.code|urlencode }}">Grup {{ g.code }} · Excel</a><a href="{{ x_lists }}?group={{ g.code|urlencode }}">Grup {{ g.code }} · PDF</a>{% endfor %}
-<b>STD {{ course.studio }} · yalnız komisyon için</b><span class="small">Önceki notları ve geçmişi içerir.</span>
+<b>{{ course.title }} · yalnız komisyon için</b><span class="small">Önceki notları ve geçmişi içerir.</span>
 <a href="{% url 'karne_export' course.pk 'excel' %}">Komisyon listesi · Excel</a><a href="{% url 'karne_export' course.pk 'balance' %}">Denge raporu · PDF</a>
 <b>Tüm dönem · taslaklar dahil</b>
 <a href="{{ x_class }}?tum=1">Duyuru listeleri · Excel</a><a href="{{ x_lists }}?tum=1">Duyuru listeleri · PDF</a>
@@ -90,13 +90,19 @@
 </div>
 {% if not locked and entries and groups %}
 <form class="card" id="dagitim" method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}">
-<p>Sabit öğrenciler yerlerinde kalır. Diğer öğrencilerin grubu değişebilir.</p>
+<h2>Dağıtım</h2>
+<p>Sıra: aynı hocaya denk gelmeme, aynı konuyu yinelememe, grup büyüklüğü ve tekrar edenler, sonra geçmiş not ortalaması ile kız/erkek dengesi. Not ortalaması öğrencinin bütün geçmiş dönemlerinden hesaplanır. Sabit öğrenciler yerlerinde kalır.</p>
 <button name="action" value="distribute">Öğrencileri dağıt</button></form>
 {% endif %}
+{% if balance %}<section class="card" id="denge"><h2>Grup dengesi</h2>
+<div class="tablebox"><table class="fit"><thead><tr><th>Grup</th><th>Konu</th><th>Öğrenci</th><th>Geçmiş not ort.</th><th>Kız</th><th>Erkek</th><th>Tekrar</th></tr></thead><tbody>
+{% for g in balance.groups %}<tr><td>{{ g.group.code }}</td><td>{{ g.group.topic|default:"–" }}</td><td>{{ g.n }}</td><td>{{ g.average|floatformat:1|default:"–" }}</td><td>{{ g.girls }}</td><td>{{ g.boys }}</td><td>{{ g.repeat }}</td></tr>{% endfor %}</tbody></table></div>
+<p class="small">Kaçınılamayan hoca tekrarı {{ balance.teachers }} · konu tekrarı {{ balance.topics }}.{% if balance.no_gender %} {{ balance.no_gender }} öğrencinin cinsiyeti girilmemiş; bu öğrenciler kız/erkek dengesinde sayılmaz.{% endif %}{% if balance.no_score %} {{ balance.no_score }} öğrencinin geçmiş notu yok.{% endif %} Eksikleri <a href="{% url 'pool' %}">öğrenci havuzundan</a> tamamlayın.</p></section>{% endif %}
 <section class="card"><h2>Öğrenci listesi</h2>
 {% for entry in entries %}
 <div class="assignment">
-<div><b>{{ entry.student.name }}</b><br><small>{{ entry.student.number }} · {% if entry.group %}Grup {{ entry.group.code }}{% else %}Yerleşmedi{% endif %}{% if entry.pinned %} · Sabit{% endif %}</small></div>
+<div><b>{{ entry.student.name }}</b><br><small>{{ entry.student.number }} · {% if entry.group %}Grup {{ entry.group.code }}{% else %}Yerleşmedi{% endif %}{% if entry.pinned %} · Sabit{% endif %}{% if entry.average != None %} · Ort. {{ entry.average|floatformat:1 }}{% endif %}{% if entry.gender_label %} · {{ entry.gender_label }}{% endif %}</small>
+{% if entry.teacher_clash %}<br><small class="warn">Önceki hocası: {{ entry.teacher_clash|join:", " }}</small>{% endif %}{% if entry.topic_clash %}<br><small class="warn">Bu konuyu daha önce çalıştı</small>{% endif %}</div>
 {% if not locked %}
 <form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ course.revision }}"><input type="hidden" name="entry" value="{{ entry.pk }}">
 <select name="group" aria-label="{{ entry.student.number }} grup"><option value="">Grupsuz</option>

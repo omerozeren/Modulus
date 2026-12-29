@@ -3,6 +3,7 @@
 {% block content %}
 <h1>Karne ve dönem planlama</h1>
 <div class="k-actions"><a class="btn clay" href="{% if user.is_superuser %}{% url 'student_accounts' %}{% else %}{% url 'pool' %}{% endif %}#ekle">+ Öğrenci ekle</a><a class="btn ghost" href="{% url 'pool' %}#aktar">Excel'den toplu aktar</a><a class="btn ghost" href="{% url 'pool' %}">Öğrenci havuzu ve başarı geçmişi</a></div>
+{% if drafting %}<section class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">Dönemin hocaları</h2><p>Bütün grupların yürütücülerini ve konularını tek listede düzeltin. Dağıtımdan önce yapın.</p></div><a class="btn" href="{% url 'term_staff' %}">Listeyi aç</a></div></section>{% endif %}
 {% if upcoming %}<section class="card">
 <h2>Gelecek dönem önerisi · {{ upcoming.term }}</h2>
 {% if upcoming.error %}<p role="alert">{{ upcoming.error }}</p>{% else %}
@@ -27,7 +28,7 @@
 {% for course in courses %}
 <a class="card studio" href="{% url 'plan' course.pk %}">
 <small>{{ course.term }} · {% if course.published_at %}Kesinleşti{% else %}Taslak{% endif %}</small>
-<h2>Stüdyo {{ course.studio }} <span aria-hidden="true">→</span></h2>
+<h2>{{ course.title }} <span aria-hidden="true">→</span></h2>
 {{ course.total }} öğrenci{% if course.suggestion and not course.published_at %} · {{ course.suggestion.count }} grup öneriliyor{% endif %}
 <p class="small">{% if course.next.4 %}✓{% else %}Sıradaki adım:{% endif %} <b>{{ course.next.0 }}</b></p>
 </a>

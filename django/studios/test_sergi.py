@@ -4,6 +4,7 @@ import zipfile
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
@@ -69,8 +70,28 @@ class SergiFlow(TestCase):
         token = Showcase.objects.get().token
         self.assertEqual(public.get(f"/sergi/g/{token}/1-k.jpg").status_code, 404)
         self.assertEqual(public.get("/sergi/?onizleme=2026guz").status_code, 404)
-        # Genel koordinatör onay kutusuyla yayımlar.
-        self.client.force_login(self.genel)
+        # Sergi yetkilisi yalnızca gönderilmiş projeyi açar; not ekranlarını ve gönderilmemiş projeleri açamaz.
+        curator = self.other
+        curator.user_permissions.add(Permission.objects.get(codename="manage_showcase"))
+        hidden = Enrollment.objects.create(student=Student.objects.create(number="002", name="Can Ak"),
+                                           course=self.course, group=self.e.group)
+        d = Delivery(entry=hidden, kind="final", uploaded=timezone.now(), version=1)
+        d.pdf.save("final2.pdf", ContentFile(PDF))
+        self.client.force_login(curator)
+        self.assertRedirects(self.client.get("/"), "/sergi-yonetimi/")
+        self.assertEqual(self.client.get(f"/teslim/{eid}/final/indir/").getvalue(), PDF)
+        self.assertEqual(self.client.get(f"/teslim/{hidden.pk}/final/indir/").status_code, 404)
+        self.assertEqual(self.client.get(f"/teslim/{eid}/vize1/indir/").status_code, 404)
+        self.assertEqual(self.fetch(f"/sergi-secimi/{hidden.pk}/sergi/").status_code, 403)
+        self.assertEqual(self.client.get(f"/onizleme/{hidden.pk}/durum").status_code, 403)
+        for url in (f"/studyo/{self.course.pk}/sonuclar/", f"/studyo/{self.course.pk}/", "/genel/", "/analiz/", "/miak/"):
+            self.assertIn(self.client.get(url).status_code, (403, 404), url)
+        # Yayımlama yetkisi olmayan koordinatöre açılmayacak önizleme bağlantısı gösterilmez.
+        self.assertContains(self.client.get("/sergi-yonetimi/"), "?onizleme=")
+        self.client.force_login(self.coord)
+        self.assertNotContains(self.client.get("/sergi-yonetimi/"), "?onizleme=")
+        self.client.force_login(curator)
+        # Onay kutusuyla yayımlar.
         page = self.client.get("/sergi-yonetimi/")
         self.assertContains(page, "2026 Güz sergisi")
         key = page.context["terms"][0]["key"]

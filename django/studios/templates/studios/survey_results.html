@@ -1,0 +1,13 @@
+{% extends "studios/base.html" %}
+{% block title %}Anket sonuçları{% endblock %}
+{% block content %}
+<a href="{% url 'surveys' %}">← Anketler</a>
+<div class="row" style="justify-content:space-between"><h1>{{ survey.title }}</h1>{% if courses %}<a class="btn ghost" href="?csv=1">Excel için indir</a>{% endif %}</div>
+<p>{{ survey.term }} · {{ survey.closed_at|date:"d.m.Y" }} tarihinde kapandı</p>
+<section class="card"><h2>Katılım</h2>{% for c, n, total in counts %}<div class="assignment"><b>{{ c.title }}</b><span>{{ n }} / {{ total }}</span></div>{% endfor %}
+{% for c, n in hidden %}<div class="assignment"><b>{{ c.title }}</b><span class="small">{{ n }} cevap · en az {{ minimum }} cevap olmadığı için gösterilmiyor</span></div>{% endfor %}</section>
+{% if courses %}<p class="small">Her hücrede 5 üzerinden ortalama ve “katılıyorum” diyenlerin oranı var.</p>
+{% if outcomes %}{% include "studios/survey_table.html" with name="Öğrenme çıktıları" rows=outcomes %}{% endif %}
+{% if questions %}{% include "studios/survey_table.html" with name="Stüdyo hakkında" rows=questions %}{% endif %}
+{% for t in texts %}<section class="card"><h2>{{ t.text }}</h2>{% for c, rows in t.groups %}<h3>{{ c.title }}</h3>{% for x in rows %}<p class="minimum">{{ x|linebreaksbr }}</p>{% empty %}<p class="small">Cevap yok.</p>{% endfor %}{% endfor %}</section>{% endfor %}{% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "studios/base.html" %}
+{% block title %}Dersler{% endblock %}
+{% block content %}
+<h1>Dersler</h1>
+{% if mine %}<section class="card"><h2>Verdiğim dersler</h2>
+<p class="small">Dersi açıp yeterlilikleri, izlenceyi ve örnek çalışmaları ekleyin. Yeterlilikleri bir kez girmeniz yeterlidir; ders yeni dönemde açılınca kendiliğinden gelir.</p>
+{% include "studios/lesson_rows.html" with rows=mine show_term=1 %}
+{% if older %}<details><summary>Önceki dönemler · {{ older|length }}</summary>{% include "studios/lesson_rows.html" with rows=older show_term=1 %}</details>{% endif %}</section>{% endif %}
+{% if departments or orphans or reader %}
+{% if terms %}<nav class="tabs" aria-label="Dönem">{% for t in terms %}<a href="?donem={{ t|urlencode }}" {% if t == term %}aria-current="page"{% endif %}>{{ t }}</a>{% endfor %}</nav>{% endif %}
+{% if closed %}<div class="flash">{{ term }} ders kayıtları kapalı; yalnızca okunur.{% if user.is_superuser %} <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="term" value="{{ term }}"><button class="ghost small" name="act" value="open_term">Yeniden aç</button></form>{% endif %}</div>{% endif %}
+{% for d in departments %}<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">{{ d.name }}{% if term %} · {{ term }}{% endif %}</h2>{% if d.needed %}<span class="chip {% if d.complete == d.needed %}Tamam{% else %}Hakemde{% endif %}">{{ d.complete }} / {{ d.needed }} lisans dersi tamam</span>{% endif %}</div>
+<p class="small">Koordinatör · {% if d.head %}{{ d.head.get_full_name|default:d.head.username }}{% else %}atanmadı{% endif %}</p>
+{% if d.rows %}{% include "studios/lesson_rows.html" with rows=d.rows show_term=0 %}{% else %}<p>Bu dönemde ders yok.</p>{% endif %}
+{% if d.can and d.rows and not closed %}<form method="post">{% csrf_token %}<input type="hidden" name="department" value="{{ d.pk }}"><input type="hidden" name="term" value="{{ term }}"><button name="act" value="edit" class="ghost">Hocaları toplu düzenle</button></form>{% endif %}
+{% if d.can %}<details {% if not d.rows and not closed %}open{% endif %}><summary>{% if closed %}Yeni döneme ders ekle{% else %}Ders ekle{% endif %}</summary>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="department" value="{{ d.pk }}">
+<label>Dönem<input name="term" value="{% if not closed %}{{ term }}{% endif %}" required maxlength="60" placeholder="2026 Güz"></label>
+<label>Excel listesi<input type="file" name="file" accept=".xlsx,.csv"></label>
+<p class="small"><a href="{% url 'lesson_template' %}">Boş şablonu indir</a>. Ders kodu ve ders adı sütunları olan kendi listenizi de yükleyebilirsiniz. Kaydetmeden önce kontrol ekranı açılır.</p>
+<button name="act" value="preview" class="clay">Listeyi oku</button><button name="act" value="blank" class="ghost">Elle yaz</button></form>
+{% if d.sources %}<form method="post">{% csrf_token %}<input type="hidden" name="department" value="{{ d.pk }}"><h3>Başka döneme kopyala</h3>
+<p class="small">Dersler, hocaları ve yeterlilikleriyle gelir. Dosyalar gelmez.</p>
+<div class="row"><label>Kaynak<select name="source">{% for t in d.sources %}<option>{{ t }}</option>{% endfor %}</select></label><label>Yeni dönem<input name="term" value="{% if not closed and not d.rows %}{{ term }}{% endif %}" required maxlength="60" placeholder="2027 Bahar"></label></div>
+<button name="act" value="copy">Kopyala</button></form>{% endif %}</details>{% endif %}</section>
+{% empty %}{% if reader %}<section class="card"><p>Henüz anabilim dalı yok.{% if user.is_superuser %} <a href="{% url 'duties' %}">Anabilim dallarını ve koordinatörlerini ekleyin</a>; ders listeleri onların altında açılır.{% endif %}</p></section>{% endif %}{% endfor %}
+{% if orphans %}<section class="card"><h2>Anabilim dalı belirsiz dersler</h2><p class="small">Dersi açıp anabilim dalını seçin.</p>{% include "studios/lesson_rows.html" with rows=orphans show_term=0 %}</section>{% endif %}
+{% if user.is_superuser and term and not closed %}<section class="card" id="donem-sonu"><h2>{{ term }} dönem sonu</h2>
+<p class="small">Bu tarihten sonra hocaların Görevlerim ekranında eksik izlence, vize ve final örnekleri hatırlatılır.{% if not end.1 %} Tarih girilmedi; siz girene kadar tahmini tarih kullanılır.{% endif %}</p>
+<form method="post" class="duty">{% csrf_token %}<input type="hidden" name="term" value="{{ term }}"><label>Dönem sonu<input type="date" name="end" value="{{ end.0|date:'Y-m-d' }}" required></label><button name="act" value="term_end">Kaydet</button></form></section>{% endif %}
+{% if user.is_superuser and count and not closed %}<details class="card"><summary>{{ term }} derslerini kapat</summary><p>Dönem bitince kapatın: ders bilgileri, dosyalar ve öğrenci teslimleri değiştirilemez, hocaların Görevlerim ekranında hatırlatma çıkmaz. Gerekirse yeniden açabilirsiniz.</p>
+{% if lacking %}<p><span class="chip Hakemde">{{ lacking }} lisans dersinde eksik var</span></p>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="term" value="{{ term }}"><button name="act" value="close_term">Dönemi kapat</button></form></details>{% endif %}
+{% elif not mine %}<p>Size atanmış ders yok.</p>{% endif %}
+{% endblock %}

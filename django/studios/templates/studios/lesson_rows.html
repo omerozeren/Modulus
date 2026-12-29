@@ -1,0 +1,5 @@
+<div class="tablebox"><table><thead><tr>{% if show_term %}<th>Dönem</th>{% endif %}<th>Ders</th><th>Öğretim elemanı</th><th>Durum</th></tr></thead><tbody>
+{% for x in rows %}<tr>{% if show_term %}<td>{{ x.term }}</td>{% endif %}<td><a href="{% url 'lesson' x.pk %}"><b>{{ x.code }}</b> {{ x.title }}</a><br><span class="small">{{ x.get_level_display }} · {{ x.kind }}</span></td>
+<td>{% for t in x.teachers.all %}{{ t.get_full_name|default:t.username }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="chip Eksik">Atanmadı</span>{% endfor %}</td>
+<td>{% if x.gaps %}<span class="chip Hakemde">{{ x.gaps|length }} eksik</span> <span class="small">{{ x.gaps|join:", " }}</span>{% elif x.level == "lisans" %}<span class="chip Tamam">Tamam</span>{% else %}<span class="small">{% if x.outcomes %}Yeterlilik girildi{% else %}İsteğe bağlı{% endif %}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>

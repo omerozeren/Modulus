@@ -27,7 +27,7 @@
 {% for row,work in items %}
 <div class="assignment">
 <div>{{ row.student }} · Grup {{ row.group.code }}{% if row.absent %} · <strong>Dönem devamsızı</strong>{% endif %}</div>
-{% if work.pdf %}<a href="{% url 'download' row.pk kind %}">PDF indir · {{ work.uploaded|date:"d.m.Y H:i" }}</a>{% else %}<strong>Eksik</strong>{% endif %}
+{% if work.pdf %}<div><a href="{% url 'download' row.pk kind %}" target="_blank" rel="noopener">Önizle</a> · <a href="{% url 'download' row.pk kind %}?indir=1">İndir</a> · <small>{{ work.uploaded|date:"d.m.Y H:i" }}</small></div>{% else %}<strong>Eksik</strong>{% endif %}
 {% if slot and not course.closed %}
 <details><summary>Ek süre {{ work.extension|date:"d.m.Y H:i" }}</summary>
 <form method="post">{% csrf_token %}<input type="hidden" name="entry" value="{{ row.pk }}">

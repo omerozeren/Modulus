@@ -3,17 +3,19 @@
 {% block content %}
 <div class="small">Öğrenci paneli · {{ student.number }}</div>
 <h1>{{ student.name }}</h1>
+{% for s, done in surveys %}<section class="card"><div class="row" style="justify-content:space-between"><div><b>{{ s.title }}</b><br><span class="small">Cevaplarınız adınızla birlikte saklanmaz.</span></div>{% if done %}<span class="chip Tamam">Katıldınız</span>{% else %}<a class="btn clay" href="{% url 'survey_fill' s.pk %}">Ankete katıl</a>{% endif %}</div></section>{% endfor %}
 <h2>Aktif stüdyolarım</h2>
 <div class="grid">
 {% for entry in entries %}
 <article class="card">
     <small>{{ entry.course.term }}</small>
-    <h2>Stüdyo {{ entry.course.studio }} · {{ entry.group.code }} Grubu</h2>
+    <h2>{{ entry.course.title }} · {{ entry.group.code }} Grubu</h2>
     <div class="small">Yürütücüler</div>
     {% for teacher in entry.group.teachers.all %}
     <div>{{ teacher.get_full_name|default:teacher.username }}</div>
     {% empty %}Yürütücü bilgisi bekleniyor.{% endfor %}
     <p><a href="{% url 'delivery' entry.pk 'final' %}">PDF teslimleri →</a></p>
+    <p>{% if entry.course.released %}<a class="btn clay small" href="{% url 'student_results' entry.pk %}">Sonuçlarım</a>{% else %}<span class="small">Henüz açıklanan not yok.</span>{% endif %}</p>
 </article>
 {% empty %}
 <section class="card">
@@ -22,5 +24,6 @@
 </section>
 {% endfor %}
 </div>
+{% if lessons %}<h2>Ders teslimlerim</h2><div class="grid">{% for x in lessons %}<article class="card"><small>{{ x.term }}</small><h2>{{ x }}</h2><p>{{ x.n }} dosya yüklediniz.</p><p><a href="{% url 'lesson_submit' x.token %}">Teslimi aç →</a></p></article>{% endfor %}</div>{% endif %}
 <p><a href="{% url 'student_past' %}">Geçmiş stüdyolarım →</a></p>
 {% endblock %}

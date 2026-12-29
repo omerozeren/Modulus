@@ -1,0 +1,16 @@
+{% extends "studios/base.html" %}
+{% block title %}Kişisel verilerin korunması{% endblock %}
+{% block content %}
+<h1>Kişisel verilerin korunması aydınlatma metni</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if user.is_superuser and missing %}<p role="alert">Metinde eksik kurum bilgisi var: {{ missing|join:", " }}. Kullanıcılara açmadan önce aşağıdan tamamlayın ve metni üniversitenizin KVKK birimine inceletin.</p>{% endif %}
+<section class="card">{{ text }}</section>
+{% if user.is_authenticated and not seen %}<form method="post" class="card">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}">
+<label><input type="checkbox" name="read" value="1" required> Aydınlatma metnini okudum, kişisel verilerimin işlenmesi hakkında bilgilendirildim.</label>
+<button>Devam et</button>
+<p class="small">Bu bir açık rıza beyanı değildir. Yalnızca bilgilendirildiğiniz tarih ve metin sürümüyle birlikte kaydedilir.</p></form>
+{% elif seen %}<p class="small">Bu metnin güncel sürümünü okuduğunuz kayıtlı.</p>{% endif %}
+{% if user.is_superuser %}<section class="card"><details {% if missing %}open{% endif %}><summary>Kurum bilgilerini düzenle</summary>
+<form method="post">{% csrf_token %}{% for f in fields %}<label>{{ f.label }} <span class="small">{{ f.hint }}</span><input name="{{ f.name }}" value="{{ f.value }}" maxlength="{{ f.size }}"></label>{% endfor %}
+<button name="act" value="info">Kaydet</button></form></details></section>{% endif %}
+{% endblock %}

@@ -58,7 +58,7 @@ def contributions(course, *, blind=False):
     for item in midterms:
         key = "midterm" + item.guest.exam[-1]
         own = rules.vize_exam(getattr(item.jury, key), getattr(item.jury, key + "_state"))["value"]
-        add(item.guest_id, rules.score(item.levels, item.jury.criteria["weights"]), own)
+        add(item.guest_id, rules.score(item.levels, item.jury.crit(item.guest.exam)["weights"]), own)
     locked = eligible.filter(reviews__role="team", reviews__locked__isnull=False)
     for panel in locked.values_list("panel", flat=True):
         own = next((v["score"] for v in panel or [] if not v["guest"]), None)
@@ -352,7 +352,7 @@ def guest_form(request, pk, entry):
     if index is None:
         raise Http404
     team = rows[index]["team"]
-    crit = team.jury.criteria
+    crit = team.jury.crit(exam)
     n = len(crit["labels"])
     posted, bad, status = None, None, 200
     if request.method == "POST":
@@ -403,7 +403,7 @@ def guest_form(request, pk, entry):
                     messages.success(request, f"{EXAMS[exam]} konuk jüri kaydı onaylandı.")
                     if action == "confirm_final":
                         if exam != "final":
-                            return redirect(reverse("vize", args=[pk]) + suffix)
+                            return redirect(reverse("vize_form", args=[pk, entry]) + suffix)
                         return redirect("jury_vote", entry)
                     nxt = rows[index + 1] if index + 1 < len(rows) else None
                     target = (reverse("guest_form", args=[pk, nxt["panel"].entry_id]) if nxt

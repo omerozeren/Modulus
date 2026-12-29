@@ -5,6 +5,44 @@ import heapq
 import random
 
 STUDIOS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
+# Sekiz stüdyonun yanında yürüyen projeler: I–VIII ilerlemesine girmez, aynı dönemde stüdyoyla birlikte alınabilir.
+EXTRA = {"YU": "Yapı Uygulama", "RES": "Restorasyon"}
+
+
+def title(code):
+    return EXTRA.get(code) or f"Stüdyo {code}"
+
+
+# Aynı konu sayılan sözcükler. Listede olmayan konularda ortak sözcük aranır (ör. "iskele" ↔ "iskele meydanı").
+TOPIC_FAMILIES = {
+    "konut": ("konut", "ev", "evi", "evler", "evleri", "villa", "apartman", "rezidans", "residans", "yurt", "yurdu"),
+    "egitim": ("egitim", "okul", "okulu", "ilkokul", "ortaokul", "lise", "kres", "anaokulu", "kampus", "fakulte"),
+    "saglik": ("saglik", "hastane", "hastanesi", "klinik", "poliklinik"),
+    "kultur": ("kultur", "muze", "muzesi", "kutuphane", "kutuphanesi", "galeri", "sergi", "sanat", "tiyatro", "opera"),
+    "konaklama": ("konaklama", "otel", "oteli", "hostel", "pansiyon", "tatil"),
+    "spor": ("spor", "stadyum", "yuzme"),
+    "ofis": ("ofis", "buro"),
+    "ulasim": ("ulasim", "terminal", "istasyon", "gar", "havalimani", "otogar"),
+}
+TOPIC_COMMON = {"proje", "projesi", "tasarim", "tasarimi", "mimari", "mimarlik", "yapi", "yapisi", "yapilar", "bina",
+                "binasi", "merkez", "merkezi", "studyo", "kompleks", "karma", "islevli", "fonksiyonlu", "cok", "icin",
+                "alan", "alani", "yeni", "kucuk", "buyuk", "olcekli", "temel", "kentsel", "kent", "baglam", "toplu",
+                "sosyal", "mekan", "kavram", "diploma", "ile"}
+
+
+def topics(text):
+    """Konu metnini karşılaştırılabilir anahtarlara çevirir: 'Toplu konut' ve 'Konut ve bağlam' → {'konut'}."""
+    words = str(text or "").replace("İ", "i").replace("I", "ı").lower().translate(str.maketrans("ıüğşöçâî", "iugsocai"))
+    words = "".join(ch if ch.isalnum() else " " for ch in words).split()
+    out = set()
+    for w in words:
+        family = next((key for key, names in TOPIC_FAMILIES.items()
+                       if w in names or (len(key) > 3 and w.startswith(key))), None)
+        if family:
+            out.add(family)
+        elif len(w) > 3 and w not in TOPIC_COMMON:
+            out.add(w)
+    return out
 
 
 def recommend(n, low=10, target=11, high=12):
@@ -33,6 +71,16 @@ def risk(row, group):
     seen = overlap(row, group)
     return (len(seen), len(seen.intersection(row["failed"])) + len(seen.intersection(row["last"])),
             sum(row["past"].count(uid) for uid in seen))
+
+
+def topic_clash(row, group):
+    """Grubun konusu öğrencinin son dönem konusuyla aynıysa 2, daha eski bir konuyla aynıysa 1, değilse 0."""
+    wanted = topics(group.get("topic"))
+    if not wanted:
+        return 0
+    if wanted & set(row.get("last_topics") or ()):
+        return 2
+    return int(bool(wanted & set(row.get("topics") or ())))
 
 
 class Network:
@@ -137,7 +185,8 @@ def distribute(rows, groups, seed):
         net.edge(src, u, 0)
         for c, bucket in graph.items():
             a, b, f = risk(r, by[c])
-            cost = ((a * (2 * seen_bound + 1) + b) * seen_bound + f) * priority
+            # Konu tekrarı, hoca tekrarından sonra ve sayı/not dengesinden önce gelir.
+            cost = (((a * (2 * seen_bound + 1) + b) * seen_bound + f) * (2 * n + 1) + topic_clash(r, by[c])) * priority
             e = net.edge(u, bucket[r["repeat"], r["grade"]], cost)
             edges[i].append((c, e))
     net.flow(src, sink, min(len(free), sum(g["max"] for g in groups) - sum(map(len, pinned.values()))))
@@ -202,23 +251,25 @@ def match_teachers(rows, groups):
 
 
 def improve(rows, by):
-    """Boyutları ve yürütücü maliyetini koruyarak tekrar, harf ve puan dağılımını iyileştir."""
+    """Boyutları, yürütücü ve konu maliyetini koruyarak tekrar, harf (ya da not bandı), cinsiyet ve puan
+    dağılımını iyileştir."""
     free = [r for r in rows if not r.get("pin") and r["group"]]
     if len(by) < 2 or len(free) < 2:
         return
-    costs = {(r["sid"], c): risk(r, g) for r in free for c, g in by.items()}
+    costs = {(r["sid"], c): (*risk(r, g), topic_clash(r, g)) for r in free for c, g in by.items()}
     known = [r["score"] for r in rows if r["score"] is not None and r["group"]]
     avg = sum(known) / len(known) if known else 0
     def features(r):
         x = r["score"]
         return (int(r["repeat"]), int(r["fails"] > 1), r["grade"], x - avg if x is not None else 0,
-                int(x is not None))
+                int(x is not None), r.get("gender") or "")
 
-    stats = {c: [0, 0, Counter(), 0., 0] for c in by}
+    stats = {c: [0, 0, Counter(), 0., 0, Counter()] for c in by}
     def adjust(st, f, sign):
         for k in (0, 1, 3, 4):
             st[k] += f[k] * sign
         st[2][f[2]] += sign
+        st[5][f[5]] += sign
     for r in rows:
         if r["group"]:
             adjust(stats[r["group"]], features(r), 1)
@@ -241,13 +292,16 @@ def improve(rows, by):
                 if costs[l, a] + costs[r, b] != costs[l, b] + costs[r, a]:
                     # Değişen kişilerdeki risklerin toplamı aynı kalabilir.
                     old1, old2, new1, new2 = costs[l, a], costs[r, b], costs[l, b], costs[r, a]
-                    if any(old1[k] + old2[k] != new1[k] + new2[k] for k in (0, 1, 2)):
+                    if any(old1[k] + old2[k] != new1[k] + new2[k] for k in (0, 1, 2, 3)):
                         continue
                 t, y, wb = stats[b], data[j], weights[b]
                 delta = [(2 * s[k] * (y[k]-x[k]) + (y[k]-x[k])**2) * wb +
                          (2 * t[k] * (x[k]-y[k]) + (y[k]-x[k])**2) * wa for k in (0, 1)]
                 g, h = x[2], y[2]
                 letter = ((s[2][h]-s[2][g]+1) * wb + (t[2][g]-t[2][h]+1) * wa) if g != h else 0
+                g, h = x[5], y[5]  # cinsiyet dengesi harf/not bandı dengesiyle eşit ağırlıkta
+                if g != h:
+                    letter += (s[5][h]-s[5][g]+1) * wb + (t[5][g]-t[5][h]+1) * wa
                 diff, count = y[3] - x[3], y[4] - x[4]
                 numeric = ((s[3]+diff)**2 / max(1, s[4]+count) + (t[3]-diff)**2 / max(1, t[4]-count)
                            - s[3]**2 / max(1,s[4]) - t[3]**2 / max(1,t[4]))

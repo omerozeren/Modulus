@@ -9,17 +9,18 @@
 {% if blind %}<p role="alert">Bu stüdyoda size atanmış {{ blind }} bağımsız jüri görevi henüz kilitlenmedi. Kör değerlendirme kuralı gereği, kendi görüşlerinizi kilitleyene kadar puanlar ve görevliler gizlidir.</p>{% endif %}
 
 <section class="card">
-<h2>Değerlendirme durumu</h2>
-<div class="tablebox"><table><thead><tr><th>Kod</th><th>Öğrenci</th><th>Grup</th>{% for label in roles %}<th>{{ label }}</th>{% endfor %}<th>Durum</th></tr></thead>
+<h2>Final notu tablosu</h2>
+<p><b>Final notu = Yürütücü ekip %50 + Bağımsız 1 %25 + Bağımsız 2 %25.</b> Puanlar üç görüş de kilitlenince açılır. Hakem kararı verilirse jüri notunun yerine geçer; varsa kesinti en son düşülür.</p>
+<div class="tablebox"><table><thead><tr><th>Kod</th><th>Öğrenci</th><th>Grup</th>{% for label in roles %}<th>{{ label }}</th>{% endfor %}<th>Jüri notu</th><th>Kesinti</th><th>Final</th><th>Durum</th></tr></thead>
 <tbody>{% for row in rows %}{% with p=row.panel %}
 <tr><td>K-{{ p.entry_id|stringformat:"03d" }}</td><td>{{ p.entry.student }}</td><td>{{ p.entry.group.code }}</td>
-{% if blind %}<td colspan="4">gizli</td>{% else %}{% for key, r in row.cells %}<td>{% if r and r.reviewer %}{{ r.reviewer.get_full_name|default:r.reviewer.username }}{% elif key == "team" %}Grup yürütücüleri{% elif key == "referee" or p.entry.absent %}–{% else %}<strong>atanmadı</strong>{% endif %}{% if r.locked %} ✓{% if key == "team" and p.panel|length > 1 %} · {{ p.panel|length }} üye{% endif %}{% elif r.version %} · taslak{% endif %}</td>{% endfor %}{% endif %}
-<td>{{ row.outcome.status }}{% if blind %}{% elif row.outcome.final != None %} · {{ row.outcome.final }}{% elif row.outcome.mean != None %} · jüri {{ row.outcome.mean }}{% endif %}{% if not blind %}{% for flag in row.outcome.flags %}<br><small>{{ flag }}</small>{% endfor %}{% if p.reason %}<br><small>Hakem gerekçesi · {{ p.reason }}</small>{% endif %}{% endif %}
+{% if blind %}<td colspan="7">gizli</td>{% else %}{% for key, r, score in row.cells %}<td>{% if score != None %}<b>{{ score|floatformat:1 }}</b><br><small>{% endif %}{% if r and r.reviewer %}{{ r.reviewer.get_full_name|default:r.reviewer.username }}{% elif key == "team" %}Grup yürütücüleri{% elif key == "referee" or p.entry.absent %}–{% else %}<strong>atanmadı</strong>{% endif %}{% if r.locked %} ✓{% if key == "team" and p.panel|length > 1 %} · {{ p.panel|length }} üye{% endif %}{% elif r.version %} · taslak{% endif %}{% if score != None %}</small>{% endif %}</td>{% endfor %}<td>{{ row.outcome.gross|default_if_none:"–"|default:"–" }}</td><td>{% if row.outcome.penalty %}−{{ row.outcome.penalty }}{% else %}–{% endif %}</td><td>{% if row.outcome.final != None %}<b>{{ row.outcome.final }}</b>{% else %}–{% endif %}</td>{% endif %}
+<td>{{ row.outcome.status }}{% if not blind %}{% for flag in row.outcome.flags %}<br><small>{{ flag }}</small>{% endfor %}{% if p.reason %}<br><small>Hakem gerekçesi · {{ p.reason }}</small>{% endif %}{% endif %}
 {% if row.outcome.status == "Tamam" and not p.manual_flag and not course.closed %}<details><summary>Hakeme gönder</summary><form method="post">{% csrf_token %}<input type="hidden" name="entry" value="{{ p.entry_id }}"><label>Gerekçe<input name="reason" required minlength="5" maxlength="400"></label><button name="action" value="flag">Gönder</button></form></details>{% endif %}
 {% if row.reopenable and not blind and not course.closed %}<details><summary>Düzeltmeye aç</summary><form method="post" onsubmit="return confirm('Görüş, değerlendiricinin düzeltmesi için yeniden açılacak. Eski değer saklanır. Devam edilsin mi?')">{% csrf_token %}
 <label>Görüş<select name="review">{% for r in row.reopenable %}<option value="{{ r.pk }}">{{ r.get_role_display }}</option>{% endfor %}</select></label>
 <label>Gerekçe<input name="reason" required minlength="5" maxlength="600"></label><button name="action" value="reopen">Düzeltmeye aç</button></form></details>{% endif %}</td></tr>
-{% endwith %}{% empty %}<tr><td colspan="8">Kesinleşmiş öğrenci yok.</td></tr>{% endfor %}</tbody></table></div>
+{% endwith %}{% empty %}<tr><td colspan="11">Kesinleşmiş öğrenci yok.</td></tr>{% endfor %}</tbody></table></div>
 </section>
 
 <section class="card" id="konuk"><h2>Konuk jüri</h2>

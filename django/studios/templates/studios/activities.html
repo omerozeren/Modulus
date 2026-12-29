@@ -1,0 +1,34 @@
+{% extends "studios/base.html" %}
+{% block title %}Etkinlikler{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between"><h1>Etkinlikler</h1>{% if sources %}<form method="post" id="fetch" {% if stale %}data-stale{% endif %}>{% csrf_token %}<input type="hidden" name="act" value="fetch"><button>Yenileri getir</button></form>{% endif %}</div>
+<p class="lead">Rapora aldığınız etkinlikler MiAK raporunda kendiliğinden listelenir.</p>
+<p id="fetching" class="small" role="status"></p>
+<section class="card"><h2>Öneriler · {{ likely|length }}</h2>
+{% if likely %}<p class="small">Gelen tarih çoğunlukla duyurunun yayın günüdür. Etkinlik gününü kontrol edin.</p>{% endif %}
+{% for a in likely %}{% include "studios/activity_form.html" %}{% empty %}<p>Bekleyen öneri yok.</p>{% endfor %}
+{% if others %}<details><summary>Diğer duyurular · {{ others|length }}</summary><p class="small">Etkinlik olduğu anlaşılamayan kayıtlar.</p>
+<form method="post">{% csrf_token %}{% for a in others %}<input type="hidden" name="ids" value="{{ a.pk }}">{% endfor %}<button name="act" value="skip_others" class="small ghost">Hepsini geç</button></form>
+{% for a in others %}{% include "studios/activity_form.html" %}{% endfor %}</details>{% endif %}</section>
+<details class="card"><summary>Elle etkinlik ekle</summary><form method="post">{% csrf_token %}
+<label>Etkinlik<input name="title" required maxlength="300"></label><label>Tarih<input type="date" name="date" required></label>
+<label>Tür<select name="kind" required><option value="">Seçin</option>{% for k, name in kinds.items %}<option value="{{ k }}">{{ name }}</option>{% endfor %}</select></label>
+<label>Yer <span class="small">isteğe bağlı</span><input name="place" maxlength="150"></label><label>Bağlantı <span class="small">isteğe bağlı</span><input name="url" type="url" maxlength="1000"></label>
+<button name="act" value="add">Rapora ekle</button></form></details>
+<section class="card"><h2>Rapordaki etkinlikler · {{ accepted|length }}</h2>
+{% for a in accepted %}<details class="activity-row"><summary>{{ a.date|date:"d.m.Y" }} · {{ a.title }} <span class="small">{{ a.get_kind_display }}</span></summary>{% include "studios/activity_form.html" %}</details>{% empty %}<p>Henüz yok.</p>{% endfor %}
+{% if skipped %}<details><summary>Geçilenler · {{ skipped|length }}</summary>{% for a in skipped %}<div class="assignment"><span>{{ a.title }}</span><form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ a.pk }}"><button class="ghost small" name="act" value="restore">Önerilere döndür</button></form></div>{% endfor %}</details>{% endif %}</section>
+<section class="card"><h2>Kaynaklar</h2>
+{% for s in sources %}<div class="assignment"><div><b>{{ s.get_kind_display }}</b>{% if s.url %} <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.url|truncatechars:70 }}</a>{% endif %}<br><span class="small">{% if s.checked_at %}Son kontrol {{ s.checked_at|date:"d.m.Y H:i" }}{% endif %}{% if s.error %} · {{ s.error }}{% endif %}</span></div>
+<form method="post" onsubmit="return confirm('Kaynak kaldırılsın mı?')">{% csrf_token %}<input type="hidden" name="id" value="{{ s.pk }}"><button class="ghost small" name="act" value="source_delete">Kaldır</button></form></div>{% endfor %}
+<details {% if not sources %}open{% endif %}><summary>Kaynak ekle</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="site"><label>Bölüm sitesinin duyuru ya da haber sayfası<input name="url" type="url" required maxlength="500" placeholder="https://"></label><button name="act" value="source_add">Siteyi ekle</button></form>
+<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="kind" value="instagram"><label>Bölümün Instagram erişim anahtarı<input name="token" type="password" required maxlength="1000" autocomplete="off"></label>
+<p class="small">Hesap “profesyonel” (işletme ya da içerik üretici) olmalı. Anahtarı hesabın yöneticisi developers.facebook.com adresinde, Instagram API bölümünden üretir. Instagram şifresi istenmez. Anahtar kullanıldıkça kendiliğinden yenilenir; 60 gün hiç kullanılmazsa yeniden girilir.</p><button name="act" value="source_add">Instagram’ı bağla</button></form></details></section>
+<script>
+// Son kontrol bir günden eskiyse yeniler arka planda getirilir.
+(() => { const form=document.getElementById('fetch'); if(!form||!('stale' in form.dataset)) return;
+const note=document.getElementById('fetching'); note.textContent='Yeni duyurular kontrol ediliyor…';
+fetch(form.getAttribute('action')||location.pathname,{method:'POST',body:new FormData(form),redirect:'manual'}).then(r=>{ if(r.type!=='opaqueredirect') throw 0; if(!document.activeElement||document.activeElement===document.body) location.reload(); else note.textContent='Kontrol bitti. Yeni kayıtları görmek için sayfayı yenileyin.'; }).catch(()=>{ note.textContent='Yeni duyurular şu anda alınamadı.'; }); })();
+</script>
+{% endblock %}

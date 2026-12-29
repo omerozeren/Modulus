@@ -1,0 +1,23 @@
+<h2>Veri sorumlusu</h2>
+<p>{% if controller %}{{ controller }}{% else %}Öğrencisi ya da personeli olduğunuz üniversite{% endif %}, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında veri sorumlusudur. Bu metin, mimarlık eğitimindeki stüdyo ve derslerin yürütüldüğü MODULUS sistemine ilişkindir.</p>
+<h2>Hangi veriler işlenir?</h2>
+<ul>
+<li><b>Öğrenci:</b> ad soyad, öğrenci numarası, stüdyo ve grup kayıtları, önceki dönem stüdyo notları, yürütücüleri ve proje konuları, cinsiyet (yalnızca grupların dengeli dağıtılması için), teslim edilen proje dosyaları ve ders çalışmaları, değerlendirmeler, notlar, açıklamalar ve devamsızlık durumu.</li>
+<li><b>Öğretim elemanı ve jüri üyesi:</b> ad soyad, kullanıcı adı, e-posta, varsa personel numarası, görevler ve yapılan değerlendirmeler. Konuk jüri üyelerinin adı ve kurumu.</li>
+<li><b>Herkes:</b> hesap bilgileri ve sistemdeki işlemlerin kaydı (kim, ne zaman, hangi işlem). Şifreler okunabilir biçimde saklanmaz.</li>
+<li><b>Öğrenci anketleri:</b> cevaplar adsız saklanır. Aynı kişinin iki kez katılmaması için yalnızca ankete katılıp katılmadığınız kaydedilir; bu kayıt cevabınıza bağlanmaz. Katılmak isteğe bağlıdır.</li>
+</ul>
+<h2>Amaç ve hukuki sebep</h2>
+<ul>
+<li>Stüdyo gruplarını oluşturmak, projeleri ve ders çalışmalarını teslim almak, sınav ve jüri değerlendirmesini yapmak, notları hesaplamak: 2547 sayılı Yükseköğretim Kanunu ve ilgili yönetmelikler uyarınca hukuki yükümlülüğün yerine getirilmesi (KVKK m. 5/2-ç) ile kanunlarda açıkça öngörülme (m. 5/2-a).</li>
+<li>Not itirazlarını sonuçlandırmak ve işlem kayıtlarını tutmak: bir hakkın tesisi, kullanılması veya korunması (m. 5/2-e).</li>
+<li>Program akreditasyonu (MİAK), eğitim kalitesinin izlenmesi ve grupların dengeli kurulması: temel hak ve özgürlüklerinize zarar vermemek kaydıyla veri sorumlusunun meşru menfaati (m. 5/2-f).</li>
+</ul>
+<h2>Verilere kim erişir, kimlere aktarılır?</h2>
+<p>Veriler sistem içinde yalnızca görevi gereği yetkilendirilen kişilere açılır: yürütücü, dersin öğretim elemanı, stüdyo ve anabilim dalı koordinatörü, atanan jüri üyesi ve hakem, Karne, MİAK, etkinlik, anket, sergi ve bülten görevlileri, sistem yöneticisi. Sistem, bağımsız jüri ve hakeme değerlendirme sırasında öğrencinin adını göstermez. Veriler, akreditasyon incelemesi için MİAK değerlendirme ekibine, sistemin barındırılması için hizmet alınan kuruluşa ve talepleri hâlinde kanunen yetkili kurumlara, amaçla sınırlı olarak aktarılabilir (KVKK m. 8).</p>
+<h2>Nasıl toplanır, ne kadar saklanır?</h2>
+<p>Veriler, üniversitenin öğrenci bilgi sistemi kayıtlarından, sizin yüklediğiniz dosyalardan ve değerlendirme sırasında girilen kayıtlardan elektronik ortamda toplanır. {% if retention %}Saklama süresi: {{ retention }}.{% else %}Üniversitenin saklama ve imha politikasında ve ilgili mevzuatta belirlenen süre boyunca saklanır.{% endif %}</p>
+<h2>Haklarınız</h2>
+<p>KVKK’nın 11. maddesine göre verilerinizin işlenip işlenmediğini öğrenme, bilgi isteme, işlenme amacını ve aktarıldığı kişileri öğrenme, eksik ya da yanlış verinin düzeltilmesini, şartları oluştuğunda silinmesini veya yok edilmesini ve bu işlemlerin aktarılan kişilere bildirilmesini isteme, yalnızca otomatik sistemlerle yapılan analiz sonucunda aleyhinize çıkan sonuca itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğrarsanız giderilmesini isteme haklarına sahipsiniz.</p>
+<p>Başvuru: {% if contact %}{{ contact }}{% else %}üniversitenizin kişisel veri başvuru birimi{% endif %}.</p>
+<p>Sergi ve bülten gibi herkese açık yayınlar bu metnin kapsamı dışındadır; bölüm bunlar için sizi ayrıca bilgilendirir.</p>

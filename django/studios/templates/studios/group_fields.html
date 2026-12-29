@@ -4,6 +4,8 @@
 {% if group %}<input type="hidden" name="group" value="{{ group.pk }}">
 {% else %}<label>Grup kodu <input name="code" maxlength="20" required></label>{% endif %}
 <label>Kapasite <input type="number" name="capacity" min="1" max="5000" value="{{ group.capacity|default:12 }}" required></label>
+<label>Proje konusu (isteğe bağlı) <input name="topic" maxlength="120" value="{{ group.topic|default:'' }}" placeholder="Örneğin toplu konut, okul, müze"></label>
+<p class="small">Dağıtım, daha önce aynı konuyu çalışmış öğrencileri olabildiğince başka gruba yerleştirir.</p>
 <fieldset><legend>Yürütücüler</legend>
 {% for person in staff %}<label><input type="checkbox" name="teachers" value="{{ person.pk }}" {% if person in group.teachers.all %}checked{% endif %}> {{ person.get_full_name|default:person.username }}</label>{% endfor %}
 </fieldset>

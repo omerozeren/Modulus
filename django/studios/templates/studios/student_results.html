@@ -1,0 +1,22 @@
+{% extends "studios/base.html" %}
+{% block title %}Sonuçlarım · {{ course }}{% endblock %}
+{% block content %}
+<a href="{% if course.closed %}{% url 'student_past' %}{% else %}{% url 'home' %}{% endif %}">← Öğrenci paneli</a>
+<h1>Sonuçlarım</h1>
+<p>{{ course }}</p>
+{% if absent %}<section class="card">Bu dönem devamsız göründüğünüz için değerlendirme yok. Yanlışlık varsa yürütücünüzle görüşün.</section>
+{% elif not exams %}<section class="card">Henüz açıklanan not yok. Koordinatör notları açıkladığında burada görünür.</section>
+{% else %}
+<div class="grid">{% for x in exams %}<section class="card"><small>{{ x.label }}</small>
+<h2>{% if x.value != None %}{{ x.value|floatformat:1 }}{% else %}{{ x.text }}{% endif %}</h2>
+{% if x.penalty %}<p class="small">{{ x.penalty.points }} puan kesinti uygulandı: {{ x.penalty.reason }}</p>{% endif %}</section>{% endfor %}
+{% if term != None %}<section class="card"><small>Dönem notu (bilgi amaçlı)</small><h2>{{ term|floatformat:1 }}</h2>{% if below_min %}<p class="small">Final notu barajın altında.</p>{% endif %}</section>{% endif %}</div>
+{% if levels %}<section class="card"><h2>Ölçütlere göre düzeyim</h2>
+<div class="tablebox"><table class="fit"><thead><tr><th>Ölçüt</th>{% for x in exams %}<th>{{ x.label }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in levels %}<tr><th scope="row">{{ row.label }}</th>{% for c in row.cells %}<td>{% if c.level != None %}<b>{{ c.level|floatformat:1 }}</b> / 4<br><meter min="0" max="100" value="{{ c.pct }}" aria-hidden="true"></meter>{% else %}–{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<p class="small">{% for n, name in scale.items %}{{ n }} {{ name }}{% if not forloop.last %} · {% endif %}{% endfor %}. Değerler bütün değerlendirmelerin birleşik sonucudur.</p></section>{% endif %}
+{% for x in exams %}{% if x.comments %}<section class="card"><h2>{{ x.label }} açıklamaları</h2>
+{% for c in x.comments %}<p class="minimum">{{ c|linebreaksbr }}</p>{% endfor %}</section>{% endif %}{% endfor %}
+<p class="small">Resmî notunuz üniversitenin öğrenci bilgi sisteminde ilan edilendir. İtiraz için bölümünüzün not itiraz usulünü izleyin.</p>
+{% endif %}
+{% endblock %}

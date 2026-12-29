@@ -22,6 +22,8 @@ def seed():
     teacher = users.create_user("yurutucu", password=password, first_name="Deniz", last_name="Örnek")
     planner = users.create_user("karne", password=password, first_name="Ekin", last_name="Örnek")
     planner.user_permissions.add(Permission.objects.get(codename="manage_karne"))
+    reviewer = users.create_user("miak", password=password, first_name="Umut", last_name="Örnek")
+    reviewer.user_permissions.add(Permission.objects.get(codename="manage_miak"))
     second = users.create_user("ikinci", password=password, first_name="Seda", last_name="Örnek")
     Course.objects.create(studio="I", term="2026 Bahar", closed=True, coordinator=coordinator)
     for studio in ("I", "III", "IV"):
@@ -52,7 +54,7 @@ def seed():
         course.external_raters.add(*pool)
         course.moderators.add(referee)
         distribute(course)
-    print("Deneme hesapları: admin, karne, koordinator, yurutucu, ikinci, 26-I-A01, juri1, juri2, hakem")
+    print("Deneme hesapları: admin, karne, miak, koordinator, yurutucu, ikinci, 26-I-A01, juri1, juri2, hakem")
     print("Bu çalıştırmaya özel ortak parola:", password, flush=True)
 
 

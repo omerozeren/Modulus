@@ -19,7 +19,7 @@ import io
 import json
 from statistics import mean
 
-from . import db
+from . import balance, db
 
 ANLAMA, BECERI = "Anlama", "Beceri"
 
@@ -253,7 +253,7 @@ def matrix(courses: list[tuple]) -> tuple[list[str], list[tuple[str, set[str]]]]
     rows = []
     for key in sorted(latest, key=_roman):
         course, crit = latest[key]
-        rows.append((f"Stüdyo {key} · {crit.get('topic', '')}", set(course_codes(crit))))
+        rows.append((f"{balance.title(key)} · {crit.get('topic', '')}", set(course_codes(crit))))
     used = [c for c in OUTCOMES if any(c in s for _, s in rows)]
     return used, rows
 

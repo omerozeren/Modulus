@@ -1,0 +1,22 @@
+{% extends "studios/base.html" %}
+{% block title %}Görevlendirmeler{% endblock %}
+{% block content %}
+<h1>Görevlendirmeler</h1>
+<p class="lead">Koordinatörleri ve işlerden sorumlu kişileri buradan belirleyin. Siz değiştirene kadar her dönem aynen geçerlidir. Listede olmayan kişi için önce <a href="{% url 'staff_accounts' %}">personel hesabı</a> açın.</p>
+<section class="card"><h2>Stüdyolar</h2>
+<form method="post" class="duty">{% csrf_token %}<label>Genel stüdyo koordinatörü<select name="user"><option value="">Atanmadı</option>{% if closed %}<option value="" selected>{{ closed.get_full_name|default:closed.username }} (hesabı kapalı)</option>{% endif %}{% for pk, name in people %}<option value="{{ pk }}" {% if pk == general %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label><button name="act" value="general">Kaydet</button></form>
+<p class="small">Bütün stüdyoları izler, MiAK eşlemelerini onaylar, sergiyi yayımlar. Her stüdyonun kendi koordinatörü <a href="{% url 'studios_admin' %}">Stüdyo yönetimi</a> ekranında seçilir.</p></section>
+<section class="card"><h2>Anabilim dalı koordinatörleri</h2>
+<p class="small">Her koordinatör yalnızca kendi anabilim dalının derslerini ekler ve hocalara atar.</p>
+{% for d in departments %}<div class="duty-row"><form method="post" class="duty">{% csrf_token %}<input type="hidden" name="id" value="{{ d.pk }}">
+<label>Anabilim dalı<input name="name" value="{{ d.name }}" required maxlength="120"></label>
+<label>Koordinatör<select name="head"><option value="">Atanmadı</option>{% if d.head and not d.head.is_active %}<option value="{{ d.head_id }}" selected>{{ d.head.get_full_name|default:d.head.username }} (hesabı kapalı)</option>{% endif %}{% for pk, name in people %}<option value="{{ pk }}" {% if pk == d.head_id %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+<button name="act" value="save">Kaydet</button></form>
+{% if d.n %}<a href="{% url 'lessons' %}">{{ d.n }} ders</a>{% else %}<form method="post" onsubmit="return confirm('Anabilim dalı silinsin mi?')">{% csrf_token %}<input type="hidden" name="id" value="{{ d.pk }}"><button class="ghost small" name="act" value="delete">Sil</button></form>{% endif %}</div>
+{% empty %}<form method="post">{% csrf_token %}<p>{{ common|join:", " }} dallarını tek seferde ekleyip koordinatörlerini seçebilirsiniz. Bölümünüzde olmayanı sonra silin.</p><button name="act" value="common" class="clay">Dört anabilim dalını ekle</button></form>{% endfor %}
+<details><summary>Başka anabilim dalı ekle</summary><form method="post" class="duty">{% csrf_token %}<label>Ad<input name="name" required maxlength="120"></label><label>Koordinatör<select name="head"><option value="">Sonra atanacak</option>{% for pk, name in people %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}</select></label><button name="act" value="create">Ekle</button></form></details></section>
+{% for team in teams %}<section class="card" id="{{ team.key }}"><h2>{{ team.name }}</h2><p class="small">{{ team.text }} Birden çok kişi seçilebilir.</p>
+{% for pk, name, active in team.rows %}<div class="assignment"><b>{{ name }}{% if not active %} (hesabı kapalı){% endif %}</b><form method="post">{% csrf_token %}<input type="hidden" name="team" value="{{ team.key }}"><input type="hidden" name="user" value="{{ pk }}"><button class="ghost small" name="act" value="revoke" aria-label="{{ name }} · yetkiyi al">Yetkiyi al</button></form></div>{% empty %}<p>Henüz kimse atanmadı.</p>{% endfor %}
+{% if team.short %}<p class="flash">İkiden az MİAK yetkilisi var. {% if general_name %}Kendi eşlemesini gönderen yetkilinin onayını genel stüdyo koordinatörü {{ general_name }} verir.{% else %}Kendi eşlemesini gönderen yetkilinin onayını genel stüdyo koordinatörü verir; yukarıdan seçin.{% endif %}</p>{% endif %}
+<form method="post" class="duty">{% csrf_token %}<input type="hidden" name="team" value="{{ team.key }}"><label>Kişi<select name="user" required><option value="">Seçin</option>{% for pk, name in people %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}</select></label><button name="act" value="grant">Yetki ver</button></form></section>{% endfor %}
+{% endblock %}

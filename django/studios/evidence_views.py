@@ -134,7 +134,7 @@ def name_of(user):
 def summary_text(course, crit, results):
     """Flask course_file_summary: ders dosyasının değerlendirme bölümü (MiAK EK 3)."""
     s = service.summary(results, course.pass_mark)
-    out = [f"{course.term} · Stüdyo {course.studio} · {crit['topic']}", "=" * 60, ""]
+    out = [f"{course.term} · {course.title} · {crit['topic']}", "=" * 60, ""]
     if crit.get("minimum"):
         out += ["STÜDYONUN ASGARİ YETERLİLİĞİ", crit["minimum"], ""]
     out.append("DEĞERLENDİRME ÖLÇÜTLERİ (0 kanıt yok · 1 yetersiz · 2 asgari yeterli · 3 iyi · 4 üstün)")
@@ -159,12 +159,11 @@ def summary_text(course, crit, results):
             "* Görüşler birbirini görmeden kilitlenir. Üç ana görüş tamamlanmadan not kesinleşmez.",
             f"* Dönem notu = vize %{course.vize_weight:g} + final %{100 - course.vize_weight:g}; geçme sınırı "
             f"{course.pass_mark:g}; final barajı {course.final_min:g}.",
-            "* Hakeme gider: görüşler geçme sınırının ya da final barajının iki yanındaysa; "
-            "üç ana görüş de bir kritik ölçütü 2'nin altında bulduysa; "
-            "geçen projede bir ya da daha fazla ana görüş kritik ölçütü 2'nin altında bulduysa"
+            "* Hakeme gider: görüşler geçme sınırının ya da final barajının iki yanındaysa"
             + (f"; görüşler arası en büyük fark {course.diff_threshold:g} puan ya da üstüyse" if course.diff_threshold else "")
             + "; koordinatör gerekçeyle incelemeye aldıysa. Hakem önce kör görüş verir, sonra gerekçeli nihai notu "
             "yazar. Hakem puanı otomatik bir formülle nota katılmaz.",
+            "* Kritik ölçüte 0 ya da 1 veren görüş açıklama yazar; bu durum tek başına hakem gerektirmez.",
             "* MiAK yeterlilik oranı final notundan ayrı hesaplanır: eşlenen ölçütlerde üç ana görüşün düzey ortalaması.",
             "", "JÜRİ"]
     for gr in course.groups.order_by("id").prefetch_related("teachers", "guests"):
@@ -369,7 +368,11 @@ def file_delete(request, fid):
 
 @login_required
 def file_get(request, fid):
-    row, _ = file_for(request, fid)
+    return send_file(request, file_for(request, fid)[0])
+
+
+def send_file(request, row):
+    """Yetkisi denetlenmiş dosya: güvenli türler tarayıcıda açılır, diğerleri iner."""
     if not available(row.stored, row.size):
         raise Http404
     ext = fs.ext_of(row.filename)
@@ -471,7 +474,7 @@ def miak_zip(request, pk):
         z.writestr("Ders_dosyasi_ozeti.txt", status_line + "\n" + summary)
         z.writestr("EK3_Ders_dosyasi.pdf", coursepdf.render(
             dossier_pdf_text(course, crit, results, data, fields, missing, summary)))
-        info = [f"{course.term} · Stüdyo {course.studio} · {crit['topic']}", status_line, *README]
+        info = [f"{course.term} · {course.title} · {crit['topic']}", status_line, *README]
         info += (["Eksik dosyalar:"] + missing) if missing else ["Gerekli örnek dosyaları tamam."]
         if data["waiting"]:
             info += ["Henüz örnek beklenmeyen alanlar:"] + data["waiting"]
@@ -503,6 +506,23 @@ README = [
     "* MiAK_iyilestirme.csv: hedef altındaki yeterlilikler ve iyileştirme notları",
     "* Konuk_juri.csv: sınava ve gruba göre konuk üyeler ve verdikleri notlar",
     "* Ders_dosyasi_ozeti.txt: ölçütler, değerlendirme kuralları ve jüri yapısı", ""]
+
+
+def start_status(course, state):
+    """Dönem başı işlerinin durumu: (başlık, açıklama, tamam mı, adres)."""
+    files_url = reverse("course_files", args=[course.pk])
+    fields = dossier(course, criteria(course))
+    empty = [name for key, name in evidence.FIELDS.items() if key != "feedback" and not fields.get(key)]
+    uploaded = course.files.exists()
+    return [
+        ("Notlandırma kurallarını ve ölçütleri gözden geçirin", "Vize ve final ölçütleri, ağırlıklar, geçme sınırı",
+         bool(course.criteria), "#ayar"),
+        ("Ölçütleri MİAK yeterlilikleriyle eşleştirin ve onaya gönderin", miak.STATES.get(state, "Taslak"),
+         state == "approve", reverse("course_miak", args=[course.pk]) + "?bolum=esleme#miak"),
+        ("Stüdyo programını, proje föyünü ve kaynakları yükleyin", "Dosya var" if uploaded else "Henüz dosya yok",
+         uploaded, files_url + "?bolum=baslangic"),
+        ("Ders dosyasını tamamlayın", f"{len(empty)} alan boş" if empty else "Tamam", not empty,
+         files_url + "?bolum=ders")]
 
 
 def miak_summary(course, user, results):
@@ -561,11 +581,11 @@ def miak_summary(course, user, results):
     ready, need = sum(x["ready"] for x in samples), sum(x["need"] for x in samples)
     res, dos = by["Grup kaynakları"], by["Ders dosyası"]
     action = st.action if st else "save"
-    mapping = {"submit": "Onay bekliyor · yönetici veya genel koordinatör karar verecek",
+    mapping = {"submit": "Onay bekliyor · MİAK yetkilisi karar verecek",
                "return": "Düzeltme istendi · açıklamayı okuyup yeniden gönderin", "approve": "Onaylandı"}.get(
         action, "Taslak · kontrol edip onaya gönderin")
     steps = [
-        {"title": "Yeterlilik eşlemesi", "ok": action == "approve", "state": mapping,
+        {"title": "Yeterlilik eşlemesi (dönem başı)", "ok": action == "approve", "state": mapping,
          "link": None if action == "submit" else mapping_url, "button": "Eşlemeyi aç", "review": action == "submit",
          "gaps": [], "wait": []},
         {"title": "Ders dosyası", "ok": dos["ok"],
@@ -621,6 +641,10 @@ def visit(request):
                                 if maps[i] and (not code or code in maps[i])],
                           docs=[(unit, FILE_CATEGORIES[cat], [f for f in rows if f["available"]])
                                 for (unit, cat), rows in data["by"].items() if rows]))
+    from .lessons import report_lessons
+    lessons = [x for x in report_lessons(term) if x.outcomes and (not code or code in x.codes)]
+    for x in lessons:
+        x.shown = [f for f in x.files.all() if f.category]
     return render(request, "studios/visit.html", {
-        "plans": plans, "code": code, "code_label": miak.label(code) if code else "", "term": term,
-        "terms": sorted({c.term for c in approved}), "outcomes": [(k, miak.label(k)) for k in miak.OUTCOMES]})
+        "lessons": lessons, "plans": plans, "code": code, "code_label": miak.label(code) if code else "", "term": term,
+        "terms": sorted({c.term for c in approved} | {x.term for x in report_lessons() if x.outcomes}), "outcomes": [(k, miak.label(k)) for k in miak.OUTCOMES]})

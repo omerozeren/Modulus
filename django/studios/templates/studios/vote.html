@@ -1,18 +1,19 @@
 {% extends "studios/base.html" %}
 {% load static course_tabs %}{% block title %}Jüri görüşü{% endblock %}
-{% block head %}<script src="{% static 'studios/levels.js' %}" defer></script><script src="{% static 'score.js' %}" defer></script>{% endblock %}
+{% block head %}<script src="{% static 'studios/levels.js' %}" defer></script><script src="{% static 'score.js' %}" defer></script><script src="{% static 'studios/pdf.js' %}" defer></script>{% endblock %}
 {% block content %}
-<a href="{% url 'jury_tasks' %}">← Jüri görevlerim</a>
+<a href="{% url 'jury_tasks' %}">← Görevlerim</a>
 <h1>K-{{ review.jury.entry_id|stringformat:"03d" }} · {{ review.get_role_display }}</h1>
 {% if review.role == "team" %}{% course_tabs review.jury.entry.course %}{% endif %}
 <p>{{ review.jury.entry.course }}{% if review.role == "team" %} · {{ review.jury.entry.student }}{% endif %}</p>
-{% for kind,file in files.items %}<p><a href="{% url 'jury_document' review.jury.entry_id kind %}">{{ file.label }} PDF indir · sürüm {{ file.version }}</a></p>
+{% for kind,file in files.items %}{% url 'jury_document' review.jury.entry_id kind as pdf %}{% include "studios/pdf_view.html" with url=pdf label=file.label|add:" PDF" %}
 {% empty %}<p>Final veya süreç PDF’i yüklenmedi.</p>{% endfor %}
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if review.locked %}<p role="status">Görüşünüz kilitlendi.{% if review.role == "team" %} Ekip puanı · {{ review.score|floatformat:1 }}{% if team.panel|length > 1 %} · {{ team.panel|length }} üye{% endif %}{% endif %}</p>
 {% if team.panel|length > 1 %}<div class="tablebox"><table><thead><tr><th>Ölçüt</th>{% for m in team.panel %}<th>{{ m.name }}{% if m.weight != None %} · %{{ m.weight|floatformat:"-1" }}{% endif %}</th>{% endfor %}</tr></thead><tbody>
 {% for field in fields %}<tr><th scope="row">{{ field.label }}</th>{% for v in field.members %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}
 <tr><th scope="row">Puan</th>{% for m in team.panel %}<td>{{ m.score|floatformat:1 }}</td>{% endfor %}</tr></tbody></table></div>{% endif %}
+{% if next_task %}<p><a class="btn clay" href="{% url 'jury_vote' next_task %}">Sıradaki projeyi değerlendir · K-{{ next_task|stringformat:"03d" }}</a></p>{% endif %}
 {% else %}
 {% if review.role == "team" %}
 {% if team.waiting %}<p role="alert">Konuk kaydı bekleniyor: <strong>{% for x in team.waiting %}{{ x.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</strong>. Kilitlemeden önce <a href="{% url 'guest_form' review.jury.entry.course_id review.jury.entry_id %}">konuk jüri ekranında</a> bu öğrenci için puanını girin ya da “Bu projeye katılmadı” seçin. Yürütücü taslağınız korunur.</p>{% endif %}
@@ -36,7 +37,7 @@
 <tr class="total"><th scope="row">Puan</th><td data-score="">–</td>{% for g in team.scored %}<td class="ro" data-fixed-score="{{ g.score|stringformat:'s' }}">{{ g.score|floatformat:1 }}</td>{% endfor %}</tr>
 {% if review.role == "team" %}<tr class="total"><th scope="row">Ekip puanı</th><td colspan="{{ team.scored|length|add:1 }}"><span data-total>–</span></td></tr>{% endif %}
 </tbody></table></div>
-<div class="field" style="margin-top:14px"><label for="note">Gerekçe <span class="help">Kritik ölçütte 0 veya 1 için zorunlu</span></label>
+<div class="field" style="margin-top:14px"><label for="note">Gerekçe ve açıklama <span class="help">Kritik ölçütte 0 veya 1 için zorunlu. Not açıklanınca öğrenci, kimin yazdığı belirtilmeden görür</span></label>
 <textarea id="note" name="note" maxlength="3000" data-note data-member="">{{ note }}</textarea></div>
 <p class="small">Seçimleriniz otomatik olarak kişisel taslağınıza kaydedilir. İlk taslak veya kilitleme, o anda mevcut dosyaları tüm jüri için sabitler. Kilitlenen görüş değiştirilemez.</p>
 <p class="savestate-all small" role="status"></p>
@@ -49,6 +50,7 @@
 {% if outcome %}
 <section class="card">
 <h2>Hakem öncesi jüri notu · {{ outcome.mean }}</h2>
+{% if penalty %}<p role="status">Yürütücü {{ penalty.points }} puan kesinti girdi: {{ penalty.reason }}. Yukarıdaki not kesintilidir. Kararınızı kesintisiz not olarak girin; kesinti ayrıca düşülür.</p>{% endif %}
 {% for flag in outcome.flags %}<p>{{ flag }}</p>{% endfor %}
 {% for vote in votes.values %}<p><strong>{{ vote.label }} · {{ vote.score }}</strong> {{ vote.note }}</p>{% endfor %}
 {% if review.jury.final != None %}<h2>Nihai not · {{ review.jury.final }}</h2><p>{{ review.jury.reason }}</p>
@@ -60,4 +62,5 @@
 </form>{% endif %}
 </section>
 {% endif %}
+{% if review.role == "team" %}{% include "studios/penalty.html" with course=review.jury.entry.course entry=review.jury.entry %}{% endif %}
 {% endblock %}

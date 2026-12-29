@@ -103,3 +103,13 @@ body.admin-shell:not(.side-small)::after{content:"";position:fixed;inset:0;z-ind
 }
 .course-steps a:focus-visible,.course-actions a:focus-visible,.guest-grid input:focus-visible+span{outline:3px solid var(--clay);outline-offset:3px}
 @media(max-width:640px){.course-steps a,.course-actions a{flex:1 0 auto;justify-content:center;min-height:40px;font-size:13px}}
+.pdfbox{margin:8px 0 14px}.pdfbox iframe{width:100%;height:min(78vh,900px);border:1.5px solid var(--line);border-radius:8px;background:#F4F2EC}
+.tablebox+button{margin-top:14px}td .btn+br+select,td select{margin-top:6px}
+small.warn{color:var(--clay-ink);font-weight:600}
+/* Anket */
+.survey-row{border:0;border-top:1px solid #EEEBE3;margin:0;padding:12px 0}.survey-row legend{float:left;width:100%;font-weight:600;margin-bottom:8px;padding:0}.survey-row div{clear:both;display:flex;flex-wrap:wrap;gap:6px 18px}.card .survey-row label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:400;min-height:32px}.survey-row input{width:auto;margin:0}
+/* Dersler ve etkinlikler */
+.lesson-edit td{vertical-align:top}.lesson-edit select{display:block;width:100%;margin-bottom:6px}.lesson-edit td:nth-child(1){width:8.5rem}.lesson-edit td:nth-child(2){min-width:15rem}.lesson-edit td:nth-child(3),.lesson-edit td:nth-child(4){min-width:8.5rem}.lesson-edit td:nth-child(5){min-width:13rem}
+.lesson-error{color:var(--clay-ink);font-weight:600;margin-top:4px}.lesson-note{margin-top:4px}
+.activity{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:0 14px;border-top:1px solid #EEEBE3;padding:14px 0 6px}.activity .wide{grid-column:1/-1}
+.duty{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 6px}.card .duty label{flex:1 1 13rem;margin:0}.duty-row{border-top:1px solid #EEEBE3;padding:12px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.duty-row .duty{flex:1 1 24rem}

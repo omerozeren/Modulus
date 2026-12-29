@@ -1,0 +1,18 @@
+{% extends "studios/base.html" %}
+{% block title %}Dönemin hocaları{% endblock %}
+{% block content %}
+<a href="{% url 'plans' %}">← Karne</a>
+<h1>Dönemin hocaları</h1>
+<p class="lead">Bütün stüdyoların hocaları tek listede. Yalnızca değişenleri düzeltip bir kez kaydedin.</p>
+{% if terms|length > 1 %}<nav class="tabs" aria-label="Dönem">{% for t in terms %}<a href="?donem={{ t|urlencode }}" {% if t == term %}aria-current="page"{% endif %}>{{ t }}</a>{% endfor %}</nav>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if rows %}<form method="post">{% csrf_token %}
+{% for x in rows %}<section class="card"><input type="hidden" name="r{{ x.c.pk }}" value="{{ x.revision }}"><h2>{{ x.c }}</h2>
+{% if user.is_superuser %}<label>Koordinatör<select name="c{{ x.c.pk }}"><option value="">Atanmadı</option>{% for pk, name in people %}<option value="{{ pk }}" {% if pk == x.head %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>{% endif %}
+{% for y in x.groups %}<div class="duty-row"><b>Grup {{ y.g.code }}</b><div class="duty">
+{% for s in y.slots %}<label>Yürütücü {{ forloop.counter }}<select name="g{{ y.g.pk }}"><option value="">–</option>{% for pk, name in people %}<option value="{{ pk }}" {% if pk == s %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>{% endfor %}
+<label>Proje konusu<input name="t{{ y.g.pk }}" value="{{ y.topic }}" maxlength="120"></label></div></div>{% empty %}<p>Henüz grup yok. Karne ekranından eklenir.</p>{% endfor %}</section>{% endfor %}
+<button class="clay">Hepsini kaydet</button></form>
+{% else %}<p>Düzenlenecek taslak stüdyo yok.</p>{% endif %}
+{% if fixed %}<p class="small">Kesinleşmiş stüdyolarda hoca değişikliği notları korumak için Karne ekranından tek tek yapılır: {% for c in fixed %}{{ c.title }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+{% endblock %}

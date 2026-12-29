@@ -22,7 +22,7 @@ for (const grid of document.querySelectorAll(".scoregrid")) {
       const picks = list.map(f => f.querySelector("input:checked"));
       const value = picks.every(Boolean) ? picks.reduce((sum, pick, i) =>
         sum + Number(pick.value) * Number(list[i].dataset.weight) / 4, 0) : null;
-      preview.textContent = absent.checked ? "Katılmadı" :
+      preview.textContent = absent?.checked ? "Katılmadı" :
         value === null ? "–" : value.toLocaleString("tr-TR", {maximumFractionDigits: 1});
     };
     grid.addEventListener("change", update);

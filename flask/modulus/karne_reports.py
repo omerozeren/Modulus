@@ -21,7 +21,7 @@ def tables(p, names, scope=""):
     grades = sorted({r["grade"] or "Yok" for r in p["rows"] if r["studio"] and (not scope or r["studio"]==scope) and not r.get("off")})
     appendix = []
     summary = karne.summary(p)
-    for s in balance.STUDIOS:
+    for s in p.get("studios", balance.STUDIOS):
         if scope and s != scope:
             continue
         base = len(public)
@@ -77,7 +77,7 @@ def export(p, names, kind, scope="", code=""):
         if kind == "class":
             return xlsx.make_book([("Duyuru",rows)],formatted=True)
         sets = []
-        for s in balance.STUDIOS:
+        for s in p.get("studios", balance.STUDIOS):
             for gr in p["groups"][s]:
                 chosen = [r[2:4] for r in rows[1:] if r[:2] == [s,gr["code"]]]
                 if chosen:

@@ -1,0 +1,34 @@
+{% extends "studios/base.html" %}
+{% load static course_tabs %}
+{% block head %}<script src="{% static 'studios/levels.js' %}" defer></script><script src="{% static 'studios/pdf.js' %}" defer></script>{% endblock %}
+{% block title %}{{ exam_label }} · {{ entry.student }}{% endblock %}
+{% block content %}
+<a href="{% url 'vize' course.pk %}{{ suffix }}">← {{ exam_label }} · Grup {{ group.code }}</a>
+<h1>{{ exam_label }} · {{ entry.student }}</h1>
+{% course_tabs course %}
+<p class="small">Öğrenci {{ position }} / {{ total }}{% if prev %} · <a href="{% url 'vize_form' course.pk prev %}{{ suffix }}">← Önceki</a>{% endif %}{% if after %} · <a href="{% url 'vize_form' course.pk after %}{{ suffix }}">Sonraki →</a>{% endif %}</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if file %}{% url 'download' entry.pk exam as pdf %}{% include "studios/pdf_view.html" with url=pdf label=exam_label|add:" teslimi" %}{% else %}<p class="small">Bu vize için PDF teslimi yok.</p>{% endif %}
+{% if typed != None %}<p role="status">Bu öğrencinin notu önceki sürümde doğrudan girilmiş: {{ typed }}. Geçerliliği sürer; ölçütleri doldurup kaydederseniz yeni not onun yerini alır.</p>{% endif %}
+<form method="post" class="card guest-form" id="vizeform">{% csrf_token %}<input type="hidden" name="sinav" value="{{ exam }}"><input type="hidden" name="seen" value="{{ seen }}">
+<div class="tablebox"><table class="scoregrid"><thead><tr><th>Ölçüt</th><th>Yürütücü değerlendirmesi</th></tr></thead><tbody>
+{% for f in fields %}<tr><th scope="row" class="critname">{{ f.label }}{% if f.critical %} <span title="Kritik ölçüt" style="color:var(--clay)">*</span>{% endif %} <span class="small">%{{ f.weight }}</span>
+{% if f.rubric %}<details class="rubric"><summary>Düzeyler</summary><ol>{% for text in f.rubric %}<li><b>{{ forloop.counter0 }}</b> {{ text }}</li>{% endfor %}</ol></details>{% endif %}</th>
+<td><fieldset class="levels mini" data-weight="{{ f.weight }}" aria-label="{{ f.label }}" {% if course.closed %}disabled{% endif %}>{% for n, name in levels.items %}<label title="{{ n }} · {{ name }}"><input type="radio" name="k{{ forloop.parentloop.counter0 }}" value="{{ n }}" {% if f.value == n|stringformat:"d" %}checked{% endif %}><span>{{ n }}</span></label>{% endfor %}</fieldset></td></tr>{% endfor %}
+<tr class="total"><th scope="row">Puan</th><td><output data-preview>–</output></td></tr></tbody></table></div>
+<p class="small">0 yetersiz, 4 çok iyi. 0–4 tuşlarıyla da ilerleyebilirsiniz. Puan, ölçüt ağırlıklarından hesaplanır.</p>
+<label>Açıklama <span class="small">kritik ölçütte 0 veya 1 için zorunlu; not açıklanınca öğrenci hoca adı olmadan görür</span><textarea name="note" maxlength="3000" rows="3" {% if course.closed %}disabled{% endif %}>{{ note }}</textarea></label>
+{% if not course.closed %}<div class="row"><button class="clay" name="action" value="next">Kaydet ve {% if after %}sonraki öğrenci{% else %}listeye dön{% endif %}</button><button class="ghost" name="action" value="save">Kaydet</button>
+{% if score != None %}<button class="ghost" name="action" value="clear" formnovalidate onclick="return confirm('Bu öğrencinin {{ exam_label }} değerlendirmesi silinsin mi?')">Değerlendirmeyi temizle</button>{% endif %}</div>{% endif %}
+</form>
+<section class="card"><h2>{{ exam_label }} sonucu · {% if test.value != None %}{{ test.value|floatformat:1 }}{% else %}{{ test.text }}{% endif %}</h2>
+{% include "studios/weight.html" %}
+{% if test.guest_count %}<p class="small">Konuk ortalaması {{ test.guest_mean|floatformat:1 }} ({{ test.guest_count }} kişi)</p>{% endif %}
+{% if test.pending %}<p><a href="{% url 'guest_form' course.pk entry.pk %}{{ suffix }}">{{ test.pending }} konuk kaydı bekliyor</a></p>{% endif %}
+{% if test.penalty and test.value != None %}<p>Kesintisiz {{ test.gross|floatformat:1 }} − {{ test.penalty }} = <b>{{ test.value|floatformat:1 }}</b></p>{% endif %}</section>
+{% include "studios/penalty.html" %}
+<script>
+(()=>{const f=document.getElementById('vizeform');let dirty={{ error|yesno:"true,false" }};f.addEventListener('input',()=>dirty=true);f.addEventListener('submit',()=>dirty=false);
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});})();
+</script>
+{% endblock %}

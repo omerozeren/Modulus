@@ -3,7 +3,7 @@ import re
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from .models import Course, StaffFirstLogin, StudioGroup
+from .models import Course, Department, StaffFirstLogin, StudioGroup
 
 
 class StaffScreens(TestCase):
@@ -85,7 +85,7 @@ class StaffScreens(TestCase):
         uid = self.teacher.pk
         self.assertContains(self.client.post("/hesaplar/", dict(act="reset", uid=uid)), "<code>hoca</code>")
         self.assertTrue(StaffFirstLogin.objects.filter(user_id=uid).exists())
-        self.client.post("/hesaplar/", dict(act="karne", uid=uid))
+        self.client.post("/gorevlendirmeler/", dict(act="grant", team="karne", user=uid))
         self.client.post("/hesaplar/", dict(act="toggle", uid=uid))
         self.teacher = get_user_model().objects.get(pk=uid)
         self.assertTrue(self.teacher.user_permissions.filter(codename="manage_karne").exists())
@@ -105,7 +105,13 @@ class StaffScreens(TestCase):
         open_ = Review.objects.create(jury=jury, role="first", reviewer=self.teacher)
         done = Review.objects.create(jury=jury, role="second", reviewer=get_user_model().objects.create_user("b"),
                                      locked=timezone.now())
-        self.client.post("/hesaplar/", dict(act="toggle", uid=self.teacher.pk))
+        group.teachers.add(self.teacher)
+        Department.objects.create(name="Yapı Bilgisi", head=self.teacher)
+        page = self.client.post("/hesaplar/", dict(act="toggle", uid=self.teacher.pk), follow=True)
+        for text in ("1 bağımsız jüri görevi", "A grubunun başka yürütücüsü yok", "Yapı Bilgisi koordinatörlüğü"):
+            self.assertContains(page, text)
+        page = self.client.post("/hesaplar/", dict(act="toggle", uid=self.teacher.pk), follow=True)
+        self.assertNotContains(page, "boşta kalanlar")
         open_.refresh_from_db()
         self.assertIsNone(open_.reviewer)
         self.assertIsNotNone(Review.objects.get(pk=done.pk).reviewer)

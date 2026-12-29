@@ -1,6 +1,8 @@
 from django import template
 from django.urls import reverse
 
+from studios.models import Course
+
 register = template.Library()
 
 
@@ -21,7 +23,7 @@ def course_tabs(context, course):
         "course": "overview", "course_settings": "settings",
         "course_miak": "settings" if section == "esleme" else "miak",
         "course_files": {"baslangic": "settings", "ders": "files"}.get(section, "miak"),
-        "attendance": "attendance", "results": "results", "jury_manage": exam,
+        "attendance": "attendance", "results": "results", "vize_form": exam, "jury_manage": exam,
         "team_finals": "final", "jury_vote": "final",
     }.get(here, exam)
 
@@ -33,10 +35,10 @@ def course_tabs(context, course):
     settings = url("course_settings")
     plan = url("plan")
     steps = [("overview", "", "Genel bakış", url("course")),
-             ("settings", "1", "Ayarlar", settings), ("files", "2", "Ders dosyası", files + "?bolum=ders")]
+             ("settings", "1", "Dönem başı", settings), ("files", "2", "Ders dosyası", files + "?bolum=ders")]
     links = []
     if step == "settings":
-        links = [("Ders ve ölçütler", settings), ("MİAK eşleştirmeleri", miak + "?bolum=esleme#miak"),
+        links = [("Kurallar ve ölçütler", settings), ("MİAK eşleştirmeleri", miak + "?bolum=esleme#miak"),
                  ("Dönem başı dosyaları", files + "?bolum=baslangic")]
     elif step == "files":
         links = [("Ders dosyası · EK 3", files + "?bolum=ders"), ("Grup dosyaları", files + "?bolum=baslangic")]
@@ -67,7 +69,7 @@ def course_tabs(context, course):
             elif manage:
                 links += [("Konuk jüri ve not hesabı", url("jury_manage") + "?sinav=" + step),
                           ("Grup notlarını incele", url("results"))]
-    steps.append(("miak", "6", "MİAK", miak))
+    steps.append(("miak", "6", "MİAK dosyası", miak))
     if step == "miak":
         links = [("Dosya kontrolü ve örnekler", files), ("Ders dosyası", files + "?bolum=ders")]
         if manage:
@@ -75,4 +77,7 @@ def course_tabs(context, course):
             links.append(("Dönem kapanışı", settings + "#kapanis"))
     if user.has_perm("studios.manage_karne") and step in ("overview", "settings"):
         links.append(("Karne planı", plan))
+    if not Course.objects.visible_to(user).filter(pk=course.pk).exists():  # yalnızca MİAK yetkisi olan inceleyici
+        steps, links = [], [("Eşleştirme", miak + "?bolum=esleme#miak"), ("MİAK dosyası", miak),
+                            ("Dosya kontrolü ve örnekler", files), ("Ders dosyası", files + "?bolum=ders")]
     return dict(steps=steps, step=step, links=links, path=request.get_full_path())

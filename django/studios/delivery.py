@@ -10,6 +10,7 @@ from django.db.models import F
 from django.http import JsonResponse, FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_http_methods
 
 from .models import Course, Deadline, Delivery, Enrollment, Jury, KINDS
@@ -48,16 +49,26 @@ def window(slot, work):
 
 
 @login_required
+@xframe_options_sameorigin
 def download(request, pk, kind):
     work = get_object_or_404(Delivery.objects.select_related("entry__course").exclude(pdf=""),
                              entry_id=pk, kind=kind, entry__course__published_at__isnull=False)
     from .miak_views import can_review  # genel koordinatör MiAK örneklerini salt izler
     mine = Enrollment.objects.filter(student__user=request.user, course__published_at__isnull=False)  # kapanmış dönem dahil
-    if not mine.filter(pk=pk).exists() and not can_review(request.user) and not entries(
+    from .sergi_views import can_publish, submitted
+    showcase = kind == "final" and can_publish(request.user) and submitted(request.user, pk)
+    if not mine.filter(pk=pk).exists() and not showcase and not can_review(request.user) and not entries(
             request.user, work.entry.course).filter(pk=pk).exists():
         raise Http404
-    response = FileResponse(work.pdf.open(), as_attachment=True, filename=f"{kind}-{pk}.pdf")
+    return pdf_response(request, work.pdf.open(), f"{kind}-{pk}.pdf")
+
+
+def pdf_response(request, file, name):
+    """Tarayıcıda önizleme; ?indir=1 ile indirme. Tür sabittir, içerik başka bir tür olarak yorumlanamaz."""
+    response = FileResponse(file, as_attachment=request.GET.get("indir") == "1", filename=name,
+                            content_type="application/pdf")
     response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
     return response
 
 

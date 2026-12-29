@@ -39,6 +39,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'studios.privacy.middleware',
     'studios.accounts.must_change_middleware',
     'studios.audit.middleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -105,3 +106,7 @@ if os.getenv("DJANGO_STATIC_ROOT"):  # Konteynerde statik dosyaları uygulama su
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 MEDIA_ROOT = os.getenv("DJANGO_MEDIA_ROOT") or BASE_DIR / "dosyalar"
+
+# İlk girişte aydınlatma metni. Testler tek tek açar (config/testing.py).
+PRIVACY_NOTICE_REQUIRED = True
+TEST_RUNNER = "config.testing.Runner"

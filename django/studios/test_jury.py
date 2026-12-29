@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from .models import Course, Enrollment, Student, StudioGroup, Jury, Review
-from .jury import result
+from .jury import midterm_mark, result
 
 
 def make_users(*names):
@@ -321,29 +321,45 @@ class VizeAbsentTests(TestCase):
         self.roster = f"/studyo/{self.course.pk}/teslim/final/"
         self.panel = Jury.objects.get(entry=self.entry)
 
-    def field(self, value, old="", state=4, old_state=0, k=1):
-        e = self.entry.pk
-        return {f"v{k}_{e}": value, f"ov{k}_{e}": old, f"m{k}_{e}": state, f"pm{k}_{e}": 1, f"om{k}_{e}": old_state}
+    def state(self, new, old=0, k=1):
+        return {f"m{k}_{self.entry.pk}": new, f"om{k}_{self.entry.pk}": old}
+
+    def grade(self, level, k=1, action="save", note="", seen=None, **levels):
+        url = f"{self.url}{self.entry.pk}/?sinav=vize{k}"
+        self.panel.refresh_from_db()
+        data = {"action": action, "note": note, "seen": seen or midterm_mark(self.panel, f"vize{k}"),
+                **{f"k{i}": level for i in range(7)}, **levels}
+        return self.client.post(url, data)
 
     def test_vize_entry_conflict_and_clash(self):
         self.client.force_login(self.coord)  # yalnızca grubun yürütücüleri
         self.assertEqual(self.client.get(self.url).status_code, 404)
         self.client.force_login(self.team)
-        self.assertEqual(self.client.post(self.url, {**self.field("70"), **self.field("80", k=2)}).status_code, 302)
+        self.assertEqual(self.client.get(f"{self.url}{self.entry.pk}/?sinav=final").status_code, 404)
+        opened = midterm_mark(self.panel, "vize1")
+        self.assertEqual(self.grade(3).status_code, 302)
+        self.assertRedirects(self.grade(4, k=2, action="next"), self.url + "?sinav=vize2")
         self.panel.refresh_from_db()
-        self.assertEqual((self.panel.midterm1, self.panel.midterm1_state), (70, 0))
-        self.assertEqual(result(self.panel)["vize"], 75)
-        self.client.force_login(self.co)  # ekranı 70 kaydedilmeden önce açmış
-        page = self.client.post(self.url, self.field("60"))
-        self.assertContains(page, "Başka bir hoca 70 olarak kaydetti", status_code=409)
-        self.assertEqual(self.client.post(self.url, self.field("65", old="70", state=1)).status_code, 409)
-        self.assertEqual(self.client.post(self.url, self.field("150", old="70")).status_code, 409)
+        self.assertEqual((self.panel.midterm1, self.panel.midterm1_state, self.panel.midterm1_levels), (75, 4, [3] * 7))
+        self.assertEqual(result(self.panel)["vize"], 87.5)
+        self.client.force_login(self.co)  # ekranı ilk not kaydedilmeden önce açmış
+        self.assertContains(self.grade(2, seen=opened), "siz ekranı açtıktan sonra değişti", status_code=409)
+        self.assertContains(self.grade(2, k0=""), "Bütün ölçütleri", status_code=422)
+        self.assertContains(self.grade(0), "açıklama yazın", status_code=422)
+        self.assertEqual(self.grade(9).status_code, 422)
+        page = self.client.post(self.url, self.state(1, old=4))
+        self.assertContains(page, "birlikte kaydedilemez", status_code=409)
         self.panel.refresh_from_db()
-        self.assertEqual(self.panel.midterm1, 70)
-        self.assertEqual(self.client.post(self.url, self.field("", old="70", state=2)).status_code, 302)
+        self.assertEqual(self.panel.midterm1, 75)
+        self.assertEqual(self.grade(0, action="clear").status_code, 302)
+        self.assertEqual(self.client.post(self.url, self.state(2)).status_code, 302)
+        self.assertEqual(self.client.post(self.url, self.state(1)).status_code, 409)  # başkası mazeretli yapmış
         self.panel.refresh_from_db()
         self.assertEqual((self.panel.midterm1, self.panel.midterm1_state), (None, 2))
         self.assertIsNone(result(self.panel)["vize"])
+        self.client.post(self.url, {f"v1_{self.entry.pk}": "95"})  # elle yazılan sayı artık not olmaz
+        self.panel.refresh_from_db()
+        self.assertIsNone(self.panel.midterm1)
 
     def test_absent_releases_and_restores_tasks(self):
         self.client.force_login(self.a)
@@ -421,29 +437,30 @@ class GuestJuryTests(TestCase):
         self.assertEqual(self.client.post(self.list + second, dict(action="toggle", guest=g1.pk)).status_code, 404)
         self.assertEqual(self.client.post(self.list + second, dict(action="weight", weight=66,
                                                                   sinav="vize1")).status_code, 404)
-        v1, v2 = f"v1_{self.entry.pk}", f"v2_{self.entry.pk}"
-        self.client.post(vize + first, {v1: "70", v2: "55"})
+        grade = f"{vize}{self.entry.pk}/"
+        marks = {f"k{i}": 3 for i in range(7)}
+        self.client.post(grade + first, {**marks, "seen": midterm_mark(self.panel, "vize1")})
         self.panel.refresh_from_db()
-        self.assertEqual((self.panel.midterm1, self.panel.midterm2), (70, None))
+        self.assertEqual((self.panel.midterm1, self.panel.midterm2), (75, None))
         self.assertIsNone(result(self.panel)["exams"][0]["value"])
-        self.client.post(vize + second, {v2: "80"})
+        self.client.post(grade + second, {**marks, "k0": 4, "seen": midterm_mark(self.panel, "vize2")})
         self.client.post(self.form, dict(self.guest(self.g1, 2), action="draft"))
         data = dict(self.guest(g1, 4), **self.guest(g2, 2), action="confirm_final")
-        self.assertRedirects(self.client.post(self.form + first, data), vize + first)
+        self.assertRedirects(self.client.post(self.form + first, data), grade + first)
         from .models import GuestDraft
         self.assertTrue(GuestDraft.objects.filter(guest=self.g1).exists())
         self.panel.refresh_from_db()
-        self.assertEqual(result(self.panel)["exams"][0]["value"], 71)
+        self.assertEqual(result(self.panel)["exams"][0]["value"], 75)
         self.client.post(self.list + first, dict(action="weight", weight=60, previous=80))
         self.client.post(self.list + first, dict(action="weight", weight=50, previous=80))
         self.client.post(self.list + first, dict(action="weight", weight=101))
         self.panel.refresh_from_db()
-        self.assertEqual(result(self.panel)["vize"], 76)
-        self.assertEqual(self.panel.midterm1, 70)
+        self.assertEqual(result(self.panel)["exams"][0]["value"], 75)
+        self.assertEqual(self.panel.midterm1, 75)
         self.assertEqual(self.panel.entry.group.final_weight, 80)
         self.assertContains(self.client.get(vize + first), "Yürütücü %60")
         self.assertContains(self.client.get(vize + second), "Yürütücü %80")
-        self.assertEqual([row["diff"] for row in contributions(self.course)], [None, None, 30, -20])
+        self.assertEqual([row["diff"] for row in contributions(self.course)], [None, None, 25, -25])
         self.assertEqual(list(guest_report(self.course))[-1][3], "1. Vize")
         self.client.force_login(self.coord)
         summary = f"/studyo/{self.course.pk}/juri/" + first

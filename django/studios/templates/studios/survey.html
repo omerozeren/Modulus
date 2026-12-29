@@ -1,0 +1,31 @@
+{% extends "studios/base.html" %}
+{% block title %}{{ survey.title }}{% endblock %}
+{% block content %}
+<a href="{% url 'surveys' %}">← Anketler</a>
+<h1>{{ survey.title }}</h1>
+<p>{{ survey.term }} · <span class="chip {% if survey.state == 'open' %}Tamam{% else %}Eksik{% endif %}">{{ label }}</span></p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if survey.state == "draft" %}
+<form method="post">{% csrf_token %}
+<section class="card"><h2>1. Sorular</h2>
+<label>Anketin adı<input name="title" value="{{ title }}" required maxlength="150"></label>
+<label>Öğrenciye kısa not <span class="small">isteğe bağlı</span><textarea name="intro" rows="2" maxlength="1000">{{ intro }}</textarea></label>
+<label class="small"><input type="checkbox" name="outcomes" value="1" {% if survey.outcomes %}checked{% endif %}> Öğrenme çıktılarını sor: her stüdyonun kendi MİAK yeterlilikleri kendiliğinden eklenir.</label>
+<label>Puanlanan sorular<textarea name="questions" rows="9">{{ questions }}</textarea></label>
+<p class="small">Word ya da Excel’den yapıştırın; her satır bir soru olur. Öğrenci “Kesinlikle katılıyorum” ile “Kesinlikle katılmıyorum” arasında seçer.</p>
+<label>Yazılı cevap istenen sorular <span class="small">isteğe bağlı</span><textarea name="texts" rows="3" placeholder="Stüdyoda neyi değiştirirdiniz?">{{ texts }}</textarea></label></section>
+<section class="card"><h2>2. Stüdyolar</h2>
+{% for x in courses %}<label class="small"><input type="checkbox" name="course" value="{{ x.c.pk }}" {% if x.on %}checked{% endif %}> <b>{{ x.c.title }}</b>{% if survey.outcomes %} · {{ x.codes|join:", "|default:"MİAK eşlemesi yok; öğrenme çıktısı sorulmaz" }}{% endif %}</label>{% endfor %}</section>
+<section class="card"><h2>3. Yayımla</h2><p class="small">Açılan anket seçilen stüdyoların öğrenci panelinde görünür. Açıldıktan sonra sorular değişmez.</p>
+<div class="row"><button name="act" value="save">Taslağı kaydet</button><button name="act" value="open" class="clay" onclick="return confirm('Anket öğrencilere açılsın mı? Sorular artık değiştirilemez.')">Kaydet ve anketi aç</button></div></section></form>
+<form method="post" onsubmit="return confirm('Taslak silinsin mi?')">{% csrf_token %}<button name="act" value="delete" class="ghost small">Taslağı sil</button></form>
+{% else %}
+<section class="card"><h2>Katılım · {{ done }} / {{ total }}</h2>
+{% for x in courses %}<div class="assignment"><b>{{ x.c.title }}</b><span>{{ x.done }} / {{ x.total }}</span></div>{% endfor %}
+{% if survey.state == "open" %}<label>Öğrencilere gönderilebilecek bağlantı<input readonly value="{{ link }}" onclick="this.select()"></label>
+<form method="post" onsubmit="return confirm('Anket kapatılsın mı? Kapanan anket yeniden açılmaz.')">{% csrf_token %}<button name="act" value="close" class="clay">Anketi kapat</button></form>{% endif %}
+<p class="small">Cevapları yalnızca sistem yöneticisi, anket kapandıktan sonra görür. {{ minimum }} cevaptan az olan stüdyonun sonucu gösterilmez.</p>
+{% if user.is_superuser and survey.state == "closed" %}<a class="btn" href="{% url 'survey_results' survey.pk %}">Sonuçları aç</a>{% endif %}</section>
+<section class="card"><h2>Sorular</h2>{% if survey.outcomes %}<p>Her stüdyonun MİAK yeterlilikleri</p>{% endif %}<ol>{% for q in survey.questions %}<li>{{ q }}</li>{% endfor %}{% for q in survey.texts %}<li>{{ q }} <span class="small">yazılı</span></li>{% endfor %}</ol></section>
+{% endif %}
+{% endblock %}

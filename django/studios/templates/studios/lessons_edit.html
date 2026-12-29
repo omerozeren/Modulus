@@ -1,0 +1,20 @@
+{% extends "studios/base.html" %}
+{% block title %}Dersleri kontrol et{% endblock %}
+{% block content %}
+<a href="{% url 'lessons' %}">← Dersler</a>
+<h1>{{ department.name }} · {{ term }}</h1>
+{% if bad %}<p role="alert">{{ bad }} satırda düzeltilecek bilgi var. Hiçbir ders kaydedilmedi.</p>{% endif %}
+<p class="lead">Listeyi kontrol edip kaydedin. Hocası belli olmayan dersi boş bırakabilirsiniz.{% if noted %} <b>{{ noted }} satırda hoca adını kontrol edin.</b>{% endif %}</p>
+<form method="post" action="{% url 'lessons' %}">{% csrf_token %}<input type="hidden" name="department" value="{{ department.pk }}"><input type="hidden" name="term" value="{{ term }}"><input type="hidden" name="n" value="{{ rows|length }}">
+<div class="tablebox"><table class="lesson-edit"><thead><tr><th>Ders kodu</th><th>Ders adı</th><th>Düzey</th><th>Tür</th><th>Öğretim elemanları</th><th>Çıkar</th></tr></thead><tbody>
+{% for r in rows %}<tr {% if r.errors %}class="bad"{% endif %}><td><input name="code{{ r.i }}" value="{{ r.code }}" maxlength="40" aria-label="Ders kodu"></td>
+<td><input name="title{{ r.i }}" value="{{ r.title }}" maxlength="500" aria-label="Ders adı">
+{% for e in r.errors %}<div class="small lesson-error">{{ e }}</div>{% endfor %}{% for n in r.notes %}<div class="small lesson-note">{{ n }}</div>{% endfor %}
+<input type="hidden" name="outcomes{{ r.i }}" value="{{ r.outcomes }}"><input type="hidden" name="contribution{{ r.i }}" value="{{ r.contribution }}">{% if r.outcomes %}<div class="small">Yeterlilikler · {{ r.outcomes }}</div>{% endif %}</td>
+<td><select name="level{{ r.i }}" aria-label="Düzey">{% for k, name in levels.items %}<option value="{{ k }}" {% if k == r.level %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></td>
+<td><select name="kind{{ r.i }}" aria-label="Tür"><option value="">Seçin</option>{% for k in kinds %}<option {% if k == r.kind %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></td>
+<td>{% for s in r.slots %}<select name="t{{ r.i }}" aria-label="Öğretim elemanı {{ forloop.counter }}"><option value="">{% if forloop.first %}Sonra atanacak{% else %}–{% endif %}</option>{% for pk, name in people %}<option value="{{ pk }}" {% if pk == s %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endfor %}</td>
+<td><input type="checkbox" name="skip{{ r.i }}" value="1" aria-label="Bu satırı listeden çıkar"></td></tr>{% endfor %}
+</tbody></table></div>
+<button name="act" value="save" class="clay">Dersleri kaydet</button> <a class="btn ghost" href="{% url 'lessons' %}">Vazgeç</a></form>
+{% endblock %}

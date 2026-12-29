@@ -1,10 +1,10 @@
-<nav class="course-steps no-print" aria-label="Stüdyo adımları">
+{% if steps %}<nav class="course-steps no-print" aria-label="Stüdyo adımları">
 {% for key,number,title,url in steps %}
 {% if key == "vize1" %}<div class="course-midterms" role="group" aria-label="3. adım, vizeler"><b>3. Vizeler</b>{% endif %}
 <a href="{{ url }}"{% if key == step %} aria-current="step"{% endif %}>{% if number %}<span>{{ number }}</span>{% endif %}{{ title }}</a>
 {% if key == "vize2" %}</div>{% endif %}
 {% endfor %}
-</nav>
+</nav>{% endif %}
 {% if links %}<nav class="course-actions no-print" aria-label="Adım işlemleri">
 {% for title,url in links %}<a href="{{ url }}"{% if path == url %} aria-current="page"{% endif %}>{{ title }}</a>
 {% endfor %}

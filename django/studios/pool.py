@@ -21,15 +21,54 @@ from django.utils.formats import number_format
 from django.views.decorators.http import require_http_methods
 
 from modulus import service, sheet, xlsx
-from modulus.balance import STUDIOS
+from modulus.balance import EXTRA, STUDIOS, title, topics
 from modulus.db import academic_key, term_parts
 from modulus.karne_pool import (EXCLUDE, HEADERS, OUTCOME, RESULTS, STAT_LABELS, STATUSES, column, norm, parse,
-                                studio, valid_term)
+                                studio as main_studio, valid_term)
 from . import initial_history
 from .models import Course, Enrollment, ObsRecord, Student, log
 
+# Cinsiyet ve proje konusu isteğe bağlıdır; başlıksız tabloda sütun sırası bozulmasın diye sona eklenir.
+HEADERS = {kind: [*cols, *(["Cinsiyet"] if kind == "pool" else ["Proje konusu"])] for kind, cols in HEADERS.items()}
 IMPORT_HEADERS = {**HEADERS, "initial": initial_history.COLUMNS}
+GENDERS = {"": "", "k": "K", "kiz": "K", "kadin": "K", "e": "E", "erkek": "E"}
+# Yalnızca harf notu olan dönemler için yaklaşık puan (YÖK 4'lük → 100'lük dönüşümü). Puan varsa puan kullanılır.
+LETTERS = {"AA": 100, "BA": 88.33, "BB": 76.66, "CB": 65, "CC": 53.33, "DC": 41.66, "DD": 30, "FD": 15, "FF": 0}
 LOCK = 7310  # Havuz yazmaları Flask'taki "begin immediate" gibi sırayla yapılır.
+
+
+def studio(value):
+    """I–VIII ya da ek proje kodu ("Yapı Uygulama" → YU, "Restorasyon" → RES)."""
+    key = norm(value)
+    for code, name in EXTRA.items():
+        if key and (key == code.lower() or key.startswith(norm(name))):
+            return code
+    return main_studio(value)
+
+
+def slot(term, value):
+    """Öğrenci başına dönem anahtarı; ek proje aynı dönemdeki stüdyo kaydının üzerine yazılmaz."""
+    try:
+        code = studio(value)
+    except ValueError:
+        code = ""
+    return academic_key(term) + (f":{code}" if code in EXTRA else "")
+
+
+def average(records):
+    """Sonucu belli bütün dönemlerin ortalaması (kaldığı dönemler dahil)."""
+    values = [x["score"] if x["score"] is not None else LETTERS.get(x["grade"].upper()) for x in records
+              if x["result"] in ("pass", "fail")]
+    values = [v for v in values if v is not None]
+    return round(sum(values) / len(values), 1) if values else None
+
+
+def band(value):
+    """Dağıtımda gruplar arasında eşitlenen ortalama aralığı."""
+    if value is None:
+        return ""
+    return next(name for low, name in ((85, "85+"), (75, "75–84"), (65, "65–74"), (50, "50–64"), (0, "0–49"))
+                if value >= low)
 
 
 def label(user):
@@ -63,7 +102,7 @@ def preview(rows, kind, choices=None):
         for key in (u.username, u.email):
             if key:
                 unique[key.casefold()].add(uid)
-    counts = Counter((r["number"].casefold(), academic_key(r["term"])) for r in rows)
+    counts = Counter((r["number"].casefold(), slot(r["term"], r["studio"])) for r in rows)
     suggestions, grades = {}, {}
     out = []
     for i, src in enumerate(rows):
@@ -72,7 +111,7 @@ def preview(rows, kind, choices=None):
         num, term = r["number"].casefold(), r["term"]
         st = existing.get(num)
         r["sid"] = st.pk if st else None
-        if counts[num, academic_key(term)] > 1:
+        if counts[num, slot(term, r["studio"])] > 1:
             r["errors"].append("Mükerrer öğrenci ve dönem.")
         if not re.fullmatch(r"[\w-]{1,40}", num):
             r["errors"].append("Öğrenci numarasını kontrol edin.")
@@ -93,6 +132,14 @@ def preview(rows, kind, choices=None):
             if term or kind != "pool":
                 r["period"] = valid_term(term)
             r["studio"] = studio(r["studio"])
+            if r["studio"] in EXTRA:
+                if not r["period"]:
+                    raise ValueError("Yapı Uygulama ve Restorasyon kaydı için dönem gerekli.")
+                r["period"] += f":{r['studio']}"
+            if norm(r.get("gender", "")) not in GENDERS:
+                raise ValueError("Cinsiyet Kız ya da Erkek olmalı (boş bırakılabilir).")
+            r["gender"] = GENDERS[norm(r.get("gender", ""))]
+            r["topic"] = " ".join(r.get("topic", "").split())[:120]
             if not r["studio"] and (kind != "pool" or r["grade"] or r["result"] or r["score"] or r["staff"]):
                 raise ValueError("Sonuç için stüdyo gerekli.")
             r["grade"] = r["grade"].upper()
@@ -125,7 +172,7 @@ def preview(rows, kind, choices=None):
             prev = old.get((r["sid"], r["period"]))
             if prev and r["studio"]:
                 r["previous"] = [prev.studio, prev.grade, prev.result, prev.score, prev.teachers, prev.unresolved]
-                r["warnings"].append(f"Mevcut OBS kaydı · STD {prev.studio} {prev.grade} {RESULTS[prev.result]}")
+                r["warnings"].append(f"Mevcut OBS kaydı · {short(prev.studio)} {prev.grade} {RESULTS[prev.result]}")
                 if not r["staff"]:
                     r["teachers"] = list(prev.teachers)
                     r["unresolved"] = list(prev.unresolved)
@@ -165,7 +212,11 @@ def preview(rows, kind, choices=None):
     return out
 
 
-def set_student(sid, number, name, status, enabled):
+def short(code):
+    return title(code) if code in EXTRA else f"STD {code}"
+
+
+def set_student(sid, number, name, status, enabled, gender=None):
     if status not in STATUSES or not name.strip() or len(name) > 100:
         raise ValueError("Adı ve öğrenci durumunu kontrol edin.")
     if not sid:
@@ -179,6 +230,10 @@ def set_student(sid, number, name, status, enabled):
         if not student:
             raise ValueError("Öğrenci bulunamadı.")
     student.name, student.status, student.active = name, status, enabled
+    if gender is not None:
+        if gender not in ("", *Student.GENDERS):
+            raise ValueError("Cinsiyet seçimini kontrol edin.")
+        student.gender = gender
     student.save()
     # Flask'ta pasif öğrenci giriş yapamaz. Django'da bunu giriş hesabı taşır.
     if student.user_id and student.user.is_active != enabled:
@@ -201,22 +256,24 @@ def apply_import(records):
             student.name = r["name"]
         if r["state"]:
             student.status = r["state"]
+        if r.get("gender"):
+            student.gender = r["gender"]
         updates[student.pk] = student
         if r["studio"]:
             previous.append(ObsRecord(student=student, period=r["period"], term=r["term"], studio=r["studio"],
-                                      grade=r["grade"], result=r["outcome"], score=r["score"],
+                                      grade=r["grade"], result=r["outcome"], score=r["score"], topic=r["topic"],
                                       teachers=r["teachers"], unresolved=r["unresolved"]))
-    Student.objects.bulk_update(list(updates.values()), ["name", "status"], batch_size=400)
+    Student.objects.bulk_update(list(updates.values()), ["name", "status", "gender"], batch_size=400)
     ObsRecord.objects.bulk_create(previous, update_conflicts=True, unique_fields=["student", "period"],
-                                  update_fields=["term", "studio", "grade", "result", "score", "teachers", "unresolved"])
+                                  update_fields=["term", "studio", "grade", "result", "score", "topic", "teachers", "unresolved"])
 
 
-def histories(before="", *, finalized=False):
+def histories(before="", *, finalized=False, studios=STUDIOS):
     """Her dönemi tek kez say. OBS başarı kaydı aynı dönem için önceliklidir."""
-    from .jury import result
+    from .jury import criteria, result
     history = defaultdict(dict)
     limit = term_parts(before)["sort"][:2] if before else None
-    for c in Course.objects.filter(published_at__isnull=False, studio__in=STUDIOS).order_by("pk"):
+    for c in Course.objects.filter(published_at__isnull=False, studio__in=studios).order_by("pk"):
         if limit and term_parts(c.term)["sort"][:2] >= limit:
             continue
         entries = (Enrollment.objects.filter(course=c, group__isnull=False).select_related("course", "jury")
@@ -228,22 +285,24 @@ def histories(before="", *, finalized=False):
             outcome = "pending"
             if it and it["grade"] is not None and it["status"] in ("Tamam", "Hakem kararı"):
                 outcome = "pass" if it["success"] == "Geçti" else "fail"
-            history[e.student_id][academic_key(c.term)] = dict(
+            history[e.student_id][c.period_key] = dict(
+                topic=e.group.topic or criteria(c).get("topic", ""),
                 studio=c.studio, term=c.term, result=outcome, grade="", source="MODULUS", waiting_close=waiting_close,
                 score=it["grade"] if outcome != "pending" else None,
                 teachers=sorted(t.pk for t in e.group.teachers.all()), unresolved=[])
-    for r in ObsRecord.objects.order_by("period", "pk"):
+    for r in ObsRecord.objects.filter(studio__in=studios).order_by("period", "pk"):
         if limit and r.term and term_parts(r.term)["sort"][:2] >= limit:
             continue
         records = history[r.student_id]
         local = records.get(r.period)
-        ids, score = list(r.teachers), r.score
+        ids, score, topic = list(r.teachers), r.score, r.topic
         if local and local["studio"] == r.studio:
             ids = sorted(set(ids) | set(local["teachers"]))
+            topic = topic or local["topic"]
             if score is None and r.result == local["result"]:
                 score = local["score"]
         records[r.period] = dict(period=r.period, term=r.term, studio=r.studio, grade=r.grade, result=r.result,
-                                 score=score, teachers=ids, unresolved=list(r.unresolved), source="OBS")
+                                 score=score, topic=topic, teachers=ids, unresolved=list(r.unresolved), source="OBS")
     ordered = {}
     for sid, records in history.items():
         # Dönemsiz ilk yükleme yalnızca başlangıç bilgisidir. Aynı denemeyi iki kez sayma.
@@ -256,6 +315,7 @@ def histories(before="", *, finalized=False):
 
 def population(before="", *, finalized=False):
     histories_by_id = histories(before, finalized=finalized)
+    extras_by_id = histories(before, finalized=finalized, studios=tuple(EXTRA))
     rows = []
     for s in Student.objects.order_by("number"):
         h = histories_by_id.get(s.pk, [])
@@ -280,8 +340,12 @@ def population(before="", *, finalized=False):
             dest = "I"
         else:
             reason = "İnceleme bekliyor"
-        past = [u for x in h for u in x["teachers"]]
-        failed = [u for x in h if x["result"] == "fail" for u in x["teachers"]]
+        extras = extras_by_id.get(s.pk, [])  # ilerlemeyi etkilemez; ortalama, hoca ve konu tekrarında sayılır
+        every = sorted([*h, *extras], key=lambda x: term_parts(x["term"])["sort"])
+        recent = academic_key(every[-1]["term"]) if every else ""
+        last_topics = {t for x in every if academic_key(x["term"]) == recent for t in topics(x["topic"])}
+        past = [u for x in every for u in x["teachers"]]
+        failed = [u for x in every if x["result"] == "fail" for u in x["teachers"]]
         missing = (not h or any(not x["teachers"] or x["unresolved"] for x in h) or
                    not set(STUDIOS[:STUDIOS.index(prev["studio"])]).issubset({x["studio"] for x in h}))
         rows.append(dict(sid=s.pk, number=s.number, name=s.name, active=s.active,
@@ -289,6 +353,8 @@ def population(before="", *, finalized=False):
                          grade=prev.get("grade", "") if outcome in ("pass", "fail") else "",
                          score=prev.get("score") if outcome in ("pass", "fail") else None,
                          past=past, last=prev.get("teachers", []), failed=failed, missing=bool(missing),
+                         average=average(every), gender=s.gender, extras=extras, last_topics=last_topics,
+                         topics={t for x in every for t in topics(x["topic"])},
                          repeat=outcome == "fail" or (status == "repeat" and not h), history=h,
                          fails=sum(x["result"] == "fail" and x["studio"] == dest for x in h)))
     return rows
@@ -344,7 +410,7 @@ def _post(request, context):
     if act == "student":
         sid = f.get("sid", "")
         set_student(int(sid) if sid.isdigit() else None, sheet.clean(f.get("number")), sheet.clean(f.get("name")),
-                    f.get("status"), bool(f.get("active")))
+                    f.get("status"), bool(f.get("active")), f.get("gender"))
         messages.success(request, "Öğrenci bilgileri kaydedildi.")
         return redirect("pool")
     kind = f.get("kind")
@@ -361,7 +427,7 @@ def _post(request, context):
         elif kind == "history" and grid and any(column(c) in ("name", "first") for c in grid[0]):
             rows = initial_history.parse_initial(grid)
         else:
-            rows = parse(grid, kind)
+            rows = parse(grid, kind, IMPORT_HEADERS[kind])
         review = preview(rows, kind)
         session["karne_payload"] = fingerprint([kind, rows])
         session["karne_preview"] = fingerprint([kind, rows, review])
@@ -414,9 +480,11 @@ def page(request):
     people = teachers()
     rows = population(finalized=True)
     for row in rows:
-        for record in row["history"]:
+        for record in (*row["history"], *row["extras"]):
+            record["short"] = short(record["studio"])
             record["names"] = [label(people[uid]) for uid in record["teachers"] if uid in people]
             record["outcome"] = RESULTS[record["result"]]
+        row["records"], row["extras_n"] = [*row["history"], *row["extras"]], len(row["extras"])
         last = row["history"][-1] if row["history"] else None
         row["last_text"] = last and " · ".join(x for x in (
             "STD " + last["studio"], last["term"], RESULTS[last["result"]], last["grade"],
@@ -425,7 +493,7 @@ def page(request):
         row["staff"] = ", ".join(label(people[u]) for u in dict.fromkeys(row["last"]) if u in people)
     unresolved = Counter(name for names in ObsRecord.objects.exclude(unresolved=[]).values_list("unresolved", flat=True)
                          for name in set(names))
-    context.update(rows=rows, statuses=STATUSES, headers=HEADERS, unresolved=sorted(unresolved.items()),
+    context.update(rows=rows, statuses=STATUSES, headers=HEADERS, genders=Student.GENDERS.items(), unresolved=sorted(unresolved.items()),
                    staff_accounts=[(uid, label(u), u.username) for uid, u in people.items()] if unresolved else [],
                    initial=request.GET.get("ilk") == "1" or request.POST.get("kind") == "initial")
     return render(request, "studios/pool.html", context, status=context.pop("status", 200))

@@ -3,6 +3,7 @@
 Django yönetim paneli kullanıcıya gösterilmez; bu işler buradan yapılır.
 """
 import json
+from collections import Counter
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -18,9 +19,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from modulus import sheet as sheetmod, xlsx
+from modulus import balance, sheet as sheetmod, xlsx
 from modulus.service import new_password, slug
 from .accounts import credentials
+from .miak_views import general_id
 from .models import Course, Review, StaffFirstLogin, StudioGroup
 
 def superuser_required(view):
@@ -36,8 +38,19 @@ def staff_users():
     return get_user_model().objects.filter(student__isnull=True, is_superuser=False)
 
 
-def karne_perm():
-    return Permission.objects.get(codename="manage_karne", content_type__app_label="studios")
+PERMS = {"karne": ("manage_karne", "Karne yetkisi", "Öğrencileri stüdyo ve gruplara dağıtır, dönem planını kesinleştirir."),
+         "miak": ("manage_miak", "MİAK yetkisi", "Eşlemeleri onaylar; MiAK raporunu ve ziyaret dosyasını görür."),
+         "etkinlik": ("manage_events", "Etkinlik yetkisi", "Etkinlikleri toplar, kontrol eder ve rapora alır."),
+         "sergi": ("manage_showcase", "Sergi ve bülten yetkisi", "Hocaların gönderdiği projeleri inceler, sergiyi yayımlar, bülteni hazırlar. Notları görmez."),
+         "anket": ("manage_surveys", "Anket yetkisi", "Öğrenci anketlerini hazırlar, açar ve kapatır. Cevapları görmez; cevapları yalnızca yönetici görür.")}
+
+
+def perm(key):
+    return Permission.objects.get(codename=PERMS[key][0], content_type__app_label="studios")
+
+
+def chosen_perms(data):
+    return [perm(key) for key in PERMS if data.get(key)]
 
 
 def issue(user):
@@ -55,7 +68,7 @@ def find_staff(email, staff_no):
             or (staff_no and users.filter(username__iexact=slug(staff_no)).first()) or None)
 
 
-def bulk_create(rows, karne, dry):
+def bulk_create(rows, perms, dry):
     """Flask create_accounts_bulk: rows [{name, email, staff_no}]; kayıtlı kişiye yeni hesap açılmaz.
     shortcut: Django kullanıcısında personel no alanı yok; yalnız personel no verilirse kullanıcı adı odur."""
     rows = [{"name": sheetmod.clean(r.get("name", "")), "email": sheetmod.clean(r.get("email", "")).lower(),
@@ -84,8 +97,7 @@ def bulk_create(rows, karne, dry):
             first, _, last = r["name"].rpartition(" ")
             user = get_user_model().objects.create(username=username, email=r["email"],
                                                    first_name=(first or last)[:150], last_name=last[:150] if first else "")
-            if karne:
-                user.user_permissions.add(karne_perm())
+            user.user_permissions.add(*perms)
             creds.append(issue(user))
     return out, creds
 
@@ -135,6 +147,19 @@ def sheet_rows(request):
 STAFF_INTRO = "Parolalar <b>yalnızca bir kez</b> gösterilir. Kişi kullanıcı adı ve bu parolayla girer, ilk girişte kendi parolasını belirler."
 
 
+def left_behind(user, freed):
+    """Hesabı kapatılan kişiden boşta kalan ve yeniden atanması gereken işler."""
+    out = [f"{name} için {n} bağımsız jüri görevi (Jüri ekranından yeniden dağıtın)" for name, n in sorted(freed.items())]
+    out += [f"{g.course} {g.code} grubunun başka yürütücüsü yok" for g in StudioGroup.objects.filter(
+        teachers=user, course__closed=False).exclude(pk__in=StudioGroup.objects.filter(teachers__is_active=True))
+        .select_related("course").order_by("course__studio", "code")]
+    out += [f"{c} koordinatörlüğü" for c in Course.objects.filter(coordinator=user, closed=False)]
+    out += [f"{d.name} koordinatörlüğü" for d in user.departments.all()]
+    if general_id() == user.pk:
+        out.append("genel stüdyo koordinatörlüğü")
+    return out
+
+
 @superuser_required
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
@@ -147,7 +172,7 @@ def accounts(request):
             except ValidationError as exc:
                 return JsonResponse({"error": exc.messages[0]}, status=400)
             dry = data.get("dry") == "1"
-            results, creds = bulk_create(rows, bool(data.get("karne")), dry)
+            results, creds = bulk_create(rows, chosen_perms(data), dry)
             if dry:
                 transaction.set_rollback(True)
                 return JsonResponse({"results": results})
@@ -185,8 +210,7 @@ def accounts(request):
             first, _, last = name.rpartition(" ")
             user = get_user_model().objects.create(username=username, first_name=(first or last)[:150],
                                                    last_name=last[:150] if first else "", email=email)
-            if data.get("karne"):
-                user.user_permissions.add(karne_perm())
+            user.user_permissions.add(*chosen_perms(data))
             return credentials(request, [issue(user)], reverse("staff_accounts"), "Hesap açıldı", STAFF_INTRO)
         user = get_object_or_404(staff_users().select_for_update(of=("self",)), pk=data.get("uid") or 0)
         if act == "reset":
@@ -196,30 +220,33 @@ def accounts(request):
             user.save(update_fields=["is_active"])
             if not user.is_active:
                 # Flask gibi: kapanan hesabın kilitsiz bağımsız ve hakem görevleri yeniden dağıtılabilir olur.
-                from .jury import assign_referees, release_invalid
+                from .jury import INDEPENDENT, assign_referees, release_invalid
+                freed = Counter(str(r.jury.entry.course) for r in Review.objects.filter(
+                    reviewer=user, locked__isnull=True, role__in=INDEPENDENT, jury__entry__course__closed=False,
+                    jury__entry__absent=False).select_related("jury__entry__course"))
                 busy = Review.objects.filter(reviewer=user, locked__isnull=True).values("jury__entry__course")
                 for course in Course.objects.select_for_update().filter(pk__in=busy).order_by("pk"):
                     release_invalid(course)
                     assign_referees(course)
+                left = left_behind(user, freed)
+                if left:
+                    messages.warning(request, f"{user.username} hesabından boşta kalanlar: {'; '.join(left)}.")
             messages.success(request, f"{user.username} hesabı " + ("açıldı." if user.is_active else "kapatıldı."))
-        elif act == "karne":
-            perm = karne_perm()
-            if user.user_permissions.filter(pk=perm.pk).exists():
-                user.user_permissions.remove(perm)
-            else:
-                user.user_permissions.add(perm)
-            messages.success(request, f"{user.username} Karne yetkisi güncellendi.")
         return redirect("staff_accounts")
     return render_accounts(request, [])
 
 
 def render_accounts(request, drafts, status=200):
-    perm = karne_perm()
-    users = staff_users().order_by("-is_active", "first_name", "last_name", "username").prefetch_related("course_set")
-    karne = set(perm.user_set.values_list("pk", flat=True))
+    users = staff_users().order_by("-is_active", "first_name", "last_name", "username").prefetch_related("course_set", "departments")
+    users, roles = list(users), {}
+    for key, (_, name, _) in PERMS.items():
+        for pk in perm(key).user_set.values_list("pk", flat=True):
+            roles.setdefault(pk, []).append(name)
+    for u in users:
+        u.roles = roles.get(u.pk, [])
     pending = set(StaffFirstLogin.objects.values_list("user_id", flat=True))
     return render(request, "studios/staff_accounts.html", {
-        "users": users, "karne": karne, "pending": pending, "drafts": json.dumps(drafts, ensure_ascii=False),
+        "users": users, "perms": [(key, name, text) for key, (_, name, text) in PERMS.items()], "pending": pending, "drafts": json.dumps(drafts, ensure_ascii=False),
         "columns": json.dumps(sheetmod.KINDS["accounts"], ensure_ascii=False)}, status=status)
 
 
@@ -234,35 +261,40 @@ def studios(request):
         if data.get("coordinator") and coordinator is None:
             messages.error(request, "Koordinatör için etkin bir personel hesabı seçin.")
             return redirect("studios_admin")
-        if data.get("act") == "general":
-            from .miak_views import GENERAL_KEY
-            from .models import Setting
-            Setting.objects.update_or_create(key=GENERAL_KEY, defaults={"value": str(coordinator.pk) if coordinator else ""})
-            messages.success(request, "Genel koordinatör güncellendi.")
+        if data.get("act") == "open_term":
+            from .rollover import open_term
+            try:
+                term, opened, n, missing = open_term(data.get("source", ""), data.get("term", ""))
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            else:
+                if opened or n:
+                    messages.success(request, f"{term} açıldı: {len(opened)} stüdyo ve {n} ders hocalarıyla geldi. Değişen yürütücüleri Karne yetkilisi, ders hocalarını anabilim dalı koordinatörü düzeltir.")
+                else:
+                    messages.success(request, f"{term} zaten hazır; eklenecek stüdyo ya da ders yok.")
+                if missing:
+                    messages.warning(request, f"Atanması gerekenler: {', '.join(missing)}.")
             return redirect("studios_admin")
         if data.get("act") == "create":
             term = " ".join(data.get("term", "").split())[:60]
+            from .rollover import copy_groups, copy_people, copy_settings
             source = Course.objects.filter(pk=data.get("source") or 0).first()
             if not term or data.get("studio") not in Course.STUDIO_CODES:
                 messages.error(request, "Dönem ve stüdyo seçin.")
                 return redirect("studios_admin")
             try:
                 with transaction.atomic():
-                    rules_ = {k: getattr(source, k) for k in ("pass_mark", "diff_threshold", "vize_weight", "final_min")
-                              } if source else {}
-                    if source and source.studio == data["studio"]:
-                        rules_["criteria"] = source.criteria  # başka stüdyonun ölçütleri bu stüdyonun şablonuna uymaz
-                    course = Course.objects.create(term=term, studio=data["studio"], coordinator=coordinator, **rules_)
+                    course = Course(term=term, studio=data["studio"], coordinator=coordinator)
+                    if source:
+                        copy_settings(source, course)
+                    course.save()
             except IntegrityError:
-                messages.error(request, f"Stüdyo {data['studio']} · {term} zaten var.")
+                messages.error(request, f"{balance.title(data['studio'])} · {term} zaten var.")
                 return redirect("studios_admin")
             if source:
                 # Flask kopyası gibi: kurallar, ölçütler, gruplar ve yürütücüler; öğrenci ve döneme ait kayıt gelmez.
-                for group in source.groups.prefetch_related("teachers"):
-                    new = StudioGroup.objects.create(course=course, code=group.code, capacity=group.capacity,
-                                                     unit=group.unit, vize1_weight=group.vize1_weight,
-                                                     vize2_weight=group.vize2_weight, final_weight=group.final_weight)
-                    new.teachers.set([t for t in group.teachers.all() if t.is_active])
+                copy_people(source, course)
+                copy_groups(source, course)
             messages.success(request, f"{course} açıldı." + (f" Gruplar {source} kaynağından kopyalandı."
                                                             if source else " Grupları Karne ekranından ekleyin."))
             return redirect("studios_admin")
@@ -285,8 +317,9 @@ def studios(request):
         course.save(update_fields=["coordinator", "closed"])
         messages.success(request, f"{course} kaydedildi.")
         return redirect("studios_admin")
+    from .rollover import proposal
     from .studio_cleanup import overview
+    sources, source, next_term = proposal()
     courses = overview(Course.objects.select_related("coordinator").order_by("closed", "-term", "studio"))
-    from .miak_views import general_id
     return render(request, "studios/studios_admin.html", {
-        "courses": courses, "staff": staff, "codes": Course.STUDIO_CODES, "general": general_id()})
+        "sources": sources, "source": source, "next_term": next_term, "courses": courses, "staff": staff, "codes": Course._meta.get_field("studio").choices})

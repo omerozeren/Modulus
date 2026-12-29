@@ -25,7 +25,7 @@
 <div class="tablebox"><table>
 <tr><th>Satır</th><th>Öğrenci</th><th>Dönem</th><th>Stüdyo</th><th>Yürütücüler</th><th>Sonuç</th><th>Puan</th><th>Durum</th><th>Kontrol</th></tr>
 {% for r in review %}<tr>
-<td>{{ r.line }}</td><td>{{ r.number }} · {{ r.name }}</td><td>{{ r.term }}</td><td>{{ r.studio }}</td>
+<td>{{ r.line }}</td><td>{{ r.number }} · {{ r.name }}</td><td>{{ r.term }}</td><td>{{ r.studio }}{% if r.topic %}<br><small>{{ r.topic }}</small>{% endif %}</td>
 <td>{{ r.matched|join:", " }}{% for key,name,options in r.pick %}<br>{{ name }} · hesap seçin{% endfor %}</td>
 <td>{{ r.grade }} {% if r.grade_key %}· yukarıdan seçin{% else %}{{ r.result }}{% endif %}</td><td>{{ r.score|default_if_none:"" }}</td><td>{{ r.status }}</td>
 <td>{% for e in r.errors %}<strong>{{ e }}</strong><br>{% endfor %}{% for w in r.warnings %}{{ w }}<br>{% endfor %}{% if not r.errors and not r.warnings %}Hazır{% endif %}</td>
@@ -39,13 +39,13 @@
 <summary>İlk kurulum · Öğrenciler ve geçmiş stüdyoları</summary>
 <p>Her satıra bir öğrencinin bir dönemdeki stüdyosunu yazın. Havuzda olmayan öğrenciler ad soyadlarıyla eklenir. Bu işlem giriş hesabı açmaz.</p>
 <p><a class="btn ghost" href="{% url 'pool_template' 'initial' %}">Örnekli Excel şablonunu indir</a></p>
-<div class="tablebox"><table class="fit"><thead><tr><th>Öğrenci no</th><th>Ad soyad</th><th>Dönem</th><th>Stüdyo</th><th>Yürütücü</th><th>Harf notu</th><th>Puan</th><th>Sonuç</th></tr></thead>
-<tbody><tr><td>00001</td><td>Örnek Öğrenci</td><td>2025 Güz</td><td>STD III</td><td>hoca2</td><td>BB</td><td>82</td><td>Geçti</td></tr></tbody></table></div>
-<p class="small">Yürütücü için ad soyad, kullanıcı adı veya e-posta yazın. Birlikte yürüten hocalar için “Yürütücü 2” ve “Yürütücü 3” sütunları kullanılabilir. Sonuç alanına Geçti, Kaldı veya Bekliyor yazabilirsiniz.</p>
+<div class="tablebox"><table class="fit"><thead><tr><th>Öğrenci no</th><th>Ad soyad</th><th>Dönem</th><th>Stüdyo</th><th>Yürütücü</th><th>Harf notu</th><th>Puan</th><th>Sonuç</th><th>Cinsiyet</th><th>Proje konusu</th></tr></thead>
+<tbody><tr><td>00001</td><td>Örnek Öğrenci</td><td>2025 Güz</td><td>STD III</td><td>hoca2</td><td>BB</td><td>82</td><td>Geçti</td><td>Kız</td><td>Konut</td></tr></tbody></table></div>
+<p class="small">Cinsiyet ve proje konusu isteğe bağlıdır; yalnızca Karne dağıtımında kullanılır ve bu ekranı açabilen Karne yetkilileri dışında gösterilmez. Yürütücü için ad soyad, kullanıcı adı veya e-posta yazın. Birlikte yürüten hocalar için “Yürütücü 2” ve “Yürütücü 3” sütunları kullanılabilir. Sonuç alanına Geçti, Kaldı veya Bekliyor yazabilirsiniz.</p>
 <form method="post" enctype="multipart/form-data" action="?ilk=1">{% csrf_token %}
 <input type="hidden" name="kind" value="initial">
 <label>Geçmiş dönem dosyası<input type="file" name="file" accept=".xlsx,.xlsm,.csv,.txt"></label>
-<label>Veya Excel tablosunu yapıştırın<textarea rows="5" name="text" placeholder="Öğrenci no&#9;Ad soyad&#9;Dönem&#9;Stüdyo&#9;Yürütücü&#9;Harf notu&#9;Puan&#9;Sonuç">{% if initial and not review %}{{ request.POST.text }}{% endif %}</textarea></label>
+<label>Veya Excel tablosunu yapıştırın<textarea rows="5" name="text" placeholder="Öğrenci no&#9;Ad soyad&#9;Dönem&#9;Stüdyo&#9;Yürütücü&#9;Harf notu&#9;Puan&#9;Sonuç&#9;Cinsiyet&#9;Proje konusu">{% if initial and not review %}{{ request.POST.text }}{% endif %}</textarea></label>
 <details><summary>Sonucu boş satırlar için sayısal geçme sınırı kullan</summary>
 <p class="small">Yalnızca geçme kuralı tüm dönemlerde aynıysa kullanın. Puan sınıra eşit veya üzerindeyse geçti kabul edilir. Yazılmış sonuçlar korunur.</p>
 <label>Geçme sınırı (isteğe bağlı)<input name="threshold" type="number" min="0" max="100" step="0.01" value="{{ request.POST.threshold }}"></label></details>
@@ -66,6 +66,7 @@
 <label>Öğrenci numarası<input name="number" required maxlength="40"></label>
 <label>Ad soyad<input name="name" required maxlength="100"></label>
 <label>Öğrenci durumu<select name="status">{% for key,text in statuses.items %}<option value="{{ key }}" {% if key == "new" %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+<label>Cinsiyet (isteğe bağlı)<select name="gender"><option value="">Belirtilmedi</option>{% for key,text in genders %}<option value="{{ key }}">{{ text }}</option>{% endfor %}</select></label>
 <label><input type="checkbox" name="active" value="1" checked> Etkin</label>
 <button name="act" value="student">Ekle</button></form></details>
 {% if unresolved %}<section class="card" id="eslesme">
@@ -81,14 +82,15 @@
 <div class="assignment">
 <div><b>{{ row.name }}</b>{% if not row.active %} · <strong>Pasif</strong>{% endif %}<br>
 <small>{{ row.number }} · {{ row.status_label }}{% if row.last_text %} · Son: {{ row.last_text }}{% endif %}{% if row.staff %} · {{ row.staff }}{% endif %}</small><br>
-<small>{% if row.suggested %}Önerilen stüdyo: STD {{ row.suggested }}{% else %}{{ row.reason }}{% endif %}{% if row.missing %} · Geçmiş eksik{% endif %}</small></div>
-{% if row.history %}<details><summary>Geçmiş · {{ row.history|length }} kayıt</summary>
-{% for h in row.history %}<p><b>{{ h.term|default:"Başlangıç" }} · STD {{ h.studio }}</b> · {{ h.outcome }} {{ h.grade }}{% if h.score != None %} · {{ h.score }} puan{% endif %} · {{ h.source }}<br>
+<small>{% if row.suggested %}Önerilen stüdyo: STD {{ row.suggested }}{% else %}{{ row.reason }}{% endif %}{% if row.average != None %} · Geçmiş ortalaması {{ row.average|floatformat:1 }}{% endif %}{% if row.missing %} · Geçmiş eksik{% endif %}</small></div>
+{% if row.history or row.extras %}<details><summary>Geçmiş · {{ row.history|length|add:row.extras_n }} kayıt</summary>
+{% for h in row.records %}<p><b>{{ h.term|default:"Başlangıç" }} · {{ h.short }}</b>{% if h.topic %} · {{ h.topic }}{% endif %} · {{ h.outcome }} {{ h.grade }}{% if h.score != None %} · {{ h.score }} puan{% endif %} · {{ h.source }}<br>
 {{ h.names|join:", "|default:"Yürütücü eşleşmedi" }}{% if h.unresolved %} · Eşleşmeyen {{ h.unresolved|join:", " }}{% endif %}</p>{% endfor %}</details>{% endif %}
 <details><summary>Düzenle</summary>
 <form method="post">{% csrf_token %}<input type="hidden" name="sid" value="{{ row.sid }}">
 <label>Ad soyad<input name="name" value="{{ row.name }}" required maxlength="100"></label>
 <label>Öğrenci durumu<select name="status">{% for key,text in statuses.items %}<option value="{{ key }}" {% if key == row.status %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+<label>Cinsiyet (isteğe bağlı)<select name="gender"><option value="">Belirtilmedi</option>{% for key,text in genders %}<option value="{{ key }}" {% if key == row.gender %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
 <label><input type="checkbox" name="active" value="1" {% if row.active %}checked{% endif %}> Etkin</label>
 <button name="act" value="student">Kaydet</button></form></details>
 </div>{% empty %}<p>Havuzda öğrenci yok.</p>{% endfor %}

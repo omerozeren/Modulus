@@ -23,8 +23,8 @@
 <span class="chip {% if t.status == 'yayinda' %}Tamam{% else %}Eksik{% endif %}">{% for k, v in status_names.items %}{% if k == t.status %}{{ v }}{% endif %}{% endfor %}</span></div>
 <p class="small">{% if t.status == 'yayinda' %}{{ t.published_at|date:"d.m.Y H:i" }} tarihinde yayımlandı · yayında {{ t.items }} proje. Seçkide sonradan yapılan değişiklikler “Sergiyi güncelle” ile yansır; seçimden çıkarılan proje yayından hemen kalkar.{% else %}Taslak: kamuya açık değil.{% endif %}</p>
 <div class="row no-print">
-<a class="btn ghost small" href="{% url 'exhibition' %}?onizleme={{ t.key|urlencode }}" target="_blank" rel="noopener">Önizle</a>
 {% if can_publish %}
+<a class="btn ghost small" href="{% url 'exhibition' %}?onizleme={{ t.key|urlencode }}" target="_blank" rel="noopener">Önizle</a>
 <form method="post" class="row sg-publish">{% csrf_token %}<input type="hidden" name="act" value="publish"><input type="hidden" name="term" value="{{ t.key }}"><input type="hidden" name="next" value="{{ next }}">
 <label class="small sg-check"><input type="checkbox" name="checked" value="1" required> Kurumsal izinleri ve PDF'lerdeki kişisel bilgileri kontrol ettim</label>
 <button class="small">{% if t.status == 'yayinda' %}Sergiyi güncelle{% else %}Sergiyi yayımla{% endif %}</button></form>
@@ -32,7 +32,7 @@
 <form method="post">{% csrf_token %}<input type="hidden" name="act" value="unpublish"><input type="hidden" name="term" value="{{ t.key }}"><input type="hidden" name="next" value="{{ next }}"><button class="small ghost">Yayından kaldır</button></form>
 <input class="sg-link" value="{{ t.link }}" readonly aria-label="Sergi bağlantısı"><button type="button" class="small ghost" data-copy="{{ t.link }}">Bağlantıyı kopyala</button>
 <a class="btn ghost small" href="{% url 'showcase_qr' 'png' %}?{{ t.q }}">QR kod (PNG)</a><a class="btn ghost small" href="{% url 'showcase_qr' 'svg' %}?{{ t.q }}">QR kod (SVG)</a>
-{% endif %}{% else %}<span class="small">Yayımlama yetkisi yönetici ve genel koordinatördedir.</span>{% endif %}
+{% endif %}{% else %}<span class="small">Yayımlama yetkisi genel stüdyo koordinatöründe ve sergi ve bülten yetkilisindedir.</span>{% endif %}
 </div>
 </section>
 {% endfor %}

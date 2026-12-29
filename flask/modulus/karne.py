@@ -383,7 +383,7 @@ def manual(p, sid, action, code="", other=None):
 
 def summary(p):
     out = {}
-    for s in STUDIOS:
+    for s in p.get("studios", STUDIOS):
         rows, groups = active(p, s), p["groups"][s]
         count = len(rows)
         repeat = sum(r["repeat"] for r in rows)

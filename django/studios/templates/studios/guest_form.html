@@ -11,7 +11,7 @@
 {% if locked %}<p role="status">Bu değerlendirme kapalı. Konuk notları yalnızca görüntülenir.</p>{% endif %}
 {% if not columns %}
 <p>Bu grupta konuk jüri üyesi yok. <a href="{% url 'guests' course.pk %}{{ suffix }}">Konuk jüri üyeleri</a> bölümünden ekleyin. Konuk yoksa yürütücü puanı geçerlidir.</p>
-<p><a href="{% if exam == 'final' %}{% url 'jury_vote' entry.pk %}?ekip=1{% else %}{% url 'vize' course.pk %}{{ suffix }}{% endif %}">Bu öğrencinin yürütücü formu</a></p>
+<p><a href="{% if exam == 'final' %}{% url 'jury_vote' entry.pk %}?ekip=1{% else %}{% url 'vize_form' course.pk entry.pk %}{{ suffix }}{% endif %}">Bu öğrencinin yürütücü formu</a></p>
 {% else %}
 {% if not locked %}<p class="small">Rakamı tıklayın veya bir kutuya odaklanıp 0–4 tuşlarıyla ilerleyin. Her tuş bir sonraki ölçüte geçer.</p>{% endif %}
 <form method="post" class="card guest-form">{% csrf_token %}<input type="hidden" name="sinav" value="{{ exam }}">
@@ -30,7 +30,7 @@
 </tbody></table></div>
 <p>Her konuk için ya bütün ölçütleri işaretleyin ya da “Bu projeye katılmadı” seçin. Katılmayan konuk ortalamaya girmez. “Taslağı kaydet” seçimlerinizi yalnızca sizin hesabınızda saklar; “Onayla” ekip kaydına dönüştürür ve grubun diğer yürütücüleri ile yürütücü formunda görünür.</p>
 <nav>{% if prev %}<a href="{% url 'guest_form' course.pk prev %}{{ suffix }}">← Önceki öğrenci</a>{% endif %}
-<a href="{% if exam == 'final' %}{% url 'jury_vote' entry.pk %}?ekip=1{% else %}{% url 'vize' course.pk %}{{ suffix }}{% endif %}">Bu öğrencinin yürütücü formu</a>
+<a href="{% if exam == 'final' %}{% url 'jury_vote' entry.pk %}?ekip=1{% else %}{% url 'vize_form' course.pk entry.pk %}{{ suffix }}{% endif %}">Bu öğrencinin yürütücü formu</a>
 {% if not locked %}<button name="action" value="draft">Taslağı kaydet</button>
 <button name="action" value="confirm">Onayla ve sonraki öğrencinin konuk formu</button>
 <button name="action" value="confirm_final">Onayla ve yürütücüye geç</button>{% endif %}</nav>

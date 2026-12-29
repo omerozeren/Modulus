@@ -43,7 +43,7 @@ def course_results(course, panels=None):
                  if k in ops and ops[k]["locked_at"] else {"score": None, "levels": None}
                  for k in ("Ekip", "Dış 1", "Dış 2")]
         names = {g.pk: g.name for g in e.course.juryguest_set.all()}
-        decision = ({"final": panel.final, "reason": panel.reason,
+        decision = ({"final": it["final"], "reason": panel.reason,
                      "moderator": (ops.get("Moderatör") or {}).get("rater") or ""} if panel.final is not None else None)
         row = {"id": e.pk, "course_id": e.course_id, "student_id": e.student_id, "number": e.student.number,
                "student_name": e.student.name, "label": f"K-{e.pk:03d}", "group_id": e.group_id,

@@ -26,8 +26,8 @@
 <p class="small">Örnek projeler (İyi, Orta, Sınırda geçer) notlara göre kendiliğinden seçilir ve öğrencinin yüklediği PDF'e bağlanır. Notu henüz girilmemiş alanlar eksik sayılmaz, gri yazılır.</p></details>
 {% endif %}</section>{% endif %}
 <section class="card" id="miak">
-<div class="row" style="justify-content:space-between"><h2 style="margin:0">MiAK yeterlilikleri</h2>{% if report_link %}<a class="small no-print" href="{% url 'miak_report' %}">Program raporu →</a>{% endif %}</div>
-<div class="row">{% include "studios/miak_badge.html" with action=state name=state_name %}<span class="small">{{ crit.labels|length }} ölçüt · {{ codes|length }} yeterlilik</span></div>
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">{% if mapping_only %}Ölçüt ve yeterlilik eşleştirmesi{% else %}MİAK yeterlilik sonuçları{% endif %}</h2>{% if report_link %}<a class="small no-print" href="{% url 'miak_report' %}">Program raporu →</a>{% endif %}</div>
+<div class="row">{% include "studios/miak_badge.html" with action=state name=state_name %}<span class="small">{{ crit.labels|length }} ölçüt · {{ codes|length }} yeterlilik</span>{% if not mapping_only %}<a class="btn ghost small no-print" href="?bolum=esleme#miak">Eşleştirmeyi aç</a>{% endif %}</div>
 {% if state == "approve" %}
 <p><b>{{ last.actor_name }}</b> · {{ last_mode }} · {{ last.at|date:"d.m.Y H:i" }}</p>
 <p class="minimum">{{ last.reason }}</p><p class="small">Eşleme ve ölçütler bu dönem için kilitlendi. Sonuçlar program raporuna dahil edilir.</p>
@@ -36,9 +36,9 @@
 {% if can_review %}<a class="btn clay small" href="{% url 'miak_review' course.pk %}">Başvuruyu incele</a>{% endif %}
 {% if manage %}<form method="post" class="no-print" onsubmit="return confirm('Başvuru geri çekilsin mi?')">{% csrf_token %}<input type="hidden" name="revision" value="{{ last.pk }}"><button class="ghost small" name="act" value="miak_withdraw">Başvuruyu geri çek</button></form>{% endif %}
 {% elif state == "return" %}<p class="flash"><b>{{ last.actor_name }} düzeltme istedi</b><br>{{ last.reason }}</p>
-{% else %}<p>Önerilen ilişkileri kontrol edin. Sistem yöneticisi veya genel koordinatör başvuruyu inceleyebilir.</p>{% endif %}
+{% elif mapping_only %}<p>Önerilen ilişkileri kontrol edin. Başvuruyu MİAK yetkisi olan kişiler inceler.</p>{% endif %}
 {% if state != "approve" %}<p class="small"><b>Ön izleme</b> · Onaylanana kadar bu dönem program raporuna girmez.</p>{% endif %}
-{% if manage and state != "approve" and not has_reviewer %}<p class="flash">Bu başvuruyu inceleyecek ayrı bir yetkili bulunmuyor. {% if user.is_superuser %}<a href="{% url 'studios_admin' %}">Stüdyo yönetimi</a> sayfasından bir genel koordinatör atayın.{% else %}Sistem yöneticisinden genel koordinatör atamasını isteyin.{% endif %}</p>{% endif %}
+{% if manage and state != "approve" and not has_reviewer %}<p class="flash">Bu başvuruyu inceleyecek ayrı bir yetkili bulunmuyor. {% if user.is_superuser %}<a href="{% url 'staff_accounts' %}">Personel hesapları</a> sayfasından MİAK yetkisi verin.{% else %}Sistem yöneticisinden birine MİAK yetkisi vermesini isteyin.{% endif %}</p>{% endif %}
 <p class="small">MiAK hesabı final notunu değiştirmez. Eşlenen ölçütlerde üç ana görüşün ortalaması alınır. Hedef, öğrencilerin en az %{{ bench|stringformat:"g" }}’inin 2 veya üzeri düzeye ulaşmasıdır.</p>
 {% if warn %}<div class="flash">{{ warn }}</div>{% endif %}
 {% if prev_notes %}<div class="minimum small"><b>Önceki dönemden iyileştirme notları</b>{% for code, n, term in prev_notes %}<br><b>{{ code }}</b> ({{ term }}) · {{ n.note }} · {{ n.owner }} {{ n.due }} {{ n.proof }}{% endfor %}</div>{% endif %}
@@ -51,9 +51,11 @@
 <input name="owner" value="{{ x.note.owner }}" placeholder="Sorumlu" maxlength="100" aria-label="Sorumlu"><input type="date" name="due" aria-label="Hedef tarih" value="{{ x.note.due }}"><input name="proof" value="{{ x.note.proof }}" placeholder="Uygulama kanıtı / sonuç" maxlength="300" aria-label="Uygulama kanıtı">
 <button class="ghost small" name="act" value="note">Kaydet</button></form>{% else %}{{ x.note.note }}{% endif %}{% else %}–{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% endif %}
-{% if manage and not frozen %}
-<details class="miak-log no-print" {% if request.GET.bolum == "esleme" or state == "return" or warn %}open{% endif %}><summary>Eşlemeyi düzenle ve onaya gönder</summary>
+{% if mapping_only %}{% if manage and not frozen %}
+<details class="miak-log no-print" open><summary>Eşlemeyi düzenle ve onaya gönder</summary>
 <p class="small">Stüdyo için 1–5 temel yeterlilik seçin. Beşinin de seçilmesi gerekmez. Birden fazla ölçüt aynı yeterliliğe bağlanabilir. Bir stüdyoda toplam en fazla {{ limit }} farklı yeterlilik seçebilirsiniz.</p>
+{% if sources %}<form method="post" class="duty">{% csrf_token %}<input type="hidden" name="revision" value="{% if last %}{{ last.pk }}{% else %}0{% endif %}"><label>Eski dönemden kopyala<select name="source">{% for c in sources %}<option value="{{ c.pk }}">{{ c.term }}</option>{% endfor %}</select></label><button class="ghost" name="act" value="miak_copy">Kopyala</button></form>
+<p class="small">Adı aynı olan ölçütlerin eşlemesi gelir. Kopyalamadan sonra kontrol edip onaya gönderin.</p>{% endif %}
 <form method="post" id="miak-editor" data-limit="{{ limit }}">{% csrf_token %}<input type="hidden" name="revision" value="{% if last %}{{ last.pk }}{% else %}0{% endif %}">
 {% for row in editor %}<details class="miak-criterion"><summary>{{ row.label }} <span class="small" data-selected>{{ row.selected|join:", "|default:"Eşlenmedi" }}</span></summary>
 {% for area, area_name, items in row.areas %}<fieldset class="miak-options"><legend>{{ area }} · {{ area_name }}</legend>
@@ -88,7 +90,7 @@
   update();
 })();
 </script>
-{% else %}<details class="miak-log" {% if request.GET.bolum == "esleme" %}open{% endif %}><summary>Ölçütleri ve eşlemeleri göster</summary>{% include "studios/miak_mapping.html" with rows=mapping %}</details>{% endif %}
-{% include "studios/miak_timeline.html" %}
+{% else %}<details class="miak-log" open><summary>Ölçütleri ve eşlemeleri göster</summary>{% include "studios/miak_mapping.html" with rows=mapping %}</details>{% endif %}
+{% include "studios/miak_timeline.html" %}{% endif %}
 </section>
 {% endblock %}

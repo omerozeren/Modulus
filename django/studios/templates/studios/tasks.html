@@ -9,13 +9,20 @@
 <a class="card studio" href="{% url 'vize' g.course.pk %}?sinav=vize2"><b>2. Vize</b><br>{{ g.vize2 }} / {{ g.total }} öğrenci işlendi</a>
 <a class="card studio" href="{% url 'team_finals' g.course.pk %}"><b>Final</b><br>{{ g.final }} / {{ g.total }} not kilitlendi</a>
 </div></section>{% endfor %}
-{% if independent %}<h2>Bağımsız değerlendirme</h2><div class="grid">
-{% for r in independent %}<a class="card studio" href="{% url 'jury_vote' r.jury.entry_id %}">
-<small>{{ r.jury.entry.course }}</small><h3>K-{{ r.jury.entry_id|stringformat:"03d" }} · {{ r.get_role_display }}</h3>
-{% if r.locked %}Kilitli{% elif r.version %}Taslak{% else %}Başlamadı{% endif %}</a>{% endfor %}</div>{% endif %}
-{% if referees %}<h2>Hakemlik</h2><div class="grid">
-{% for r in referees %}<a class="card studio" href="{% url 'jury_vote' r.jury.entry_id %}">
-<small>{{ r.jury.entry.course }}</small><h3>K-{{ r.jury.entry_id|stringformat:"03d" }}</h3>
-{% if r.jury.final != None %}Karar verildi{% elif r.locked %}Karar bekleniyor{% elif r.version %}Taslak{% else %}Başlamadı{% endif %}</a>{% endfor %}</div>{% endif %}
-{% if not groups and not independent and not referees %}<p>Şu anda açık bir göreviniz yok.</p>{% endif %}
+{% if independent %}<h2>Bağımsız değerlendirme</h2><p class="small">Size atanan projeler tek görevdir; öğrenci ve yürütücü adları gizlidir.</p>
+{% for box in independent %}<section class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">{{ box.course }}</h2>
+<p>{{ box.done }} / {{ box.items|length }} proje tamamlandı</p></div>
+{% if box.next %}<a class="btn clay" href="{% url 'jury_vote' box.next.jury.entry_id %}">Sıradaki projeyi değerlendir</a>{% else %}<span class="chip Tamam">Tamamlandı</span>{% endif %}</div>
+<details><summary>Proje listesi</summary>{% for x in box.items %}<div class="assignment"><a href="{% url 'jury_vote' x.review.jury.entry_id %}">K-{{ x.review.jury.entry_id|stringformat:"03d" }}</a>
+<span class="small">{% if x.finished %}{% if x.review.role == "referee" %}Karar verildi{% else %}Kilitli{% endif %}{% elif x.review.locked %}Karar bekleniyor{% elif x.review.version %}Taslak{% else %}Başlamadı{% endif %}</span></div>{% endfor %}</details></section>{% endfor %}{% endif %}
+{% if referees %}<h2>Hakemlik</h2><p class="small">Görüşler arasında belirgin fark olan projeler.</p>
+{% for box in referees %}<section class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">{{ box.course }}</h2>
+<p>{{ box.done }} / {{ box.items|length }} proje tamamlandı</p></div>
+{% if box.next %}<a class="btn clay" href="{% url 'jury_vote' box.next.jury.entry_id %}">Sıradaki projeyi değerlendir</a>{% else %}<span class="chip Tamam">Tamamlandı</span>{% endif %}</div>
+<details><summary>Proje listesi</summary>{% for x in box.items %}<div class="assignment"><a href="{% url 'jury_vote' x.review.jury.entry_id %}">K-{{ x.review.jury.entry_id|stringformat:"03d" }}</a>
+<span class="small">{% if x.finished %}{% if x.review.role == "referee" %}Karar verildi{% else %}Kilitli{% endif %}{% elif x.review.locked %}Karar bekleniyor{% elif x.review.version %}Taslak{% else %}Başlamadı{% endif %}</span></div>{% endfor %}</details></section>{% endfor %}{% endif %}
+{% if miak_waiting %}<h2>MİAK</h2><section class="card"><div class="row" style="justify-content:space-between"><b>{{ miak_waiting }} eşleme onayınızı bekliyor</b><a class="btn clay" href="{% url 'miak_queue' %}">Onayları aç</a></div></section>{% endif %}
+{% if lessons_waiting %}<h2>Dersler</h2><section class="card"><p>{{ lessons_waiting|length }} dersinizde MİAK için eksik var.</p>
+{% for x in lessons_waiting %}<div class="assignment"><div><b>{{ x.code }}</b> {{ x.title }} <span class="small">{{ x.term }}</span><br><span class="small">Eksik: {{ x.todo|join:", " }}</span></div><a class="btn small" href="{% url 'lesson' x.pk %}">Tamamla</a></div>{% endfor %}</section>{% endif %}
+{% if not groups and not independent and not referees and not miak_waiting and not lessons_waiting %}<p>Şu anda açık bir göreviniz yok.</p>{% endif %}
 {% endblock %}

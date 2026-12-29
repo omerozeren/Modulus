@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from .jury import TEMPLATES, ensure_panels
-from .models import Course, Enrollment, MiakCurriculum, MiakHistory, Review, Setting, Student, StudioGroup
+from .models import Course, Enrollment, MiakHistory, Review, Setting, Student, StudioGroup
 
 
 class MiakFlow(TestCase):
@@ -56,7 +56,7 @@ class MiakFlow(TestCase):
         self.assertEqual(MiakHistory.objects.first().action, "approve")
         report = self.client.get("/miak/")
         self.assertContains(report, "<b>I.4</b> Tasarlama</a></td><td class=\"small\">Beceri</td><td class=\"small\">Stüdyo I</td>")
-        self.assertContains(report, "%100")  # kritik ölçütte düşen proje hakemde: kesin notlu 2 proje
+        self.assertContains(report, "%66,7")  # kritik ölçütte düşen proje hakeme gitmez: kesin notlu 3 projenin 2'si yeterli
         csv = self.client.get("/miak.csv").content.decode()
         self.assertIn("I.4;", csv)
         self.assertIn("Kurul 12", csv)
@@ -67,18 +67,6 @@ class MiakFlow(TestCase):
         self.client.force_login(self.t)
         self.assertEqual(self.client.get("/miak/").status_code, 403)
         self.assertEqual(self.client.get(self.url).status_code, 200)
-
-    def test_curriculum_upload(self):
-        from modulus import evidence, xlsx
-        from django.core.files.uploadedfile import SimpleUploadedFile
-        data = xlsx.make_xlsx([evidence.COLUMNS, ["2026 Güz", "MIM201", "Yapı", "Zorunlu", "IV.1, IV.5", "Pafta"]])
-        self.client.force_login(self.admin)
-        self.client.post("/miak/dersler/", {"file": SimpleUploadedFile("d.xlsx", data)})
-        self.assertEqual(MiakCurriculum.objects.get().outcomes, "IV.1, IV.5")
-        bad = xlsx.make_xlsx([["yanlış"], ["x"]])
-        self.client.post("/miak/dersler/", {"file": SimpleUploadedFile("d.xlsx", bad)})
-        self.assertEqual(MiakCurriculum.objects.count(), 1)
-
 
     def test_files_choice_dossier_zip(self):
         import io

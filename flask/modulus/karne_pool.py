@@ -22,6 +22,7 @@ FIELDS = {"number": ("öğrenci numarası", "öğrenci no", "numara", "no", "ö�
           "studio": ("son stüdyo", "stüdyo", "std"), "grade": ("harf notu", "harf", "not"),
           "result": ("başarı durumu", "sonuç", "başarı"), "status": ("öğrenci durumu", "durum", "kayıt durumu"),
           "term": ("dönem", "akademik dönem"), "score": ("puan", "sayısal not", "dönem notu", "notu"),
+          "gender": ("cinsiyet",), "topic": ("proje konusu", "konu"),
           "first": ("ad", "adı"), "last": ("soyad", "soyadı")}
 def norm(value):
     return sheet.norm(value).translate(str.maketrans("ıüğşöç", "iugsoc"))
@@ -59,7 +60,7 @@ def column(value):
     return LOOKUP.get(key)
 
 
-def parse(grid, kind):
+def parse(grid, kind, headers=None):
     if kind not in HEADERS:
         raise ValueError("Aktarım türünü seçin.")
     # Başlıksız tablodaki tümü boş not sütunları konumlarını korumalı.
@@ -69,7 +70,7 @@ def parse(grid, kind):
     roles = [column(s) for s in grid[0]]
     header = "number" in roles
     if not header:
-        roles = [column(s) for s in HEADERS[kind]]
+        roles = [column(s) for s in headers or HEADERS[kind]]
     elif any(k and k != "teacher" and roles.count(k) > 1 for k in roles):
         raise ValueError("Aynı başlık birden çok sütunda yer alıyor.")
     rows = []

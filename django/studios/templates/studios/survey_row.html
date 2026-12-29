@@ -1,0 +1,1 @@
+<fieldset class="survey-row"><legend>{{ x.text }}</legend><div>{% for n, name in scale %}<label><input type="radio" name="{{ x.name }}" value="{{ n }}" required {% if x.value == n %}checked{% endif %}> {{ name }}</label>{% endfor %}</div></fieldset>

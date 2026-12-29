@@ -1,0 +1,16 @@
+{% extends "studios/base.html" %}
+{% block title %}Ders teslimi{% endblock %}
+{% block content %}
+<a href="/">← Öğrenci paneli</a>
+<h1>{{ lesson }}</h1>
+<p class="small">{{ lesson.term }} · {% for t in lesson.teachers.all %}{{ t.get_full_name|default:t.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+<section class="card">{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<p>{% if open %}<span class="chip Tamam">Açık</span> Son teslim {{ lesson.due|date:"d.m.Y H:i" }}{% else %}<span class="chip Eksik">Teslim kapalı</span>{% endif %}</p>
+{% for f in files %}<div class="assignment"><a href="{% url 'lesson_file' f.pk %}" target="_blank" rel="noopener">{{ f.title|default:f.filename }}</a><span class="small">{{ f.uploaded_at|date:"d.m.Y H:i" }}</span>
+{% if open and not f.category %}<form method="post" onsubmit="return confirm('Dosya silinsin mi?')">{% csrf_token %}<input type="hidden" name="file" value="{{ f.pk }}"><button class="ghost small" name="act" value="drop">Sil</button></form>{% endif %}</div>{% empty %}<p>Henüz dosya yüklemediniz.</p>{% endfor %}
+{% if open and files|length < limit %}<form method="post" enctype="multipart/form-data" style="margin-top:14px">{% csrf_token %}
+<label>Sınav<select name="exam" required><option value="">Seçin</option><option value="vize">Vize</option><option value="final">Final</option></select></label>
+<label>Çalışmanın adı<input name="title" maxlength="120" required placeholder="Örneğin: Dönem ödevi"></label>
+<label>PDF<input type="file" name="pdf" accept="application/pdf,.pdf" required></label>
+<button class="clay">Yükle</button><p class="small">En fazla {{ limit }} dosya, her biri en fazla 100 MB. Çalışmanız dersin hocasına açılır ve MİAK değerlendirmesinde örnek olarak kullanılabilir.</p></form>{% endif %}
+</section>{% endblock %}

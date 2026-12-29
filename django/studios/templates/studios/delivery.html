@@ -1,6 +1,6 @@
 {% extends "studios/base.html" %}
 {% load static %}{% block title %}PDF teslimleri{% endblock %}
-{% block head %}<script src="{% static 'teslim.js' %}" defer></script>{% endblock %}
+{% block head %}<script src="{% static 'teslim.js' %}" defer></script><script src="{% static 'studios/pdf.js' %}" defer></script>{% endblock %}
 {% block content %}
 <a href="/">← Öğrenci paneli</a>
 <h1>{{ entry.course }} · PDF teslimleri</h1>
@@ -14,7 +14,7 @@
 {% if due > slot.due %}<p>Ek süre dahil</p>{% endif %}
 {% if slot.opens %}Açılış · {{ slot.opens|date:"d.m.Y H:i" }}{% endif %}
 <p>Türkiye saati</p>{% endif %}
-{% if work.pdf %}<p><a href="{% url 'download' entry.pk kind %}">Teslimi indir</a> · {{ work.uploaded|date:"d.m.Y H:i" }}</p>
+{% if work.pdf %}{% url 'download' entry.pk kind as pdf %}{% include "studios/pdf_view.html" with url=pdf label="Teslimim" %}<p class="small">Yüklendi · {{ work.uploaded|date:"d.m.Y H:i" }}</p>
 {% else %}<p>Henüz dosya yüklemediniz.</p>{% endif %}
 {% if state == "Açık" %}
 <strong id="remaining"></strong>

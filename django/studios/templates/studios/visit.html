@@ -9,7 +9,7 @@
 <button>Göster</button><button type="button" class="ghost" onclick="window.print()">Yazdır</button></form>
 {% if code %}<h2>{{ code_label }}</h2>{% endif %}
 {% for plan in plans %}
-<section class="card"><div class="row"><h2>{{ plan.c.term }} · Stüdyo {{ plan.c.studio }} · {{ plan.crit.topic }}</h2>
+<section class="card"><div class="row"><h2>{{ plan.c.term }} · {{ plan.c.title }} · {{ plan.crit.topic }}</h2>
 <span class="chip {% if plan.gaps %}Hakemde{% else %}Tamam{% endif %}">{{ plan.gaps|length }} eksik</span>
 <a class="btn ghost small" href="{% url 'course_pdf' plan.c.pk %}">EK 3 · PDF</a><a class="btn ghost small" href="{% url 'course_files' plan.c.pk %}">Dosyalar</a></div>
 {% if plan.gaps %}<details><summary>Eksikleri incele</summary><ul>{% for gap in plan.gaps %}<li>{{ gap }}</li>{% endfor %}</ul></details>{% endif %}
@@ -26,4 +26,8 @@
 {% empty %}<tr><td colspan="6">Henüz örnek seçilmedi.</td></tr>{% endfor %}</tbody></table></div>
 {% for unit, cat, rows in plan.docs %}<p><b>{{ unit }} · {{ cat }}</b> {% for f in rows %}<a href="{% url 'file_get' f.id %}" target="_blank" rel="noopener">{{ f.title|default:f.filename }}</a> {% endfor %}</p>{% endfor %}
 </section>{% empty %}<p class="card">Seçiminize uygun onaylı stüdyo bulunamadı.</p>{% endfor %}
+{% if lessons %}<h2>Diğer dersler</h2>
+{% for x in lessons %}<section class="card"><div class="row"><h3 style="margin:0">{{ x.term }} · <a href="{% url 'lesson' x.pk %}">{{ x }}</a></h3>{% if x.level != "lisans" %}<span class="chip">{{ x.get_level_display }}</span>{% elif x.gaps %}<span class="chip Hakemde">{{ x.gaps|length }} eksik</span>{% else %}<span class="chip Tamam">Tamam</span>{% endif %}</div>
+<p>{{ x.outcomes }} · {{ x.contribution }}</p>
+{% for f in x.shown %}<div>{{ f.get_category_display }} · <a href="{% url 'lesson_file' f.pk %}" target="_blank" rel="noopener">{{ f.title|default:f.filename }}</a></div>{% empty %}<p class="small">Dosya bekleniyor.</p>{% endfor %}</section>{% endfor %}{% endif %}
 {% endblock %}

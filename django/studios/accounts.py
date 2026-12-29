@@ -137,7 +137,7 @@ def must_change_middleware(get_response):
 
     def middleware(request):
         nonlocal open_paths
-        open_paths = open_paths or (reverse("password"), reverse("logout"))
+        open_paths = open_paths or (reverse("password"), reverse("logout"), reverse("privacy"))
         user = request.user
         if (user.is_authenticated and request.path not in open_paths
                 and not request.path.startswith(settings.STATIC_URL)):

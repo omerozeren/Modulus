@@ -10,24 +10,22 @@
 <label>Kullanıcı adı (isteğe bağlı)<input name="username" maxlength="150" autocomplete="off" autocapitalize="none" aria-describedby="username-help" placeholder="ad.soyad"></label>
 <p id="username-help" class="small">Boş bırakırsanız ad soyaddan otomatik oluşturulur. Örneğin Ayşe Yıldız için <b>ayse.yildiz</b> kullanılır. Kendiniz yazarsanız boşluk kullanmayın.</p>
 <label>Kurumsal e-posta (isteğe bağlı)<input type="email" name="email" autocomplete="off"></label>
-<label><input type="checkbox" name="karne" value="1"> Karne ve dönem planlama yetkisi</label>
-<button name="act" value="create">Hesabı aç</button>
+{% for key, name, text in perms %}<label><input type="checkbox" name="{{ key }}" value="1"> <span>{{ name }} <span class="small">{{ text }}</span></span></label>
+{% endfor %}<button name="act" value="create">Hesabı aç</button>
 <p class="small">Geçici parola yalnızca bir kez gösterilir; kişi ilk girişte kendi parolasını belirler.</p>
 </form>
 <form method="post" class="card" id="toplu" action="{% url 'staff_accounts' %}">{% csrf_token %}<input type="hidden" name="csrf" value="{{ csrf_token }}">
 <h2>Tablodan toplu hesap</h2>
 <p class="small">Excel'den kopyalayıp yapıştırın ya da .xlsx/.csv yükleyin. Kimlik kurumsal e-posta ya da personel numarasıdır; kayıtlı kişiye ikinci hesap açılmaz. Önce "Kontrol et" ile hiçbir şey kaydetmeden deneyin.</p>
 <div class="sheet" data-kind="accounts" data-field="rows" data-act="create" data-columns="{{ columns }}" data-rows="{{ drafts }}" data-check-url="{% url 'staff_accounts' %}" data-min-rows="3"><noscript><p class="small">Tablo için tarayıcıda JavaScript açık olmalı.</p></noscript></div>
-<label><input type="checkbox" name="karne" value="1"> Hepsine Karne ve dönem planlama yetkisi ver</label>
 <button name="act" value="create">Hesapları aç</button>
 </form>
-<section class="card"><h2>{{ users|length }} hesap</h2>
+<section class="card"><h2>{{ users|length }} hesap</h2><p class="small">Yetkileri ve koordinatörleri <a href="{% url 'duties' %}">Görevlendirmeler</a> ekranından değiştirin.</p>
 {% for u in users %}<div class="assignment">
 <div><b>{{ u.get_full_name|default:u.username }}</b>{% if not u.is_active %} · <strong>Kapalı</strong>{% endif %}<br>
-<small>{{ u.username }}{% if u.email %} · {{ u.email }}{% endif %}{% if u.pk in karne %} · Karne yetkisi{% endif %}{% if u.pk in pending %} · İlk girişi bekliyor{% endif %}{% for c in u.course_set.all %}{% if not c.closed %} · {{ c }} koordinatörü{% endif %}{% endfor %}</small></div>
+<small>{{ u.username }}{% if u.email %} · {{ u.email }}{% endif %}{% for name in u.roles %} · {{ name }}{% endfor %}{% for d in u.departments.all %} · {{ d }} koordinatörü{% endfor %}{% if u.pk in pending %} · İlk girişi bekliyor{% endif %}{% for c in u.course_set.all %}{% if not c.closed %} · {{ c }} koordinatörü{% endif %}{% endfor %}</small></div>
 <form method="post" class="row">{% csrf_token %}<input type="hidden" name="uid" value="{{ u.pk }}">
 <button class="ghost" name="act" value="reset">Geçici parola</button>
-<button class="ghost" name="act" value="karne">{% if u.pk in karne %}Karne yetkisini al{% else %}Karne yetkisi ver{% endif %}</button>
 <button class="ghost" name="act" value="toggle">{% if u.is_active %}Hesabı kapat{% else %}Hesabı aç{% endif %}</button></form>
 </div>{% empty %}<p>Henüz personel hesabı yok.</p>{% endfor %}</section>
 {% endblock %}

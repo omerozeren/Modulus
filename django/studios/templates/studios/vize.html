@@ -3,44 +3,28 @@
 {% block title %}Vize · {{ course }}{% endblock %}
 {% block content %}
 <a href="{% url 'course' course.pk %}">← {{ course }}</a>
-<h1>{{ exam_label|default:"Vize" }} notları · Grup {{ group.code }}</h1>
+<h1>{{ exam_label|default:"Vize" }} · Grup {{ group.code }}</h1>
 {% course_tabs course %}
 {% if exam %}<section class="card">{% include "studios/weight.html" %}<a href="{% url 'guests' course.pk %}{{ suffix }}#agirlik">Oranları düzenle</a></section>{% endif %}
-<p>Puan yazınca “Katıldı” seçilir. Katılmadı veya mazeretli seçtiğinizde puanı boş bırakın. Dönem devamsızlığını <a href="{% url 'attendance' course.pk %}">Devamsızlık</a> ekranından yönetebilirsiniz.</p>
-<details><summary>Ortalama ve telafi</summary><p>İki puan da geçerli olduğunda ortalama hesaplanır. Katılmadı ve mazeretli durumları sıfır puan üretmez. Telafi puanı için “Telafiye katıldı” seçin. Başka bir yürütücü aynı sınavı değiştirmişse güncel kaydı kontrol etmeniz istenir.</p></details>
-<p>Değerlendirmede {{ active }} · Dönem devamsızı {{ absent }}</p>
+<p>Not vermek için öğrenciyi açıp ölçütleri doldurun. Sınava girmeyen öğrencide aşağıdan “Katılmadı” ya da “Mazeretli” seçin. Dönem devamsızlığını <a href="{% url 'attendance' course.pk %}">Devamsızlık</a> ekranından yönetebilirsiniz.</p>
+<p class="small">Değerlendirmede {{ active }} · Dönem devamsızı {{ absent }}. Katılmadı ve mazeretli, sıfır puan sayılmaz; telafi sınavı için “Telafiye katıldı” seçin.</p>
 <form method="post" id="vizeform" class="card">{% csrf_token %}
-<div class="tablebox"><table><thead><tr><th>Öğrenci</th>{% if exam %}<th>{{ exam_label }} · Yürütücü notu</th>{% else %}<th>1. vize</th><th>2. vize</th>{% endif %}<th>Vize ortalaması</th><th>Devam durumu</th></tr></thead><tbody>
+<div class="tablebox"><table class="fit"><thead><tr><th>Öğrenci</th>{% if exam %}<th>{{ exam_label }}</th>{% else %}<th>1. vize</th><th>2. vize</th>{% endif %}<th>Vize ortalaması</th></tr></thead><tbody>
 {% for row in rows %}{% with e=row.panel.entry %}<tr>
-<td>{{ e.student }}{% for cell in row.cells %}{% if cell.file %}<br><a href="{% url 'download' e.pk cell.file %}">{{ cell.n }}. vize PDF</a>{% endif %}{% endfor %}</td>
-{% for cell in row.cells %}<td>{% with off=row.off %}
-<input aria-label="{{ e.student.number }} {{ cell.n }}. vize" name="{{ cell.key }}" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="{{ cell.value }}" {% if off %}disabled{% endif %}>
-<input type="hidden" name="o{{ cell.key }}" value="{{ cell.orig }}" {% if off %}disabled{% endif %}>
-<select name="{{ cell.mkey }}" class="vstate" aria-label="{{ e.student.number }} {{ cell.n }}. vize sınav durumu" {% if off %}disabled{% endif %}>{% for value, label in states.items %}<option value="{{ value }}" {% if value == cell.selected %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-<input type="hidden" name="p{{ cell.mkey }}" value="1" {% if off %}disabled{% endif %}><input type="hidden" name="o{{ cell.mkey }}" value="{{ cell.state }}" {% if off %}disabled{% endif %}>
-{% if cell.exam.code == "celiskili" %}<br><strong>{{ cell.exam.text }}. Ortalamaya ve kapanışa girmez; hangisi doğruysa onu bırakıp kaydedin.</strong>
-{% elif cell.hint %}<br><small>{{ cell.exam.text }}{% if cell.exam.code == "katilmadi" %} · bölüm kararı bekleniyor{% endif %}</small>{% endif %}
-{% if cell.exam.guest_count %}<br><small>Konuk ortalaması {{ cell.exam.guest_mean|floatformat:1 }} ({{ cell.exam.guest_count }} kişi)</small>{% endif %}
+<td>{{ e.student }}{% if e.absent %}<br><small>Dönem devamsızı</small>{% endif %}</td>
+{% for cell in row.cells %}<td>{% if not e.absent %}
+<a class="btn {% if cell.score == None and cell.state != 1 and cell.state != 2 %}clay{% else %}ghost{% endif %} small" href="{% url 'vize_form' course.pk e.pk %}?sinav=vize{{ cell.n }}" aria-label="{{ e.student.number }} {{ cell.n }}. vize">{% if course.closed %}İncele{% elif cell.score != None %}{{ cell.exam.value|default_if_none:cell.score|floatformat:1 }} · Düzenle{% else %}Not ver{% endif %}</a>
+{% if cell.file %} <a class="small" href="{% url 'download' e.pk cell.file %}" target="_blank" rel="noopener">PDF</a>{% endif %}
+{% if cell.exam.penalty %}<br><small>Kesinti −{{ cell.exam.penalty }}</small>{% endif %}
 {% if cell.exam.pending %}<br><a href="{% url 'guest_form' course.pk e.pk %}?sinav=vize{{ cell.n }}">{{ cell.exam.pending }} konuk kaydı bekliyor</a>{% endif %}
-{% if cell.exam.value != None %}<br><b>{{ cell.n }}. vize sonucu · {{ cell.exam.value|floatformat:1 }}</b>{% endif %}
+<br><select name="{{ cell.key }}" aria-label="{{ e.student.number }} {{ cell.n }}. vize sınav durumu" {% if row.off %}disabled{% endif %}>{% for value, label in states.items %}<option value="{{ value }}" {% if value == cell.selected %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<input type="hidden" name="o{{ cell.key }}" value="{{ cell.selected }}" {% if row.off %}disabled{% endif %}>
+{% if cell.exam.code == "celiskili" %}<br><strong>{{ cell.exam.text }}. Ortalamaya ve kapanışa girmez.</strong>{% endif %}
 {% if cell.mark %}<br><strong role="alert">{{ cell.mark }}</strong>{% endif %}
-{% endwith %}</td>{% endfor %}
+{% endif %}</td>{% endfor %}
 <td>{% if row.vize != None %}{{ row.vize }}{% elif row.clash %}Çelişkili kayıt{% elif row.waiting %}Not bekleniyor{% else %}–{% endif %}</td>
-<td>{% if e.absent %}Dönem devamsızı{% else %}Değerlendirmede{% endif %}</td>
-</tr>{% endwith %}{% empty %}<tr><td colspan="5">Grubunuzda öğrenci yok.</td></tr>{% endfor %}
+</tr>{% endwith %}{% empty %}<tr><td colspan="4">Grubunuzda öğrenci yok.</td></tr>{% endfor %}
 </tbody></table></div>
-{% if not course.closed and rows %}<button>{{ exam_label|default:"Vize" }} notlarını kaydet</button>{% endif %}
+{% if not course.closed and rows %}<button>Sınav durumlarını kaydet</button>{% endif %}
 </form>
-<script>
-// Kaydedilmemiş vize girişi varken sayfadan çıkılırsa uyar. Sunucudaki denetimin aynısı: puan ile "Katılmadı" / "Mazeretli" birlikte gönderilmez.
-(()=>{const f=document.getElementById('vizeform');let dirty=false;f.addEventListener('input',()=>dirty=true);
-const clash=()=>[...f.querySelectorAll('select.vstate')].filter(sel=>{const n=sel.closest('td').querySelector('input[type=number]');
-  if(sel.disabled)return false;
-  if(n.value!==''&&sel.value==='0')sel.value='4';
-  const bad=(sel.value==='1'||sel.value==='2')&&n.value!=='';
-  return bad&&(n.value!==n.defaultValue||!sel.selectedOptions[0].defaultSelected);});
-f.addEventListener('change',clash);clash();
-f.addEventListener('submit',e=>{const bad=clash();if(bad.length){e.preventDefault();alert(bad.length+' sınavda puan ile “Katılmadı/Mazeretli” birlikte seçili. Puanı silin ya da durumu “Katıldı” yapın.');bad[0].focus();return;}dirty=false;});
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});})();
-</script>
 {% endblock %}

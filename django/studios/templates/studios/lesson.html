@@ -1,0 +1,49 @@
+{% extends "studios/base.html" %}
+{% load static %}{% block title %}{{ lesson.code }}{% endblock %}
+{% block head %}<script src="{% static 'studios/pdf.js' %}" defer></script>{% endblock %}
+{% block content %}
+<a href="{% url 'lessons' %}?donem={{ lesson.term|urlencode }}">← Dersler</a>
+<h1>{{ lesson }}</h1>
+<p class="small">{{ lesson.term }} · {{ lesson.get_level_display }} · {{ lesson.kind }}{% if lesson.department %} · {{ lesson.department }}{% endif %} · {% for t in lesson.teachers.all %}{{ t.get_full_name|default:t.username }}{% if not forloop.last %}, {% endif %}{% empty %}hoca atanmadı{% endfor %}</p>
+{% if error %}<p role="alert">{{ error }}</p>{% elif closed %}<p class="flash">Bu dönemin ders kayıtları kapatıldı. Bilgiler ve dosyalar yalnızca okunur.</p>{% endif %}
+<p>{% if lesson.gaps %}<span class="chip Hakemde">{{ lesson.gaps|length }} eksik</span> {{ lesson.gaps|join:", " }}{% elif lesson.level == "lisans" %}<span class="chip Tamam">MİAK bilgileri tamam</span>{% else %}<span class="small">Lisansüstü derslerde bu bilgiler isteğe bağlıdır; lisans matrisine katılmaz.</span>{% endif %}</p>
+<section class="card" id="yeterlilikler"><h2>1. MİAK yeterlilikleri</h2>
+{% if editable %}{% if lesson.copied_from %}<p class="flash">{{ lesson.copied_from }} kaydından kopyalandı. Kontrol edip kaydedin.</p>{% endif %}
+{% if sources %}<details><summary>Başka dersten ya da dönemden kopyala</summary><form method="post" class="row">{% csrf_token %}<select name="source" aria-label="Kaynak ders">{% for x in sources %}<option value="{{ x.pk }}">{{ x.term }} · {{ x }}</option>{% endfor %}</select><button name="act" value="take" class="ghost">Kopyala</button></form></details>{% endif %}
+<form method="post" id="matrix">{% csrf_token %}<p>Dersin kazandırdığı en belirleyici 1–{{ limit }} yeterliliği seçin. <b id="picked" aria-live="polite"></b></p>
+{% for area, name, items in areas %}<fieldset class="miak-options"><legend>{{ name }}</legend>{% for code, item, level in items %}<label><input type="checkbox" name="code" value="{{ code }}" {% if code in selected %}checked{% endif %}> <span><b>{{ code }}</b> {{ item }} <span class="small">{{ level }}</span></span></label>{% endfor %}</fieldset>{% endfor %}
+<label>Bu yeterlilikler derste nasıl kazandırılıyor?<textarea name="contribution" rows="3" maxlength="500" required placeholder="Örneğin: Taşıyıcı sistem çizimi, ara sınav ve dönem ödevi">{{ contribution }}</textarea></label>
+<button name="act" value="matrix" class="clay">Kaydet</button></form>
+<script>
+(() => { const boxes=[...document.querySelectorAll('#matrix [name=code]')], out=document.getElementById('picked'), max={{ limit }};
+const show=()=>{ const n=boxes.filter(b=>b.checked).length; out.textContent=n+' / '+max+' seçildi'; boxes.forEach(b=>b.disabled=!b.checked&&n>=max); };
+boxes.forEach(b=>b.addEventListener('change',show)); show(); })();
+</script>
+{% else %}{% for code, name in chosen %}<div><b>{{ code }}</b> {{ name }}</div>{% empty %}<p>Henüz girilmedi.</p>{% endfor %}<p>{{ lesson.contribution }}</p>{% endif %}</section>
+<section class="card" id="dosyalar"><h2>2. Ders dosyası ve örnek çalışmalar</h2>
+<p class="small">Vize ve final için birer iyi ve sınırda geçer örnek gerekir. Kendiniz yükleyin ya da aşağıdaki öğrenci teslimlerinden seçin.</p>
+{% for key, name, rows in groups %}<div class="assignment"><b>{{ name }}</b><span>{% for f in rows %}<span class="row" style="gap:8px"><a href="{% url 'lesson_file' f.pk %}" target="_blank" rel="noopener">{{ f.title|default:f.filename }}</a>{% if f.student %}<span class="small">öğrenci teslimi</span>{% elif editable %}<form method="post" onsubmit="return confirm('Dosya silinsin mi?')">{% csrf_token %}<input type="hidden" name="file" value="{{ f.pk }}"><button class="ghost small" name="act" value="drop">Sil</button></form>{% endif %}</span>{% empty %}<span class="small">Yok</span>{% endfor %}</span></div>{% endfor %}
+{% if editable %}<form method="post" enctype="multipart/form-data" style="margin-top:14px">{% csrf_token %}<h3>Dosya yükle</h3>
+<label>Dosyanın türü<select name="category">{% for key, name, rows in groups %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></label>
+<label>Başlık <span class="small">isteğe bağlı</span><input name="title" maxlength="120"></label>
+<label>Dosya<input type="file" name="file" multiple required></label><button name="act" value="upload">Yükle</button></form>{% endif %}</section>
+<section class="card" id="teslimler"><h2>3. Öğrenci teslimleri</h2>
+{% if editable %}{% if open %}<p><span class="chip Tamam">Açık</span> Son teslim {{ lesson.due|date:"d.m.Y H:i" }}</p>
+<label>Öğrencilere gönderilecek bağlantı<input readonly value="{{ link }}" onclick="this.select()"></label>
+<p class="small">Öğrenci kendi numarası ve şifresiyle girip PDF yükler. İlk kez girenler şifrelerini belirledikten sonra bağlantıyı yeniden açmalı.</p>
+<form method="post">{% csrf_token %}<button name="act" value="close" class="ghost">Teslimi kapat</button></form>
+{% else %}<p>Çalışmaları öğrenciler yüklesin isterseniz son teslim tarihini verip bağlantı oluşturun.</p>
+<form method="post" class="row">{% csrf_token %}<label>Son teslim<input type="datetime-local" name="due" required></label><button name="act" value="open">Teslimi aç</button></form>{% endif %}{% endif %}
+{% if inbox %}<div class="tablebox"><table class="fit"><thead><tr><th>Öğrenci</th><th>Çalışma</th><th>MİAK örneği</th>{% if editable %}<th></th>{% endif %}</tr></thead><tbody>
+{% for f in inbox %}<tr><td>{% if f.student %}{{ f.student.name }}<br><span class="small">{{ f.student.number }}</span>{% else %}Hocanın yüklediği{% endif %}</td><td><a href="{% url 'lesson_file' f.pk %}" target="_blank" rel="noopener">{{ f.title|default:f.filename }}</a><br><span class="small">{{ f.uploaded_at|date:"d.m.Y H:i" }}</span></td>
+<td>{% if editable %}<form method="post" class="row">{% csrf_token %}<input type="hidden" name="file" value="{{ f.pk }}"><select name="category" aria-label="{{ f.student.name }} çalışması"><option value="">Seçilmedi</option>{% for k, name in samples %}<option value="{{ k }}" {% if k == f.category %}selected{% endif %}>{{ name }}</option>{% endfor %}</select><button class="small" name="act" value="rate">Kaydet</button></form>{% else %}{{ f.get_category_display|default:"–" }}{% endif %}</td>
+{% if editable %}<td><form method="post" onsubmit="return confirm('Öğrencinin çalışması silinsin mi?')">{% csrf_token %}<input type="hidden" name="file" value="{{ f.pk }}"><button class="ghost small" name="act" value="drop">Sil</button></form></td>{% endif %}</tr>{% endfor %}</tbody></table></div>{% else %}<p class="small">Henüz öğrenci çalışması yok.</p>{% endif %}</section>
+{% if manager %}<details class="card"><summary>Ders bilgilerini düzenle</summary><form method="post">{% csrf_token %}
+<label>Ders adı<input name="title" value="{{ lesson.title }}" required maxlength="500"></label>
+{% if user.is_superuser %}<label>Anabilim dalı<select name="department">{% if not lesson.department %}<option value="">Seçin</option>{% endif %}{% for d in all_departments %}<option value="{{ d.pk }}" {% if d.pk == lesson.department_id %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>{% endif %}
+<label>Düzey<select name="level">{% for k, name in levels.items %}<option value="{{ k }}" {% if k == lesson.level %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+<label>Tür<select name="kind">{% for k in kinds %}<option {% if k == lesson.kind %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+{% for s in slots %}<label>Öğretim elemanı {{ forloop.counter }}<select name="t0"><option value="">–</option>{% for pk, name in people %}<option value="{{ pk }}" {% if pk == s %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>{% endfor %}
+<button name="act" value="info">Kaydet</button></form>
+<form method="post" onsubmit="return confirm('Ders silinsin mi?')">{% csrf_token %}<button name="act" value="delete" class="ghost">Dersi sil</button></form></details>{% endif %}
+{% endblock %}

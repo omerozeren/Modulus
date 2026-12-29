@@ -323,7 +323,10 @@ def term_slug(term: str) -> str:
 
 
 def studio_tag(studio: str) -> str:
+    from .balance import EXTRA
     from .miak import _roman
+    if studio in EXTRA:
+        return studio
     r = _roman(studio)
     return f"STD{r[1]}" if r[0] == 0 else "STD" + (_ascii(studio) or "X")
 

@@ -1,0 +1,6 @@
+<form method="post" class="activity">{% csrf_token %}<input type="hidden" name="id" value="{{ a.pk }}">
+<label class="wide">Etkinlik<input name="title" value="{{ a.title }}" required maxlength="300"></label>
+<label>Etkinlik günü<input type="date" name="date" value="{{ a.date|date:'Y-m-d' }}" required></label>
+<label>Tür<select name="kind" required><option value="">Seçin</option>{% for k, name in kinds.items %}<option value="{{ k }}" {% if k == a.kind %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+<label>Yer <span class="small">isteğe bağlı</span><input name="place" value="{{ a.place }}" maxlength="150"></label>
+<div class="row wide"><button name="act" value="accept" class="small clay">{% if a.state == "rapor" %}Kaydet{% else %}Rapora al{% endif %}</button><button name="act" value="skip" class="small ghost" formnovalidate>{% if a.external %}Geç{% else %}Sil{% endif %}</button>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Kaynağı aç</a>{% endif %}<span class="small">{% if a.source == "instagram" %}Instagram{% elif a.source %}Web sitesi{% else %}Elle eklendi{% endif %}</span></div></form>

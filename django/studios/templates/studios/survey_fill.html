@@ -1,0 +1,14 @@
+{% extends "studios/base.html" %}
+{% block title %}{{ survey.title }}{% endblock %}
+{% block content %}
+<a href="{% url 'home' %}">← Öğrenci paneli</a>
+<h1>{{ survey.title }}</h1>
+<p>{{ course }}</p>{% if survey.intro %}<p>{{ survey.intro|linebreaksbr }}</p>{% endif %}
+<p class="flash">Cevaplarınız adınızla birlikte saklanmaz ve notunuzu etkilemez. Yalnızca katıldığınız kaydedilir. Cevapları yalnızca sistem yöneticisi, adsız olarak görür. Gönderdikten sonra değiştiremezsiniz.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post">{% csrf_token %}
+{% if outcomes %}<section class="card"><h2>Bu stüdyo şu konularda gelişmemi sağladı</h2>{% for x in outcomes %}{% include "studios/survey_row.html" %}{% endfor %}</section>{% endif %}
+{% if questions %}<section class="card"><h2>Stüdyo hakkında</h2>{% for x in questions %}{% include "studios/survey_row.html" %}{% endfor %}</section>{% endif %}
+{% if texts %}<section class="card"><h2>Görüşleriniz</h2><p class="small">İsteğe bağlı. Sizi ya da başkasını tanıtacak bilgi yazmayın.</p>{% for x in texts %}<label>{{ x.text }}<textarea name="{{ x.name }}" rows="3" maxlength="2000">{{ x.value }}</textarea></label>{% endfor %}</section>{% endif %}
+<button class="clay">Gönder</button></form>
+{% endblock %}

@@ -8,7 +8,7 @@ from django.views.decorators.http import require_http_methods
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from .planning import ACTIVE_SIZE, apply_change, Conflict, enrollment_rows, enrollment_students, group_suggestion
+from .planning import ACTIVE_SIZE, apply_change, balance_view, Conflict, enrollment_rows, enrollment_students, group_suggestion
 
 from .models import Course
 
@@ -17,14 +17,23 @@ from .models import Course
 def home(request):
     student = getattr(request.user, "student", None)
     if student is not None:
+        from .lessons import student_lessons
+        from .surveys import open_for
         entries = student.enrollment_set.filter(
             course__published_at__isnull=False, course__closed=False, group__course_id=F("course_id"),
         ).select_related("course", "group").prefetch_related("group__teachers")
-        return render(request, "studios/student.html", {"student": student, "entries": entries})
+        return render(request, "studios/student.html", {"student": student, "entries": entries,
+                                                               "lessons": student_lessons(student), "surveys": open_for(student)})
     archive = request.GET.get("arsiv") == "1"
     visible = Course.objects.visible_to(request.user)
-    if request.user.has_perm("studios.manage_karne") and not request.user.is_superuser and not visible.exists():
-        return redirect("plans")
+    if not request.user.is_superuser and not visible.exists():
+        for perm, page in (("studios.manage_karne", "plans"), ("studios.manage_miak", "miak_queue"),
+                           ("studios.manage_events", "activities"), ("studios.manage_showcase", "showcase_admin"),
+                           ("studios.manage_surveys", "surveys")):
+            if request.user.has_perm(perm):
+                return redirect(page)
+        if request.user.departments.exists() or request.user.lessons.exists():
+            return redirect("lessons")
     courses = list(visible.filter(closed=archive).select_related("coordinator"))
     if not archive:
         for c in courses:
@@ -108,7 +117,7 @@ def plans(request):
         c.next = next_step(c, entries, groups, sum(not e.group_id for e in entries),
                            bool(groups) and all(g.teachers.all() for g in groups))
     from .suggest import upcoming
-    return render(request, "studios/plans.html", {"courses": courses, "terms": terms, "upcoming": upcoming()})
+    return render(request, "studios/plans.html", {"courses": courses, "terms": terms, "drafting": any(not c.published_at for c in courses), "upcoming": upcoming()})
 
 
 @login_required
@@ -151,7 +160,8 @@ def plan(request, pk):
     staffed = bool(groups) and all(g.teachers.all() for g in groups)
     steps = [("ogrenciler", "Öğrenciler", bool(entries)), ("gruplar", "Yürütücüler", staffed),
              ("dagitim", "Dağıtım", bool(entries) and not pending), ("kesin", "Kesinleştirme", bool(selected.published_at))]
-    return render(request, "studios/plan.html", {"steps": steps, "next": next_step(selected, entries, groups, pending, staffed),
+    summary = balance_view(selected, entries, groups) if entries and groups and not selected.closed else None
+    return render(request, "studios/plan.html", {"balance": summary, "steps": steps, "next": next_step(selected, entries, groups, pending, staffed),
         "course": selected, "groups": groups, "entries": entries, "pending": pending,
         "capacity": sum(g.capacity for g in groups), "locked": locked, "error": error, "correcting": correcting,
         "suggestion": group_suggestion(len(entries), groups),

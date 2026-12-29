@@ -28,8 +28,8 @@ from modulus import db as dbm
 from modulus import development as dev
 from modulus import submissions as subm
 from .flaskish import ROLE, course_results, course_row
-from .jury import blind_pending, criteria
-from .miak_views import can_review, mode_name, mode_of
+from .jury import available, blind_pending, criteria
+from .miak_views import is_general, mode_name, mode_of
 from .models import Course, Delivery, Enrollment, Jury, Review, Setting, Student, log
 
 LIMITS_KEY, MIN_N_KEY = "analiz_esikler", "analiz_min_n"
@@ -45,11 +45,11 @@ def my_studios(user):
 
 def can_view(user, course):
     """Flask can_view: yönetici, stüdyonun koordinatörü (bütün dönemleri) ya da genel koordinatör."""
-    return user.is_superuser or can_review(user) or course.studio in my_studios(user)
+    return is_general(user) or course.studio in my_studios(user)
 
 
 def analysis_allowed(user):
-    return user.is_superuser or can_review(user) or bool(my_studios(user))
+    return is_general(user) or bool(my_studios(user))
 
 
 # ------------------------------------------------------------------ ayarlar (Flask an.limits / min_n / save_settings)
@@ -344,7 +344,8 @@ def pending_for_student(user, student):
     base = Review.objects.filter(jury__entry__student=student, jury__entry__inactive=False)
     open_ = base.filter(jury__entry__absent=False, locked__isnull=True).filter(
         Q(role__in=("first", "second"), reviewer=user) | Q(role="team", jury__entry__group__teachers=user))
-    return open_.distinct().count() + base.filter(role="referee", reviewer=user, jury__final__isnull=True).count()
+    referee = base.filter(role="referee", reviewer=user, jury__final__isnull=True)
+    return open_.distinct().count() + sum(available(r) for r in referee)
 
 
 def dev_access(user, student):
@@ -354,7 +355,7 @@ def dev_access(user, student):
     if pending_for_student(user, student):
         return False, False, ("Bu öğrenci için kilitlemediğiniz bir değerlendirmeniz var. Ön yargı oluşmaması için "
                               "gelişim haritası değerlendirmeniz kesinleşince açılır."), None
-    if can_review(user):
+    if is_general(user):
         return True, True, "", None
     entries = Enrollment.objects.filter(student=student)
     mine = my_studios(user)
@@ -401,7 +402,7 @@ def dev_context(user, data, args):
     managed = {c.pk for c in Course.objects.filter(coordinator=user)}
     taught = set(Enrollment.objects.filter(student_id=data["student"]["id"], group__teachers=user)
                  .values_list("pk", flat=True))
-    see_all = user.is_superuser or can_review(user)
+    see_all = is_general(user)
     rows = []
     for r in data["rows"]:
         cells = []

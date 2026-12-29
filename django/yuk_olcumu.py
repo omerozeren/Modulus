@@ -42,7 +42,7 @@ from django.utils import timezone  # noqa: E402
 
 from modulus import rules  # noqa: E402
 from studios.jury import distribute, ensure_panels  # noqa: E402
-from studios.models import Course, Enrollment, Review, Student, StudioGroup  # noqa: E402
+from studios.models import Course, Enrollment, PrivacyNotice, Review, Student, StudioGroup  # noqa: E402
 
 STUDIOS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
 
@@ -76,6 +76,8 @@ def seed():
             lv = [rng.randint(1, 4) for _ in r.jury.criteria["labels"]]
             r.levels, r.score, r.locked = lv, rules.score(lv, r.jury.criteria["weights"]), timezone.now()
             r.save()
+    from studios.privacy import version  # aydınlatma metni okunmuş sayılır; ölçüm asıl ekranları yoklar
+    PrivacyNotice.objects.bulk_create([PrivacyNotice(user=u, version=version()) for u in users.all()])
     return admin, coords, teachers, students
 
 

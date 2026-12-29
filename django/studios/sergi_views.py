@@ -3,8 +3,8 @@
 Saf kurallar Flask `showcase` modülündedir (künye, uyarılar, katalog PDF'i, bülten ZIP içeriği); burada yalnızca
 kayıtlar o biçime çevrilir. Yetki:
   seçim            yönetici, genel koordinatör, stüdyo koordinatörü, yürütücü (kendi grubu)
-  yayımlama        yönetici ve genel koordinatör
-  bülten, katalog  yönetici, genel koordinatör, stüdyo koordinatörü
+  yayımlama        yönetici, genel koordinatör, sergi yetkilisi (hocaların gönderdiği projeler üzerinde)
+  bülten, katalog  yönetici, genel koordinatör, sergi yetkilisi, stüdyo koordinatörü
   /sergi           giriş gerektirmez; yalnızca yayımlanmış dönemin görselleri ve künyeleri
 """
 import hashlib
@@ -34,20 +34,33 @@ from modulus import miak, pdfdoc, xlsx
 from modulus import showcase as sc
 from modulus import storage as stg
 from .jury import criteria
-from .miak_views import can_review
+from .miak_views import is_general
 from .models import (Course, Delivery, Enrollment, Exhibition, ExhibitionItem, Preview, PreviewState, Showcase, log)
 
 
 # ------------------------------------------------------------------ yetki
+def can_publish(user):
+    """Sergiyi yayımlayan ve bülteni hazırlayanlar. Sergi yetkisi not ekranlarını açmaz."""
+    return user.is_active and (is_general(user) or user.has_perm("studios.manage_showcase"))
+
+
+def submitted(user, eid):
+    """Sergi yetkilisi yalnızca gönderilmiş projeleri ve kendi çıkardıklarını (geri alabilsin diye) açabilir."""
+    return Showcase.objects.filter(Q(exhibit=True) | Q(bulletin=True) | Q(exhibit_by=user) | Q(bulletin_by=user),
+                                   entry_id=eid).exists()
+
+
 def manage_courses(user):
     """Yönetim ekranında görülen stüdyo-dönemler."""
-    return list(Course.objects.all() if can_review(user) else Course.objects.filter(coordinator=user))
+    return list(Course.objects.all() if can_publish(user) else Course.objects.filter(coordinator=user))
 
 
 def can_select(user, e):
     if not e:
         return False
-    return can_review(user) or e.course.coordinator_id == user.pk or e.group.teachers.filter(pk=user.pk).exists()
+    if is_general(user) or e.course.coordinator_id == user.pk or e.group.teachers.filter(pk=user.pk).exists():
+        return True
+    return can_publish(user) and submitted(user, e.pk)
 
 
 def entry_of(eid):
@@ -63,7 +76,7 @@ def selectable(user, eid):
 
 def manager(user):
     # Yönetici ve genel koordinatör stüdyo yokken de ekranı açar (Flask); koordinatör kendi stüdyosu varsa.
-    if not can_review(user) and not manage_courses(user):
+    if not can_publish(user) and not manage_courses(user):
         raise PermissionDenied
 
 
@@ -452,7 +465,7 @@ def admin(request):
         try:
             with transaction.atomic():
                 if act in ("publish", "unpublish"):
-                    if not can_review(request.user):
+                    if not can_publish(request.user):
                         raise PermissionDenied
                     key = fm.get("term", "")
                     if act == "publish":
@@ -501,7 +514,7 @@ def admin(request):
         "tab": tab, "f": f, "opts": opts, "q": urlencode(args), "elsewhere": elsewhere, "terms": term_rows,
         "exhibit": [x for x in items if x["exhibit"]], "bulletin": [x for x in items if x["bulletin"]],
         "archive": published_terms(), "status_names": sc.STATUS, "problems": sc.issues(items),
-        "can_publish": can_review(request.user), "next": request.get_full_path()})
+        "can_publish": can_publish(request.user), "next": request.get_full_path()})
 
 
 @login_required
@@ -509,7 +522,7 @@ def qr(request, fmt):
     manager(request.user)
     if fmt not in ("png", "svg"):
         raise Http404
-    if not can_review(request.user):
+    if not can_publish(request.user):
         raise PermissionDenied
     import segno
     key = request.GET.get("donem", "")
@@ -624,7 +637,7 @@ def bulletin_zip(request, what):
 # ------------------------------------------------------------------ kamuya açık sergi
 def exhibition(request):
     preview_key = request.GET.get("onizleme", "")
-    draft = bool(preview_key) and request.user.is_authenticated and can_review(request.user)
+    draft = bool(preview_key) and request.user.is_authenticated and can_publish(request.user)
     if preview_key and not draft:
         raise Http404
     published = published_terms()

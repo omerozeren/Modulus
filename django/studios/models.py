@@ -1,9 +1,11 @@
+import uuid
+
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 
-from modulus import karne_pool
+from modulus import balance, karne_pool
 
 
 class CourseQuerySet(models.QuerySet):
@@ -15,9 +17,9 @@ class CourseQuerySet(models.QuerySet):
 
 
 class Course(models.Model):
-    STUDIO_CODES = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
+    STUDIO_CODES = (*balance.STUDIOS, *balance.EXTRA)
     term = models.CharField("Dönem", max_length=60)
-    studio = models.CharField("Stüdyo", max_length=4, choices=[(s, s) for s in STUDIO_CODES])
+    studio = models.CharField("Stüdyo", max_length=4, choices=[(s, balance.title(s)) for s in STUDIO_CODES])
     coordinator = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Koordinatör",
                                     null=True, blank=True, on_delete=models.SET_NULL)
     closed = models.BooleanField("Kapalı", default=False)
@@ -35,20 +37,44 @@ class Course(models.Model):
     final_min = models.FloatField("Final barajı", default=35)
     # Boşsa stüdyo şablonu; yeni jüri kayıtları buradan kopyalanır.
     criteria = models.JSONField(null=True, blank=True, editable=False)
+    # {"vize1": ölçütler, "vize2": ölçütler}: yalnızca finalden ayrılan vizeler. MİAK ölçümü final ölçütlerindedir.
+    vize_criteria = models.JSONField(default=dict, blank=True, editable=False)
+    # Öğrenciye açılan sınavlar: ["vize1", "vize2", "final"].
+    released = models.JSONField(default=list, blank=True, editable=False)
     objects = CourseQuerySet.as_manager()
 
     class Meta:
-        permissions = [("manage_karne", "Karne dönem planlarını yönetebilir")]
+        permissions = [("manage_karne", "Karne dönem planlarını yönetebilir"),
+                       ("manage_miak", "MİAK eşlemelerini onaylayabilir"),
+                       ("manage_events", "Bölüm etkinliklerini rapora alabilir"),
+                       ("manage_showcase", "Sergi ve bülteni inceleyip yayımlayabilir"),
+                       ("manage_surveys", "Öğrenci anketlerini hazırlayıp yayımlayabilir")]
         verbose_name = "Stüdyo"
         verbose_name_plural = "Stüdyolar"
         ordering = ["-term", "id"]
         constraints = [models.UniqueConstraint(fields=["term", "studio"], name="unique_term_studio")]
 
     def __str__(self):
-        return f"Stüdyo {self.studio} · {self.term}"
+        return f"{self.title} · {self.term}"
+
+    @property
+    def title(self):
+        return balance.title(self.studio)
+
+    @property
+    def extra(self):
+        """Yapı Uygulama ve Restorasyon: I–VIII ilerlemesinin dışındadır."""
+        return self.studio in balance.EXTRA
+
+    @property
+    def period_key(self):
+        """Kayıt dönemi. Ek proje kendi anahtarını taşır: öğrenci aynı dönemde bir stüdyo ve ek projeleri alabilir."""
+        from modulus.db import academic_key
+        return academic_key(self.term) + (f":{self.studio}" if self.extra else "")
 
 
 class Student(models.Model):
+    GENDERS = {"K": "Kız", "E": "Erkek"}
     user = models.OneToOneField(settings.AUTH_USER_MODEL, verbose_name="Giriş hesabı",
                                 null=True, blank=True, on_delete=models.SET_NULL)
     number = models.CharField("Öğrenci numarası", unique=True, max_length=40)
@@ -56,6 +82,8 @@ class Student(models.Model):
     status = models.CharField("Öğrenci durumu", max_length=12, default="active",
                               choices=list(karne_pool.STATUSES.items()))
     active = models.BooleanField("Etkin", default=True)
+    # Yalnızca Karne dağıtımında grup dengesi için; Karne yetkilisi dışında kimseye gösterilmez.
+    gender = models.CharField("Cinsiyet", max_length=1, blank=True, choices=list(GENDERS.items()))
     # Kendi şifresini belirleyene kadar öğrenci yalnızca şifre ekranını açabilir (Flask must_change).
     must_change = models.BooleanField(default=True, editable=False)
 
@@ -83,6 +111,7 @@ class ObsRecord(models.Model):
     grade = models.CharField(max_length=16, blank=True)
     result = models.CharField(max_length=8, choices=list(karne_pool.RESULTS.items()))
     score = models.FloatField(null=True)
+    topic = models.CharField(max_length=120, blank=True)
     teachers = models.JSONField(default=list)
     unresolved = models.JSONField(default=list)
 
@@ -107,6 +136,8 @@ class StudioGroup(models.Model):
     course = models.ForeignKey(Course, related_name="groups", verbose_name="Stüdyo", on_delete=models.CASCADE)
     code = models.CharField("Grup kodu", max_length=20)
     teachers = models.ManyToManyField(settings.AUTH_USER_MODEL, verbose_name="Yürütücüler", blank=True)
+    # Boşsa stüdyonun genel konusu. Karne dağıtımı aynı konuyu yineleyen öğrencileri başka gruba yönlendirir.
+    topic = models.CharField("Proje konusu", max_length=120, blank=True)
     capacity = models.PositiveIntegerField("Kapasite", default=12, validators=[MinValueValidator(1)])
     # Ortak yürüyen gruplar tek birimdir (ör. "A+B"); boşsa grubun kendi kodu.
     unit = models.CharField(max_length=200, blank=True, default="")
@@ -162,8 +193,7 @@ class Enrollment(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        from modulus.db import academic_key
-        self.period = academic_key(self.course.term)
+        self.period = self.course.period_key
         if self.group_id and self.group.course_id != self.course_id:
             raise ValueError("Grup bu stüdyoya ait değil.")
         super().save(*args, **kwargs)
@@ -203,6 +233,15 @@ class Jury(models.Model):
     documents = models.JSONField(null=True)
     midterm1 = models.FloatField(null=True)
     midterm2 = models.FloatField(null=True)
+    # Yürütücünün ölçüt düzeyleri; midterm1/2 bunlardan hesaplanır. Boşsa not eski sürümde doğrudan girilmiştir.
+    midterm1_levels = models.JSONField(null=True)
+    midterm2_levels = models.JSONField(null=True)
+    midterm1_note = models.TextField(blank=True)
+    midterm2_note = models.TextField(blank=True)
+    # Puanlanan vizenin ölçütleri (Course.vize_criteria kopyası); yoksa final ölçütleri.
+    vize_criteria = models.JSONField(default=dict)
+    # Eksik teslim gibi gerekçeli kesintiler: {"vize1": {"points": 10, "reason": "..."}}. Düzeyleri değiştirmez.
+    penalties = models.JSONField(default=dict)
     # Vize sınav durumu, rules.VIZE_STATES: 0 girilmedi, 4 katıldı, 1 katılmadı, 2 mazeretli, 3 telafiye katıldı.
     midterm1_state = models.PositiveSmallIntegerField(default=0)
     midterm2_state = models.PositiveSmallIntegerField(default=0)
@@ -213,6 +252,12 @@ class Jury(models.Model):
     panel = models.JSONField(null=True)
     final = models.FloatField(null=True)
     reason = models.TextField(blank=True)
+
+    def crit(self, exam="final"):
+        return self.vize_criteria.get(exam) or self.criteria
+
+    def penalty(self, exam):
+        return (self.penalties.get(exam) or {}).get("points", 0)
 
 
 class Review(models.Model):
@@ -316,6 +361,16 @@ class StaffFirstLogin(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.CASCADE)
 
 
+class PrivacyNotice(models.Model):
+    """Aydınlatma metninin hangi sürümünün, kim tarafından, ne zaman okunduğunun kaydı (ispat yükü veri sorumlusunda)."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="privacy_notices")
+    version = models.CharField(max_length=20)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "version"], name="unique_privacy_notice")]
+
+
 class AuditLog(models.Model):
     """Flask audit tablosu: kim, ne zaman, hangi işlemi yaptı."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
@@ -363,18 +418,151 @@ class ImprovementNote(models.Model):
         constraints = [models.UniqueConstraint(fields=["course", "code"], name="unique_course_note")]
 
 
+class Department(models.Model):
+    """Anabilim dalı. Sistem yöneticisi açar; koordinatörü kendi derslerini ekler ve hocalara atar."""
+    name = models.CharField(max_length=120, unique=True)
+    head = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="departments")
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class MiakCurriculum(models.Model):
-    """Stüdyo dışındaki mesleki dersler (MiAK matrisi)."""
+    """Stüdyo dışındaki ders ve o dönemki MİAK bilgileri. Lisans dersleri bölüm matrisinde yer alır."""
+    LEVELS = {"lisans": "Lisans", "lisansustu": "Lisansüstü"}
+    KINDS = ("Zorunlu", "Seçmeli")
     term = models.CharField(max_length=60)
     code = models.CharField(max_length=40)
     title = models.CharField(max_length=500)
     kind = models.CharField(max_length=10)
-    outcomes = models.CharField(max_length=200)
-    contribution = models.CharField(max_length=500)
+    level = models.CharField(max_length=12, choices=list(LEVELS.items()), default="lisans")
+    # Hoca girene kadar boş; kod listesi virgülle ("IV.1, IV.5").
+    outcomes = models.CharField(max_length=200, blank=True)
+    contribution = models.CharField(max_length=500, blank=True)
+    # Yeterlilikler başka dönem ya da dersten geldiyse kaynağı; hoca kaydedince temizlenir.
+    copied_from = models.CharField(max_length=120, blank=True)
+    department = models.ForeignKey(Department, null=True, on_delete=models.SET_NULL, related_name="lessons")
+    teachers = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="lessons", blank=True)
+    # Öğrenci teslim bağlantısı: hoca açar, süresi dolunca kapanır.
+    token = models.CharField(max_length=32, blank=True)
+    due = models.DateTimeField(null=True)
 
     class Meta:
         ordering = ["term", "kind", "code"]
         constraints = [models.UniqueConstraint(fields=["term", "code"], name="unique_curriculum")]
+
+    def __str__(self):
+        return f"{self.code} · {self.title}"
+
+    @property
+    def codes(self):
+        return [c for c in self.outcomes.split(", ") if c]
+
+
+class LessonFile(models.Model):
+    """Ders dosyası: hocanın yüklediği belge ya da öğrencinin teslimi. Öğrenci teslimi seçilene kadar kategorisizdir.
+    Stüdyo dışındaki derslerde orta örnek istenmez; vize ve finalin iyi ve sınırda geçer örnekleri yeterlidir."""
+    CATEGORIES = {"izlence": "Ders izlencesi", "sorular": "Sınav ve ödev soruları",
+                  "vize_high": "Vize · iyi örnek", "vize_pass": "Vize · sınırda geçer örnek",
+                  "final_high": "Final · iyi örnek", "final_pass": "Final · sınırda geçer örnek"}
+    SAMPLES = ("vize_high", "vize_pass", "final_high", "final_pass")
+    lesson = models.ForeignKey(MiakCurriculum, related_name="files", on_delete=models.PROTECT)
+    category = models.CharField(max_length=10, blank=True, choices=list(CATEGORIES.items()))
+    student = models.ForeignKey(Student, null=True, on_delete=models.PROTECT, related_name="lesson_files")
+    title = models.CharField(max_length=120, blank=True)
+    filename = models.CharField(max_length=120)
+    stored = models.FileField(upload_to="dersler/%Y")
+    size = models.PositiveBigIntegerField()
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+
+class Survey(models.Model):
+    """Dönem sonu öğrenci anketi. Sorumlusu hazırlar, açar ve kapatır; cevapları yalnızca sistem yöneticisi görür."""
+    title = models.CharField(max_length=150)
+    intro = models.CharField(max_length=1000, blank=True)
+    term = models.CharField(max_length=60)
+    courses = models.ManyToManyField(Course, related_name="surveys")
+    outcomes = models.BooleanField(default=True)  # stüdyonun kendi MİAK yeterlilikleri de sorulur
+    questions = models.JSONField(default=list)  # 1–5 arası puanlanan ifadeler
+    texts = models.JSONField(default=list)  # yazılı cevap istenen sorular
+    codes = models.JSONField(default=dict)  # açılınca donar: {stüdyo kimliği: yeterlilik kodları}
+    opened_at = models.DateTimeField(null=True)
+    closed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return f"{self.title} · {self.term}"
+
+    @property
+    def state(self):
+        return "closed" if self.closed_at else "open" if self.opened_at else "draft"
+
+
+class SurveyDone(models.Model):
+    """Yalnızca kimin katıldığı: ikinci cevabı önler. Cevaba bağlanan hiçbir alan ve saat tutulmaz."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    survey = models.ForeignKey(Survey, related_name="done", on_delete=models.CASCADE)
+    entry = models.ForeignKey(Enrollment, related_name="+", on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["survey", "entry"], name="unique_survey_entry")]
+
+
+class SurveyAnswer(models.Model):
+    """Adsız cevap. Kimlik rastgeledir, saat yoktur; sıra numarasından kişiye gidilemez."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    survey = models.ForeignKey(Survey, related_name="answers", on_delete=models.PROTECT)
+    course = models.ForeignKey(Course, related_name="+", on_delete=models.PROTECT)
+    data = models.JSONField()
+
+    class Meta:
+        ordering = ["id"]
+
+
+class ActivitySource(models.Model):
+    """Etkinliklerin çekildiği yer: bölüm sitesinin duyuru sayfası ya da bölümün Instagram hesabı (resmî API)."""
+    KINDS = {"site": "Web sitesi", "instagram": "Instagram"}
+    kind = models.CharField(max_length=10, choices=list(KINDS.items()))
+    url = models.URLField(max_length=500, blank=True)
+    token = models.TextField(blank=True)  # ekranda ve işlem kayıtlarında gösterilmez
+    token_at = models.DateTimeField(null=True)
+    checked_at = models.DateTimeField(null=True)
+    error = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+
+
+class Activity(models.Model):
+    """Bölüm etkinliği. Çekilen kayıt öneridir; yalnızca "rapor" durumundakiler MİAK raporuna girer."""
+    KINDS = {"seminer": "Seminer, konferans, söyleşi", "sergi": "Sergi", "atolye": "Atölye, çalıştay",
+             "gezi": "Teknik gezi", "yarisma": "Yarışma, ödül", "diger": "Diğer"}
+    STATES = {"oneri": "Öneri", "rapor": "Raporda", "gec": "Alınmadı"}
+    title = models.CharField(max_length=300)
+    kind = models.CharField(max_length=10, blank=True, choices=list(KINDS.items()))
+    date = models.DateField(null=True)
+    place = models.CharField(max_length=150, blank=True)
+    text = models.TextField(blank=True)
+    url = models.URLField(max_length=1000, blank=True)
+    state = models.CharField(max_length=6, choices=list(STATES.items()), default="oneri")
+    # Aynı duyuru ikinci kez önerilmesin; elle eklenende boş.
+    external = models.CharField(max_length=64, null=True, unique=True)
+    source = models.CharField(max_length=10, blank=True)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
 
 
 FILE_CATEGORIES = {"kaynak": "Stüdyo kaynakları", "surec": "Ara jüri ve süreç notları", "miak": "MiAK örnek projesi"}

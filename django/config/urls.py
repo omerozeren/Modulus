@@ -1,7 +1,8 @@
-from studios import accounts, audit, miak_views, guests, jury, pool, results, settings_view, staff, suggest
+from studios import accounts, audit, miak_views, guests, jury, pool, privacy, results, settings_view, staff, suggest
 from studios import delivery, evidence_views, exports
 from studios import analysis_views
 from studios import sergi_views
+from studios import duties, events, lessons, rollover, surveys
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
 from django.urls import path
@@ -14,6 +15,8 @@ urlpatterns = [
     path("studyo/<int:pk>/final/", jury.team_finals, name="team_finals"),
     path("studyo/<int:pk>/devamsizlik/", delivery.attendance, name="attendance"),
     path("studyo/<int:pk>/vize/", jury.vize, name="vize"),
+    path("studyo/<int:pk>/vize/<int:entry>/", jury.vize_form, name="vize_form"),
+    path("kesinti/<int:pk>/", jury.penalty, name="penalty"),
     path("studyo/<int:pk>/konuk/", guests.guest_list, name="guests"),
     path("studyo/<int:pk>/konuk/<int:entry>/", guests.guest_form, name="guest_form"),
     path("juri/<int:pk>/", jury.evaluate, name="jury_vote"),
@@ -35,8 +38,14 @@ urlpatterns = [
     path("miak.csv", miak_views.report_csv, name="miak_csv"),
     path("miak/onay/", miak_views.queue, name="miak_queue"),
     path("miak/onay/<int:pk>/", miak_views.review, name="miak_review"),
-    path("miak/sablon.xlsx", miak_views.curriculum_template, name="miak_curriculum_template"),
-    path("miak/dersler/", miak_views.curriculum_upload, name="miak_curriculum"),
+    path("miak/bolum-dosyasi.zip", lessons.archive, name="miak_archive"),
+    path("dersler/", lessons.page, name="lessons"),
+    path("dersler/sablon.xlsx", lessons.template, name="lesson_template"),
+    path("ders/<int:pk>/", lessons.lesson_page, name="lesson"),
+    path("ders/dosya/<int:fid>/", lessons.file_get, name="lesson_file"),
+    path("ders/teslim/<str:token>/", lessons.submit, name="lesson_submit"),
+    path("gorevlendirmeler/", duties.page, name="duties"),
+    path("etkinlikler/", events.page, name="activities"),
     path("miak/ziyaret/", evidence_views.visit, name="miak_visit"),
     path("studyo/<int:pk>/dosyalar/", evidence_views.page, name="course_files"),
     path("studyo/<int:pk>/ders-dosyasi/", evidence_views.save_dossier, name="save_dossier"),
@@ -79,6 +88,13 @@ urlpatterns = [
     path("karne/donem/", suggest.page, name="suggest"),
     path("karne/sablon/<str:kind>.xlsx", pool.template, name="pool_template"),
     path("studyo/<int:pk>/", views.course, name="course"),
+    path("sonuclarim/<int:pk>/", results.student_results, name="student_results"),
+    path("donem-hocalari/", rollover.staff_page, name="term_staff"),
+    path("anketler/", surveys.index, name="surveys"),
+    path("anketler/<int:pk>/", surveys.page, name="survey"),
+    path("anketler/<int:pk>/sonuc/", surveys.results, name="survey_results"),
+    path("anket/<int:pk>/", surveys.fill, name="survey_fill"),
+    path("kvkk/", privacy.page, name="privacy"),
     path("studyo/<int:pk>/sonuclar/", results.page, name="results"),
     path("studyo/<int:pk>/ayarlar/", settings_view.page, name="course_settings"),
 ]

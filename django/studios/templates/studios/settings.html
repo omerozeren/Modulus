@@ -8,10 +8,9 @@
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <section class="card">
 <h2>Dönem başı hazırlığı</h2>
-<ol><li><a href="#ayar">Notlandırma kurallarını ve proje ölçütlerini kontrol edin</a>.</li>
-<li><a href="{% url 'course_miak' course.pk %}?bolum=esleme#miak">Ölçütleri MİAK yeterlilikleriyle eşleştirin ve onaya gönderin</a>.</li>
-<li><a href="{% url 'course_files' course.pk %}?bolum=baslangic">Stüdyo programını, proje föyünü ve kaynakları yükleyin</a>.</li>
-<li><a href="{% url 'course_files' course.pk %}?bolum=ders">Ders dosyasını tamamlayın</a>.</li></ol>
+{% if checklist %}<ol class="miak-steps">{% for title, state, ok, link in checklist %}<li class="{% if ok %}ok{% else %}todo{% endif %}"><span class="mark" aria-hidden="true">{% if ok %}✓{% else %}{{ forloop.counter }}{% endif %}</span><div class="body"><a href="{{ link }}">{{ title }}</a><div class="small">{{ state }}</div></div></li>{% endfor %}</ol>
+<p class="small">Eşleştirme dönem başında yapılır: onaylanmadan verilen notlar silinmez, ancak stüdyo MİAK program raporuna girmez.</p>
+{% else %}<p>Dönem başı hazırlığını stüdyo koordinatörü tamamlar.</p>{% endif %}
 </section>
 <section class="card" id="ayar">
 <h2>Ders bilgileri ve kurallar</h2>
@@ -28,23 +27,40 @@
 {% if rules_ok %}<button name="act" value="rules">Kaydet</button>{% endif %}</form></details>
 {% else %}<p class="small">Geçme sınırı {{ course.pass_mark|stringformat:'g' }}, vize ağırlığı %{{ course.vize_weight|stringformat:'g' }}, final barajı {{ course.final_min|stringformat:'g' }}.</p>{% endif %}
 
-<div id="olcut"><details {% if editable %}open{% endif %} style="margin-top:12px"><summary>Ölçütler ve tanımlar{% if frozen %} (MiAK eşlemesi kilitli){% elif locked %} (puanlama başladı, kilitli){% endif %}</summary>
-<p class="small">Ölçütleri, düzey açıklamalarını ve kanıtları puanlama başlamadan önce gözden geçirin.</p>
+</section>
+<section class="card" id="olcut"><h2>Değerlendirme ölçütleri</h2>
+<nav class="tabs" aria-label="Ölçütleri düzenlenecek sınav">{% for k, label in exams.items %}<a href="?sinav={{ k }}#olcut" {% if k == exam %}class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% if exam == "final" %}<p class="small">MİAK yeterlilikleri final ölçütlerine bağlanır. Eşleme onaya gidince final ölçütleri kilitlenir; vize ölçütleri serbest kalır.</p>
+{% else %}<p class="small">{% if own %}Bu vizenin kendi ölçütleri var.{% else %}Bu vize final ölçütlerini kullanıyor. Aşağıda değiştirip kaydederseniz yalnızca bu vizeye özel ölçüt oluşur.{% endif %} Vize ölçütleri MİAK ölçümüne girmez.</p>
+{% if own and editable %}<form method="post" class="row">{% csrf_token %}<input type="hidden" name="sinav" value="{{ exam }}"><button class="ghost small" name="act" value="criteria_same">Final ölçütlerine dön</button></form>{% endif %}{% endif %}
+<details {% if editable %}open{% endif %} style="margin-top:12px"><summary>Ölçütler ve tanımlar{% if frozen %} (MiAK eşlemesi kilitli){% elif crit_locked %} (puanlama başladı, kilitli){% endif %}</summary>
 {% if crit.aim %}<p class="small"><b>Eğitim amacı:</b> {{ crit.aim }}</p>{% endif %}
 {% if crit.outcomes %}<p class="small" style="margin-bottom:2px"><b>Öğrenme çıktıları:</b></p><ol class="small" style="margin-top:0">{% for o in crit.outcomes %}<li>{{ o }}</li>{% endfor %}</ol>{% endif %}
 {% if not editable %}
 {% if crit.minimum %}<div class="minimum small"><b>Asgari yeterlilik</b><br>{{ crit.minimum }}</div>{% endif %}
 {% for r in rows %}<details class="small" style="margin:4px 0"><summary style="font-weight:400">{{ r.label }} · %{{ r.weight }}{% if r.critical %} · kritik{% endif %}</summary><ol start="0" style="margin:4px 0">{% for v, name, text in r.levels %}{% if text %}<li><b>{{ name }}:</b> {{ text }}</li>{% endif %}{% endfor %}</ol>{% if r.evidence %}<p style="margin:2px 0"><b>Somut proje kanıtı:</b> {{ r.evidence }}</p>{% endif %}</details>{% endfor %}
-{% else %}<form method="post">{% csrf_token %}
+{% else %}<form method="post" id="critform">{% csrf_token %}<input type="hidden" name="sinav" value="{{ exam }}">
 <label>Konu<input name="topic" value="{{ crit.topic }}" maxlength="300"></label>
 <label>Stüdyonun asgari yeterliliği<textarea name="minimum" rows="3" maxlength="1500">{{ crit.minimum }}</textarea></label>
-{% for r in rows %}<div style="border-top:1px solid #EEEBE3;padding-top:8px;margin-top:8px">
-<div class="row" style="margin-bottom:6px"><input aria-label="Ölçüt {{ r.i|add:1 }}" name="label{{ r.i }}" value="{{ r.label }}" style="flex:2" required><input aria-label="Ağırlık {{ r.i|add:1 }}" name="w{{ r.i }}" type="number" min="1" max="100" value="{{ r.weight }}" style="width:80px" required><label class="small"><input type="checkbox" name="crit{{ r.i }}" value="1" {% if r.critical %}checked{% endif %}> kritik</label></div>
+<div id="critrows" data-max="{{ max_criteria }}">{% for r in rows %}<div class="critrow" style="border-top:1px solid #EEEBE3;padding-top:8px;margin-top:8px">
+<div class="row" style="margin-bottom:6px"><input aria-label="Ölçüt {{ r.i|add:1 }}" name="label{{ r.i }}" value="{{ r.label }}" style="flex:2" required><input aria-label="Ağırlık {{ r.i|add:1 }}" name="w{{ r.i }}" type="number" min="1" max="100" value="{{ r.weight }}" style="width:80px" required><label class="small"><input type="checkbox" name="crit{{ r.i }}" value="1" {% if r.critical %}checked{% endif %}> kritik</label><button type="button" class="ghost small" data-remove aria-label="Ölçütü çıkar">Çıkar</button></div>
 <details class="small"><summary style="font-weight:400">Düzey açıklamaları ve somut kanıt</summary>
 {% for v, name, text in r.levels %}<label>{{ v }} · {{ name }}<input name="rub{{ r.i }}_{{ v }}" maxlength="400" value="{{ text }}"></label>{% endfor %}
-<label>Somut proje kanıtı<input name="ev{{ r.i }}" maxlength="400" value="{{ r.evidence }}"></label></details></div>{% endfor %}
-<p class="small">Ağırlıkların toplamı 100 olmalı. Düzey 2 açıklaması ölçütün asgari yeterliliğidir. Adını değiştirdiğiniz ölçütün açıklamalarını da güncelleyin.</p>
-<button name="act" value="criteria">Ölçütleri kaydet</button></form>{% endif %}</details></div>
+<label>Somut proje kanıtı<input name="ev{{ r.i }}" maxlength="400" value="{{ r.evidence }}"></label></details></div>{% endfor %}</div>
+<template id="critnew"><div class="critrow" style="border-top:1px solid #EEEBE3;padding-top:8px;margin-top:8px">
+<div class="row" style="margin-bottom:6px"><input aria-label="Yeni ölçüt" name="label#" placeholder="Ölçüt adı" style="flex:2" required><input aria-label="Yeni ölçütün ağırlığı" name="w#" type="number" min="1" max="100" style="width:80px" required><label class="small"><input type="checkbox" name="crit#" value="1"> kritik</label><button type="button" class="ghost small" data-remove aria-label="Ölçütü çıkar">Çıkar</button></div>
+<details class="small"><summary style="font-weight:400">Düzey açıklamaları ve somut kanıt</summary>{% for v, name in blank_levels %}<label>{{ v }} · {{ name }}<input name="rub#_{{ v }}" maxlength="400"></label>{% endfor %}<label>Somut proje kanıtı<input name="ev#" maxlength="400"></label></details></div></template>
+<div class="row" style="margin:12px 0"><button type="button" class="ghost small" id="critadd">Ölçüt ekle</button><span class="small" id="critsum" role="status"></span></div>
+<p class="small">Kritik ölçüte 0 veya 1 veren hoca açıklama yazmak zorundadır; bu tek başına projeyi hakeme göndermez. 3–10 ölçüt olabilir. Ağırlıkların toplamı 100 olmalı. Düzey 2 açıklaması ölçütün asgari yeterliliğidir. Adını değiştirdiğiniz ölçütün açıklamalarını da güncelleyin.</p>
+<button name="act" value="criteria">Ölçütleri kaydet</button></form>
+<script>
+(()=>{const box=document.getElementById('critrows'),add=document.getElementById('critadd'),sum=document.getElementById('critsum'),tpl=document.getElementById('critnew');
+let next=Math.max(-1,...[...box.querySelectorAll('input[name^=label]')].map(x=>+x.name.slice(5)))+1;
+const update=()=>{const n=box.children.length,t=[...box.querySelectorAll('input[name^=w]')].reduce((a,x)=>a+(+x.value||0),0);
+sum.textContent=n+' ölçüt · ağırlık toplamı '+t+(t===100?'':' (100 olmalı)');add.disabled=n>=+box.dataset.max||next>=30;box.querySelectorAll('[data-remove]').forEach(b=>b.disabled=n<=3);};
+add.onclick=()=>{const d=document.createElement('div');d.innerHTML=tpl.innerHTML.replaceAll('#_',next+'_').replaceAll('label#','label'+next).replaceAll('"w#"','"w'+next+'"').replaceAll('crit#','crit'+next).replaceAll('ev#','ev'+next);next++;box.append(d.firstElementChild);box.lastElementChild.querySelector('input').focus();update();};
+box.addEventListener('click',e=>{const b=e.target.closest('[data-remove]');if(b){b.closest('.critrow').remove();update();}});box.addEventListener('input',update);update();})();
+</script>{% endif %}</details>
 </section>
 {% if manage %}<section class="card" id="kapanis"><h2>Dönem kapanışı</h2>
 {% if course.closed %}<p class="small">Dönem kapalı. Gerekirse sistem yöneticisi Stüdyo yönetimi ekranından yeniden açar.</p>

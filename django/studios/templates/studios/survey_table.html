@@ -1,0 +1,2 @@
+<section class="card"><h2>{{ name }}</h2><div class="tablebox"><table><thead><tr><th>Soru</th>{% for c in courses %}<th class="num">{{ c.title }}</th>{% endfor %}<th class="num">Toplam</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.text }}</td>{% for x in r.cells %}<td class="num">{% if x %}{{ x.mean }}<br><span class="small">%{{ x.good }}</span>{% else %}–{% endif %}</td>{% endfor %}<td class="num">{% if r.all %}<b>{{ r.all.mean }}</b><br><span class="small">%{{ r.all.good }}</span>{% else %}–{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>

@@ -1,19 +1,20 @@
 """MiAK yeterlilik eşlemesi, akademik onay, program raporu ve iyileştirme notları (Flask web.py MiAK bölümü).
 
 Hesaplar Flask `modulus.miak` fonksiyonlarıdır; veri `flaskish` uyarlayıcısıyla Flask biçimine çevrilir.
-Onaycı: sistem yöneticisi ya da genel koordinatör; kendi gönderdiği başvuruya karar veremez.
+Onaycı: sistem yöneticisi, genel koordinatör ya da MİAK yetkisi verilen personel; kendi gönderdiği başvuruya karar veremez.
 """
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from modulus import evidence, miak, xlsx
+from modulus import evidence, miak
 from .flaskish import course_results
 from .jury import blind_pending, criteria
 from .models import Course, ImprovementNote, MiakCurriculum, MiakHistory, Setting
@@ -26,8 +27,34 @@ def general_id():
     return int(value) if value and value.isdecimal() else None
 
 
-def can_review(user):
+def is_general(user):
+    """Bütün stüdyoları izleyenler: genel bakış, analiz, sergi yayını ve bütün grupların notları."""
     return user.is_active and (user.is_superuser or user.pk == general_id())
+
+
+def can_review(user):
+    """MİAK işleri: onay, program raporu, ziyaret dosyası. MİAK yetkisi not ekranlarını ve sergi yayınını açmaz."""
+    return user.is_active and (is_general(user) or user.has_perm("studios.manage_miak"))
+
+
+def pending_reviews():
+    """Son işlemi "onaya gönder" olan stüdyolar."""
+    latest = {}
+    for h in MiakHistory.objects.select_related("course").order_by("course_id", "-id"):
+        latest.setdefault(h.course_id, h)
+    return [h for h in latest.values() if h.action == "submit"]
+
+
+def reviewers():
+    """Onay verebilecek etkin hesaplar."""
+    return get_user_model().objects.filter(is_active=True).filter(
+        Q(is_superuser=True) | Q(pk=general_id()) | Q(user_permissions__codename="manage_miak",
+                                                      user_permissions__content_type__app_label="studios")).distinct()
+
+
+def deciders(user):
+    """Kişinin gönderdiği eşlemeye karar verebilecek başka kişiler."""
+    return [u.get_full_name() or u.username for u in reviewers().exclude(pk=user.pk).order_by("first_name", "username")]
 
 
 def can_report(user):
@@ -39,13 +66,15 @@ def mode_of(user, course=None):
         return "admin"
     if user.pk == general_id():
         return "genel"
+    if not (course and course.coordinator_id == user.pk) and user.has_perm("studios.manage_miak"):
+        return "miak"
     return f"coord:{course.studio}" if course else "yurutucu"
 
 
 def mode_name(mode):
     if mode.startswith("coord:"):
         return f"Stüdyo {mode[6:]} koordinatörü"
-    return {"admin": "Sistem yöneticisi", "genel": "Genel koordinatör"}.get(mode, "Yürütücü")
+    return {"admin": "Sistem yöneticisi", "genel": "Genel stüdyo koordinatörü", "miak": "MİAK yetkilisi"}.get(mode, "Yürütücü")
 
 
 def benchmark():
@@ -129,6 +158,23 @@ def notes(course):
     return own, old, prev
 
 
+def mapping_sources(course):
+    """Aynı stüdyonun eşlemesi olan öteki dönemleri, en yeni önce."""
+    return [c for c in Course.objects.filter(studio=course.studio).exclude(pk=course.pk).order_by("-pk") if miak.course_codes(criteria(c))]
+
+
+def copy_mapping(course, source, user, version):
+    """Eşlemeyi adı aynı olan ölçütlere taslak olarak taşır; öteki ölçütlerin eşlemesi değişmez. (taşınan, toplam)"""
+    crit, old = criteria(course), criteria(source)
+    found = {lab.casefold(): codes for lab, codes in zip(old["labels"], old.get("miak") or []) if codes}
+    now = (list(crit.get("miak") or []) + [[]] * len(crit["labels"]))[:len(crit["labels"])]
+    hits = [found.get(lab.casefold()) for lab in crit["labels"]]
+    if not any(hits):
+        raise ValueError(f"{source.term} döneminde adı aynı olan eşlenmiş ölçüt yok.")
+    change(course, user, "save", version, mapping=[h or n for h, n in zip(hits, now)], partial=bool(crit.get("miak_partial")))
+    return sum(map(bool, hits)), len(hits)
+
+
 def manages(user, course):
     return user.is_superuser or course.coordinator_id == user.pk
 
@@ -164,6 +210,19 @@ def course_page(request, pk):
                     ImprovementNote.objects.filter(course=course, code=code).delete()
                 messages.success(request, "İyileştirme notu kaydedildi; aynı stüdyonun sonraki döneminde gösterilir.")
                 return redirect(back)
+            if manage and act == "miak_copy":
+                source = next((c for c in mapping_sources(course) if str(c.pk) == request.POST.get("source")), None)
+                if source is None:
+                    raise Http404
+                try:
+                    done, total = copy_mapping(course, source, request.user, int(request.POST.get("revision") or -1))
+                except ValueError as exc:
+                    transaction.set_rollback(True)
+                    messages.error(request, str(exc))
+                else:
+                    messages.success(request, f"{source.term} eşlemesi taslak olarak kopyalandı: {done} / {total} ölçüt. "
+                                              "Kontrol edip onaya gönderin.")
+                return redirect(back)
             if not manage or act not in ("miak_map", "miak_submit", "miak_withdraw"):
                 raise PermissionDenied
             action = {"miak_map": "save", "miak_submit": "submit", "miak_withdraw": "withdraw"}[act]
@@ -194,9 +253,8 @@ def course_page(request, pk):
         if old and prev_course and last(prev_course) and last(prev_course).action == "approve" \
                 and not blind_pending(prev_course, request.user):
             prior = miak.course_report(criteria(prev_course), course_results(prev_course))
-    reviewer_exists = get_user_model().objects.filter(is_active=True).exclude(
-        pk=prev_last.actor_id if prev_last and state == "submit" else request.user.pk).filter(
-        is_superuser=True).exists() or (general_id() not in (None, request.user.pk))
+    reviewer_exists = reviewers().exclude(
+        pk=prev_last.actor_id if prev_last and state == "submit" else request.user.pk).exists()
     rep_rows = [dict(code=code, o=miak.OUTCOMES[code], r=r, note=own.get(code),
                      labels=[lab for i, lab in enumerate(crit["labels"]) if code in crit["miak"][i]],
                      prior=prior.get(code)) for code, r in report.items()]
@@ -208,7 +266,8 @@ def course_page(request, pk):
     if not mapping_only and (manage or can_review(request.user)):
         msum = miak_summary(course, request.user, course_results(course))
     return render(request, "studios/course_miak.html", {"msum": msum,
-        "course": course, "crit": crit, "state": state, "state_name": miak.STATES.get(state, "Taslak"),
+        "sources": mapping_sources(course) if mapping_only and manage else [],
+        "mapping_only": mapping_only, "course": course, "crit": crit, "state": state, "state_name": miak.STATES.get(state, "Taslak"),
         "last": prev_last, "last_mode": mode_name(prev_last.actor_mode) if prev_last else "",
         "manage": manage, "frozen": state in ("submit", "approve"), "can_review": can_review(request.user),
         "codes": miak.course_codes(crit), "warn": miak.mapping_warning(crit), "bench": bench, "blind": blind,
@@ -232,7 +291,7 @@ def queue(request):
                    key=lambda h: (h.action != "submit", -h.pk))
     return render(request, "studios/miak_queue.html", {
         "pending": [h for h in items if h.action == "submit"], "decided": [h for h in items if h.action != "submit"],
-        "states": miak.STATES})
+        "deciders": deciders(request.user), "states": miak.STATES})
 
 
 @login_required
@@ -287,13 +346,20 @@ def report_data(user, term, bench):
             if r["ok"] is False or code in own:
                 improvements.append((c, code, miak.label(code), r, own.get(code)))
     used, mrows = miak.matrix(approved)
-    external = list(MiakCurriculum.objects.filter(**({"term": term} if term else {})))
+    from .events import report_activities
+    from .lessons import report_lessons
+    lessons = report_lessons(term)
+    external = [r for r in lessons if r.level == "lisans"]  # bölüm matrisi lisans programınındır
     for r in external:
-        mrows.append((f"{r.term} · {r.code} · {r.title} ({r.kind})", set(r.outcomes.split(", "))))
-    if external:
+        if r.outcomes:
+            mrows.append((f"{r.term} · {r.code} · {r.title} ({r.kind})", set(r.codes)))
+    if any(r.outcomes for r in external):
         used = list(miak.OUTCOMES)
+    covered = set().union(*(codes for _, codes in mrows))
     terms = sorted({c.term for c in courses} | set(MiakCurriculum.objects.values_list("term", flat=True)))
-    return dict(rows=miak.program_report(approved, bench), bench=bench, term=term, terms=terms, external=external,
+    return dict(activities=report_activities(term), graduate=[r for r in lessons if r.level != "lisans"],
+                uncovered=[(c, o["name"]) for c, o in miak.OUTCOMES.items() if c not in covered] if mrows else [],
+                rows=miak.program_report(approved, bench), bench=bench, term=term, terms=terms, external=external,
                 used=used, mrows=mrows, selected=selected, improvements=improvements)
 
 
@@ -331,8 +397,18 @@ def report(request):
 def report_csv(request):
     if not can_report(request.user):
         raise PermissionDenied
-    term, bench = request.GET.get("donem", ""), benchmark()
-    data = report_data(request.user, term, bench)
+    term = request.GET.get("donem", "")
+    name = f"MiAK_yeterlilik_raporu{'_' + term if term else ''}.csv".replace(" ", "_")
+    response = HttpResponse(report_text(request.user, term), content_type="text/csv; charset=utf-8")
+    from urllib.parse import quote
+    response["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(name)}"
+    return response
+
+
+def report_text(user, term):
+    """Program raporunun CSV metni: tek başına ve bölüm dosyasının içinde indirilir."""
+    bench = benchmark()
+    data = report_data(user, term, bench)
     lines = [f"MiAK yeterlilik raporu{' · ' + term if term else ' · tüm dönemler'} · hedef: öğrencilerin "
              f"%{bench:g}'i düzey {miak.THRESHOLD} ve üstü", "",
              "Kod;Alan;Yeterlilik;Düzey;Stüdyolar;Proje;Ortalama düzey;Düzey 2+ oranı %;Hedef;Tekil öğrenci"]
@@ -356,65 +432,9 @@ def report_csv(request):
     for c, code, label, r, note in data["improvements"]:
         lines.append(miak.csv_row(c.term, c.studio, label, r["pct"], note.note if note else "Not bekleniyor",
                                   *([note.owner, note.due, note.proof] if note else [""] * 3)))
-    name = f"MiAK_yeterlilik_raporu{'_' + term if term else ''}.csv".replace(" ", "_")
-    response = HttpResponse("\ufeff" + "\n".join(lines), content_type="text/csv; charset=utf-8")
-    from urllib.parse import quote
-    response["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(name)}"
-    return response
-
-
-@login_required
-def curriculum_template(request):
-    if not can_report(request.user):
-        raise PermissionDenied
-    data = xlsx.make_xlsx([evidence.COLUMNS, ["2026 Güz", "MIM201", "Yapı Bilgisi", "Zorunlu", "IV.1, IV.5",
-                                             "Kaçış ve tesisat planı, final"]])
-    response = HttpResponse(data, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    response["Content-Disposition"] = 'attachment; filename="MiAK_dersler.xlsx"'
-    return response
-
-
-@login_required
-@require_http_methods(["POST"])
-@transaction.atomic
-def curriculum_upload(request):
-    """Flask evidence.import_courses kuralları; aynı dönem ve ders kodu yeniden yüklenirse güncellenir."""
-    if not request.user.is_superuser:
-        raise PermissionDenied
-    back = reverse("miak_report") + "#dersler"
-    if request.POST.get("act") == "delete":
-        MiakCurriculum.objects.filter(term=request.POST.get("term"), code=request.POST.get("code")).delete()
-        messages.success(request, "Ders matristen kaldırıldı.")
-        return redirect(back)
-    upload = request.FILES.get("file")
-    if not upload:
-        raise Http404
-    try:
-        rows = xlsx.read_file(upload.name, upload.read(10 * 1024 * 1024))
-        batch = parse_curriculum(rows)
-    except Exception as exc:  # Flask: bozuk dosya da kullanıcıya ileti olarak döner
-        messages.error(request, f"Dersler kaydedilmedi. {exc}")
-        return redirect(back)
-    for term, code, title, kind, outcomes, note in batch:
-        MiakCurriculum.objects.update_or_create(term=term, code=code, defaults=dict(
-            title=title, kind=kind, outcomes=outcomes, contribution=note))
-    messages.success(request, f"{len(batch)} ders kaydedildi.")
-    return redirect(back)
-
-
-class _Collect:
-    """evidence.import_courses doğrulamasını veritabanına yazmadan çalıştırır."""
-    def __init__(self):
-        self.rows = []
-
-    def executemany(self, _sql, rows):
-        self.rows = list(rows)
-
-
-def parse_curriculum(rows):
-    sink = _Collect()
-    evidence.import_courses(sink, rows)
-    return sink.rows
+    lines += ["", "Etkinlikler", "Tarih;Tür;Etkinlik;Yer;Bağlantı"]
+    lines += [miak.csv_row(a.date.strftime("%d.%m.%Y"), a.get_kind_display(), a.title, a.place, a.url) for a in data["activities"]]
+    return "\ufeff" + "\n".join(lines)
 
 
 
@@ -422,6 +442,11 @@ def roles(request):
     """Şablon bağlamı: menüde MiAK onay ve rapor bağlantıları."""
     user = getattr(request, "user", None)
     staff = bool(user and user.is_authenticated)
-    reader = staff and (user.is_superuser or can_review(user) or Course.objects.filter(coordinator=user).exists())
-    # Sergi ve bülten yönetimi aynı kişilere açık (Flask is_genel or my_studios).
-    return {"miak_reviewer": staff and can_review(user), "analysis_reader": reader, "sergi_manager": reader}
+    reader = staff and (is_general(user) or Course.objects.filter(coordinator=user).exists())
+    from .events import can_manage as can_events
+    from .lessons import has_lessons
+    student = staff and hasattr(user, "student")
+    # Sergi ve bülten: stüdyo koordinatörleri kendi stüdyolarını, sergi yetkilileri hepsini görür.
+    return {"lesson_user": staff and has_lessons(user),
+            "activity_manager": staff and not student and can_events(user),
+            "miak_reviewer": staff and can_review(user), "general_reader": staff and is_general(user), "analysis_reader": reader, "sergi_manager": reader or (staff and user.has_perm("studios.manage_showcase"))}
