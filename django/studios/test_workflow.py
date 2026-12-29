@@ -79,35 +79,57 @@ class StudioWorkflow(Fixtures, TestCase):
         GuestDraft.objects.create(user=self.teacher, jury=e.jury, guest=g, data={"k": {"0": "3"}})
         GuestEntry.objects.create(guest=g, jury=e.jury, levels=[0] * 7, status="puan")
         e.jury.reviews.filter(role="first").update(score=0, locked=timezone.now(), levels=[0] * 7)
-        self.assertContains(self.client.get(self.management), "Silinebilir")
+        self.assertContains(self.client.get(self.management), "Final notu yok")
         self.assertContains(self.delete(), "silindi")
         self.assertFalse(Course.objects.filter(pk=self.course.pk).exists())
         self.assertFalse(ScoreDraft.objects.exists())
         self.assertFalse(GuestDraft.objects.exists())
 
-    def test_positive_confirmed_final_blocks_entire_selection(self):
+    def test_positive_confirmed_final_needs_second_confirmation(self):
         from .models import GuestEntry, JuryGuest
         e = self.published()
         g = JuryGuest.objects.create(course=self.course, group=self.a, name="Deneme")
         vote = GuestEntry.objects.create(guest=g, jury=e.jury, levels=[0, 0, 0, 0, 0, 0, 1], status="puan")
-        self.assertContains(self.delete(), "silinemez")
+        self.assertContains(self.delete(), "Hiçbir stüdyo silinmedi")
         vote.delete()
         team = e.jury.reviews.get(role="team")
         team.score, team.locked = 75, timezone.now()
         team.save()
-        self.assertContains(self.delete(), "silinemez")
+        self.assertContains(self.delete(), "Hiçbir stüdyo silinmedi")
         self.assertContains(self.delete(act="delete_selected", selected=[f"{self.second.pk}:0", f"{self.course.pk}:0"]),
-                            "Seçilen hiçbir stüdyo silinmedi")
+                            "Hiçbir stüdyo silinmedi")
         self.assertEqual(Course.objects.count(), 2)
         team.score = None
         team.save()
         e.jury.final = 1
         e.jury.save()
-        self.assertContains(self.delete(), "silinemez")
+        self.assertContains(self.delete(), "Hiçbir stüdyo silinmedi")
         e.jury.final = 0
         e.jury.save()
         self.assertContains(self.delete(), "silindi")
         self.assertFalse(Course.objects.filter(pk=self.course.pk).exists())
+
+    def test_graded_studio_with_all_records_is_deleted(self):
+        from .models import AuditLog, GuestEntry, JuryGuest, Review, Survey, SurveyAnswer, SurveyDone
+        e = self.published()
+        g = JuryGuest.objects.create(course=self.course, group=self.a, name="Deneme")
+        GuestEntry.objects.create(guest=g, jury=e.jury, levels=[3] * 7, status="puan")
+        e.jury.reviews.update(score=75, levels=[3] * 7, locked=timezone.now())
+        e.jury.final = 75
+        e.jury.save()
+        survey = Survey.objects.create(title="Dönem sonu", term=self.course.term)
+        survey.courses.add(self.course, self.second)
+        SurveyDone.objects.create(survey=survey, entry=e)
+        SurveyAnswer.objects.create(survey=survey, course=self.course, data={})
+        kept = SurveyAnswer.objects.create(survey=survey, course=self.second, data={})
+        self.assertContains(self.client.get(self.management), "Bu stüdyoda onaylı final notu var")
+        self.assertContains(self.delete(act="delete_selected", selected=[f"{self.course.pk}:0"], confirm_final="yes"),
+                            "silindi")
+        self.assertEqual(list(Course.objects.all()), [self.second])
+        self.assertFalse(Review.objects.exists() or SurveyDone.objects.exists())
+        self.assertEqual(list(SurveyAnswer.objects.all()), [kept])
+        self.assertTrue(Student.objects.filter(pk=e.student_id).exists())
+        self.assertTrue(AuditLog.objects.filter(detail__contains="onaylı final notu vardı").exists())
 
     def test_recommend_from_preview_then_create_only_missing_groups(self):
         numbers = [str(i) for i in range(100, 125)]

@@ -61,7 +61,7 @@ Excel önizlemesinde ve Karne planında öğrenci sayısına göre grup önerisi
 
 Kesinleşmiş açık bir stüdyoda Karne yetkilisi öğrenci ekleyebilir, taşıyabilir ve pasifleştirebilir. Yürütücüleri değiştirebilir veya iki grubun yürütücü ekiplerini takas edebilir. Kilitli not ve notu veren hoca kayıtta kalır. Çakışan bağımsız değerlendirmeler ve açık taslaklar değişikliği durdurur. Vize notları, gruba bağlı konuk veya jüri kaydı yoksa öğrenciyle birlikte taşınır. Başlamamış bağımsız görevleri taşıma sırasında güncellemek için ilgili kutuyu işaretleyin. Değişikliklerden sonra final jüri dağılımındaki eksikleri kontrol edin.
 
-Yönetici **Yönetim → Stüdyo yönetimi** ekranında stüdyoları tek tek veya **Deneme stüdyolarını toplu sil** bölümünden seçerek kaldırabilir. Sıfırdan büyük onaylı final notu olan stüdyo korunur. Vize notları, sıfır puanlar, taslaklar ve dosyalar silmeye engel olmaz. Onaylanan silme, seçili stüdyoların dosyalarını ve dönem kayıtlarını kalıcı olarak kaldırır. Öğrenci havuzu, hesaplar ve OBS geçmişi korunur.
+Yönetici **Yönetim → Stüdyo yönetimi** ekranında stüdyoları tek tek veya **Stüdyoları toplu sil** bölümünden seçerek kaldırabilir. Sıfırdan büyük onaylı final notu olan stüdyo için ikinci bir onay kutusu işaretlenir. Onaylanan silme, seçili stüdyoların notlarını, dosyalarını, anket cevaplarını ve dönem kayıtlarını kalıcı olarak kaldırır. Öğrenci havuzu, hesaplar ve OBS geçmişi korunur.
 
 ### İlk kurulum ve öğrenci geçmişi
 

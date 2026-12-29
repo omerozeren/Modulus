@@ -17,15 +17,16 @@
 <p class="small">Kopyada değerlendirme kuralları, ölçütler, jüri havuzu ve hakemler (aynı stüdyodan), gruplar, kapasiteler ve yürütücüler gelir; öğrenciler ve döneme ait kayıtlar gelmez. Öğrenciler Karne ekranından yerleştirilir.</p>
 <button name="act" value="create">Stüdyoyu aç</button>
 </form></details>
-<details class="card" id="deneme-temizle"><summary>Deneme stüdyolarını toplu sil</summary>
-<p>Yalnızca seçtiğiniz stüdyolar silinir. Sıfırdan büyük onaylı final notu olan stüdyolar korumalıdır. Sıfır notları ve puanlı taslaklar silinebilir.</p>
+<details class="card" id="deneme-temizle"><summary>Stüdyoları toplu sil</summary>
+<p>Yalnızca seçtiğiniz stüdyolar silinir. Onaylı final notu olan stüdyo için ayrıca onay istenir.</p>
 <form method="post">{% csrf_token %}
 <div class="tablebox"><table class="fit"><thead><tr><th>Stüdyo</th><th>Öğrenci</th><th>Vize notu olan öğrenci</th><th>Teslim</th><th>Durum</th></tr></thead>
-<tbody>{% for c in courses %}<tr><td><label><input type="checkbox" name="selected" value="{{ c.pk }}:{{ c.revision }}" {% if c.has_final %}disabled{% endif %}> {{ c }}</label></td>
-<td>{{ c.student_count }}</td><td>{{ c.midterms }}</td><td>{{ c.deliveries }}</td><td>{% if c.has_final %}Onaylı final notu var · korumalı{% else %}Silinebilir{% endif %}</td></tr>
+<tbody>{% for c in courses %}<tr><td><label><input type="checkbox" name="selected" value="{{ c.pk }}:{{ c.revision }}"> {{ c }}</label></td>
+<td>{{ c.student_count }}</td><td>{{ c.midterms }}</td><td>{{ c.deliveries }}</td><td>{% if c.has_final %}<b>Onaylı final notu var</b>{% else %}Final notu yok{% endif %}</td></tr>
 {% empty %}<tr><td colspan="5">Stüdyo bulunmuyor.</td></tr>{% endfor %}</tbody></table></div>
-<p>Seçilen stüdyoların vize notları, sıfır final notları, taslakları, teslimleri, dosyaları, grupları ve dönem kayıtları kalıcı olarak silinir. Öğrenciler, hesaplar ve aktarılan OBS geçmişi korunur.</p>
+<p>Seçilen stüdyoların vize ve final notları, taslakları, teslimleri, dosyaları, grupları, anket cevapları ve dönem kayıtları kalıcı olarak silinir. Öğrenciler, hesaplar ve aktarılan OBS geçmişi korunur.</p>
 <label><input type="checkbox" name="confirm" value="yes" required> Seçtiğim stüdyoların kalıcı olarak silinmesini onaylıyorum.</label>
+<label><input type="checkbox" name="confirm_final" value="yes"> Seçtiklerim arasında onaylı final notu olan varsa o notların da silinmesini onaylıyorum.</label>
 <button name="act" value="delete_selected" class="clay">Seçilen stüdyoları sil</button></form></details>
 <section class="card"><h2>Stüdyolar</h2>
 {% for c in courses %}<div id="studyo-{{ c.pk }}"><form method="post" class="assignment">{% csrf_token %}<input type="hidden" name="cid" value="{{ c.pk }}">
@@ -34,11 +35,12 @@
 <label>Durum<select name="closed"><option value="0">Açık</option><option value="1" {% if c.closed %}selected{% endif %}>Kapalı (arşiv)</option></select></label>
 <button>Kaydet</button>
 </form>
-{% if c.has_final %}<p class="small">Sıfırdan büyük onaylı final notu var. Stüdyo silinemez.</p>{% else %}<details class="delete-course"><summary>Stüdyoyu sil</summary>
+<details class="delete-course"><summary>Stüdyoyu sil</summary>
 <form method="post">{% csrf_token %}
 <input type="hidden" name="cid" value="{{ c.pk }}"><input type="hidden" name="revision" value="{{ c.revision }}">
-<p><strong>{{ c }}</strong> için gruplar, atamalar, dönem listesi, vize notları ({{ c.midterms }} öğrenci), sıfır final notları, puanlı taslaklar, teslimler ({{ c.deliveries }}) ve dosyalar silinir. İşlem geri alınamaz. Öğrenci havuzu, kullanıcı hesapları ve OBS geçmişi korunur.</p>
+<p><strong>{{ c }}</strong> için gruplar, atamalar, dönem listesi, vize notları ({{ c.midterms }} öğrenci), final notları, puanlı taslaklar, teslimler ({{ c.deliveries }}), dosyalar ve anket cevapları silinir. İşlem geri alınamaz. Öğrenci havuzu, kullanıcı hesapları ve OBS geçmişi korunur.</p>
 <label><input type="checkbox" name="confirm" value="yes" required> {{ c }} stüdyosunun silinmesini onaylıyorum.</label>
-<button class="clay" name="act" value="delete">Kalıcı olarak sil</button></form></details>{% endif %}
+{% if c.has_final %}<label><input type="checkbox" name="confirm_final" value="yes" required> Bu stüdyoda onaylı final notu var. Notların da silinmesini onaylıyorum.</label>
+{% endif %}<button class="clay" name="act" value="delete">Kalıcı olarak sil</button></form></details>
 </div>{% empty %}<p>Henüz stüdyo yok.</p>{% endfor %}</section>
 {% endblock %}

@@ -6,12 +6,12 @@ from django.db.models import Count, Exists, OuterRef, Q
 
 from modulus.db import academic_key
 from .models import (Course, CourseFile, Delivery, Enrollment, GuestEntry, Jury, Preview, Review,
-                     StudioChoice, log)
+                     StudioChoice, SurveyAnswer, log)
 
 
 def with_final_status(courses):
     # Hakem kararı varsa o projenin kesin notudur. Aksi hâlde onaylı final katkılarını kontrol et.
-    # Taslaklar, vize puanları ve sıfır notları silmeyi engellemez.
+    # Böyle bir stüdyo ancak ikinci bir onayla silinir; taslaklar, vize puanları ve sıfır notları bunu gerektirmez.
     panels = Jury.objects.filter(entry__course_id=OuterRef("pk"), final__gt=0)
     reviews = Review.objects.filter(jury__entry__course_id=OuterRef("pk"), jury__final__isnull=True,
                                     locked__isnull=False, score__gt=0)
@@ -41,7 +41,7 @@ def remove_unused_files(names):
         default_storage.delete(path)
 
 
-def remove_course(course, actor):
+def remove_course(course, actor, graded=False):
     rows = Enrollment.everything.filter(course=course)
     docs = Delivery.objects.filter(entry__course=course)
     names = set(docs.values_list("pdf", flat=True))
@@ -50,7 +50,9 @@ def remove_course(course, actor):
     names.discard("")
     StudioChoice.objects.filter(student_id__in=rows.values("student_id"), period=academic_key(course.term),
                                 studio=course.studio).delete()
-    log(actor, "Stüdyo silindi", f"{course} · kayıt {course.pk} · {rows.count()} öğrenci · {len(names)} dosya")
+    log(actor, "Stüdyo silindi", f"{course} · kayıt {course.pk} · {rows.count()} öğrenci · {len(names)} dosya"
+        + (" · onaylı final notu vardı" if graded else ""))
+    SurveyAnswer.objects.filter(course=course).delete()
     docs.delete()
     Jury.objects.filter(entry__course=course).delete()
     rows.delete()
@@ -79,10 +81,13 @@ def delete_selected(actor, data):
     courses = list(Course.objects.select_for_update().filter(pk__in=revisions).order_by("pk"))
     if len(courses) != len(revisions) or any(revisions[c.pk] != str(c.revision) for c in courses):
         raise ValueError("Güncel stüdyoyu kontrol edip silmeyi onaylayın.")
-    protected = with_final_status(Course.objects.filter(pk__in=revisions)).filter(has_final=True)
-    if protected.exists():
-        raise ValueError("Sıfırdan büyük onaylı final notu bulunan stüdyo silinemez. Seçilen hiçbir stüdyo silinmedi.")
+    graded = set(with_final_status(Course.objects.filter(pk__in=revisions)).filter(has_final=True)
+                 .values_list("pk", flat=True))
+    if graded and data.get("confirm_final") != "yes":
+        names = ", ".join(str(c) for c in courses if c.pk in graded)
+        raise ValueError(f"Onaylı final notu var: {names}. Silmek için final notlarının silineceğini de onaylayın. "
+                         "Hiçbir stüdyo silinmedi.")
     label = str(courses[0]) if len(courses) == 1 else f"{len(courses)} stüdyo"
     for course in courses:
-        remove_course(course, actor)
+        remove_course(course, actor, course.pk in graded)
     return label
